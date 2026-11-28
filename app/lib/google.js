@@ -266,27 +266,41 @@ export async function futureIds(where, params) {
 // os marcados como “Disponível”). Devolve só horários — nunca título nem detalhes. Cache curto por período.
 const busyCache = new Tenancy.TMap();  // separado por clínica
 const toLocal = (v) => new Date(new Date(v).getTime() - 3 * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
-export async function busyBlocks(ownerId, from, to) {
+// stale: true (tela da Agenda) devolve na hora o último resultado conhecido (até 6 h) e atualiza em segundo plano,
+// para a página abrir sem esperar o Google. Agendamentos (booking/agente) continuam usando o dado fresco.
+const busyInflight = new Map();
+export async function busyBlocks(ownerId, from, to, { stale = false } = {}) {
   if (!ownerId || !(await config())) return [];
   const key = `${ownerId}|${from}|${to}`;
   const hit = busyCache.get(key);
-  if (hit && hit.at > Date.now() - (Number(process.env.GOOGLE_BUSY_CACHE_MS) || 60e3)) return hit.v;
-  const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [ownerId]);
-  if (!connected(owner)) return [];
-  try {
-    const data = await gapi(owner, 'GET', `/calendar/v3/calendars/${encodeURIComponent(owner.google_calendar_id || 'primary')}/events`, {
-      query: { timeMin: `${rfc(from)}-03:00`, timeMax: `${rfc(to)}-03:00`, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' },
-    });
-    const v = (data.items || []).filter((e) => e.status !== 'cancelled' && e.transparency !== 'transparent' && !e.extendedProperties?.private?.lm_appt)
-      .map((e) => (e.start?.dateTime
-        ? { start: toLocal(e.start.dateTime), end: toLocal(e.end?.dateTime || e.start.dateTime), allDay: false }
-        : e.start?.date ? { start: `${e.start.date} 00:00:00`, end: `${e.end?.date || e.start.date} 00:00:00`, allDay: true } : null))
-      .filter((b) => b && b.end > from && b.start < to)
-      .map((b) => ({ ...b, owner: ownerId }));
-    busyCache.set(key, { at: Date.now(), v });
-    if (busyCache.size > 300) busyCache.delete(busyCache.keys().next().value);
-    return v;
-  } catch { return hit ? hit.v : []; }
+  const fresh = Number(process.env.GOOGLE_BUSY_CACHE_MS) || 60e3;
+  if (hit && hit.at > Date.now() - fresh) return hit.v;
+  const fetchNow = () => {
+    const ik = `${Tenancy.current()?.id || 0}|${key}`;
+    if (busyInflight.has(ik)) return busyInflight.get(ik);
+    const pr = (async () => {
+      const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [ownerId]);
+      if (!connected(owner)) return [];
+      try {
+        const data = await gapi(owner, 'GET', `/calendar/v3/calendars/${encodeURIComponent(owner.google_calendar_id || 'primary')}/events`, {
+          query: { timeMin: `${rfc(from)}-03:00`, timeMax: `${rfc(to)}-03:00`, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' },
+        });
+        const v = (data.items || []).filter((e) => e.status !== 'cancelled' && e.transparency !== 'transparent' && !e.extendedProperties?.private?.lm_appt)
+          .map((e) => (e.start?.dateTime
+            ? { start: toLocal(e.start.dateTime), end: toLocal(e.end?.dateTime || e.start.dateTime), allDay: false }
+            : e.start?.date ? { start: `${e.start.date} 00:00:00`, end: `${e.end?.date || e.start.date} 00:00:00`, allDay: true } : null))
+          .filter((b) => b && b.end > from && b.start < to)
+          .map((b) => ({ ...b, owner: ownerId }));
+        busyCache.set(key, { at: Date.now(), v });
+        if (busyCache.size > 300) busyCache.delete(busyCache.keys().next().value);
+        return v;
+      } catch { return hit ? hit.v : []; }
+    })().finally(() => busyInflight.delete(ik));
+    busyInflight.set(ik, pr);
+    return pr;
+  };
+  if (stale && hit && hit.at > Date.now() - 6 * 3600e3) { fetchNow().catch(() => {}); return hit.v; }
+  return fetchNow();
 }
 export const overlaps = (blocks, start, dur) => { const end = addMinutes(start, dur); return blocks.some((b) => b.start < end && b.end > start); };
 export function clearBusyCache() { busyCache.clear(); }

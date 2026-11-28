@@ -84,8 +84,10 @@ async function loadRange(req, start, end, profSel = null) {
     }
   }
   // Compromissos pessoais da Google Agenda (só horários, sem detalhes). Se o Google demorar, a agenda abre sem eles.
-  const withTimeout = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => ok([]), 3500))]);
-  const gb = (await Promise.all(pros.map((u) => withTimeout(busyBlocks(u.id, `${start} 00:00:00`, `${end} 00:00:00`))))).flat()
+  // a agenda não espera o Google: usa o último resultado conhecido e, sem nenhum, espera no máximo 1,2 s
+  // (a consulta continua em segundo plano e aparece ao abrir de novo)
+  const withTimeout = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => ok([]), 1200))]);
+  const gb = (await Promise.all(pros.map((u) => withTimeout(busyBlocks(u.id, `${start} 00:00:00`, `${end} 00:00:00`, { stale: true }))))).flat()
     .map((b) => ({ ...b, prof: pros.length > 1 ? (pros.find((u) => u.id === b.owner)?.name || '').split(' ')[0] : '' }));
   return { rows, showProf, offs, offIds, hours, gbusy: gb, pros, allPros };
 }
@@ -212,6 +214,7 @@ r.post('/notas', express.json({ limit: '64kb' }), async (req, res) => {
 });
 
 r.get('/', async (req, res) => {
+  const t0 = Date.now(); res.on('finish', () => { const ms = Date.now() - t0; if (ms > 1500) console.warn(`agenda lenta: ${ms} ms (${req.originalUrl})`); });
   const legacyWeek = isYmd(req.query.semana) ? req.query.semana : null;
   const view = VIEWS.includes(req.query.v) ? req.query.v : legacyWeek ? 'semana' : (viewCookie(req) || 'semana');
   if (VIEWS.includes(req.query.v)) res.append('Set-Cookie', `agenda_v=${view}; Path=/; Max-Age=31536000; SameSite=Lax`);
