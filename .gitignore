@@ -4,3 +4,5 @@ node_modules/
 .env.*
 app/private/
 graphify-out/
+__pycache__/
+*.pyc
