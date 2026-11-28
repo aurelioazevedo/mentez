@@ -103,6 +103,59 @@
     }
   }
 
+  // celular: barra fixa com a ação principal; some na abertura e quando a seção de destino está na tela
+  var bar = d.querySelector('[data-ctabar]');
+  if (bar) {
+    body.classList.add('has-ctabar');
+    var tgt = d.querySelector(bar.getAttribute('data-target'));
+    var bt = false;
+    var updBar = function () {
+      bt = false; var r = tgt && tgt.getBoundingClientRect();
+      var inView = r && r.top < window.innerHeight * 0.9 && r.bottom > 80;
+      var show = window.scrollY > window.innerHeight * 0.55 && !inView && !menuOpen;
+      bar.classList.toggle('is-on', show);
+      // no celular, o botão de pausar animações entra na barra (não fica por cima do texto)
+      var mtb = d.querySelector('[data-motion-toggle]'); var inner = bar.firstElementChild;
+      if (mtb && window.innerWidth <= 700) { if (show && mtb.parentNode !== inner) inner.insertBefore(mtb, inner.firstChild); else if (!show && mtb.parentNode === inner) body.appendChild(mtb); }
+      if (show) bar.removeAttribute('inert'); else bar.setAttribute('inert', '');
+    };
+    window.addEventListener('scroll', function () { if (!bt) { bt = true; requestAnimationFrame(updBar); } }, { passive: true });
+    window.addEventListener('resize', updBar); updBar();
+  }
+
+  // pausar animações contínuas (a escolha fica guardada neste aparelho)
+  var mt = d.querySelector('[data-motion-toggle]');
+  if (mt) {
+    var html = d.documentElement; var lbl = mt.querySelector('span');
+    var setPaused = function (on) {
+      html.classList.toggle('is-paused', on); mt.setAttribute('aria-pressed', on ? 'true' : 'false');
+      lbl.textContent = on ? 'Retomar animações' : 'Pausar animações'; mt.setAttribute('aria-label', lbl.textContent);
+      mt.querySelector('svg').innerHTML = on ? '<path fill="currentColor" d="M10 6.5v19L25 16z"/>' : '<path fill="currentColor" d="M10 7h4v18h-4zM18 7h4v18h-4z"/>';
+      try { localStorage.setItem('mz_paused', on ? '1' : ''); } catch (e) { /* privado */ }
+    };
+    var saved = ''; try { saved = localStorage.getItem('mz_paused') || ''; } catch (e) { /* privado */ }
+    setPaused(!!saved);
+    mt.addEventListener('click', function () { setPaused(!html.classList.contains('is-paused')); });
+  }
+
+  // formulário: se der erro, o que foi digitado volta (fica só nesta aba) e o aviso recebe o foco
+  d.querySelectorAll('[data-lead]').forEach(function (f) {
+    var key = 'mz_lead_' + location.pathname; var names = ['nome', 'whatsapp', 'email', 'mensagem'];
+    f.addEventListener('submit', function () {
+      var v = {}; names.forEach(function (n) { var el = f.querySelector('[name=' + n + ']'); if (el) v[n] = el.value; });
+      try { sessionStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* privado */ }
+      var b = f.querySelector('button:not([type=button])'); if (b) b.setAttribute('aria-busy', 'true');
+    });
+    var err = d.querySelector('[data-lead-err]');
+    if (err) {
+      try { var v = JSON.parse(sessionStorage.getItem(key) || '{}'); names.forEach(function (n) { var el = f.querySelector('[name=' + n + ']'); if (el && v[n]) el.value = v[n]; }); } catch (e) { /* sem dados */ }
+      // depois do carregamento (a ida até #form tira o foco se for antes)
+      var focusErr = function () { setTimeout(function () { err.focus(); }, 60); };
+      if (d.readyState === 'complete') focusErr(); else window.addEventListener('load', focusErr);
+    } else if (/[?&]enviado=/.test(location.search)) { try { sessionStorage.removeItem(key); } catch (e) { /* privado */ } }
+  });
+  window.addEventListener('pageshow', function () { d.querySelectorAll('[aria-busy="true"]').forEach(function (b) { b.removeAttribute('aria-busy'); }); });
+
   // copiar o Pix copia e cola
   d.querySelectorAll('[data-copy-pix]').forEach(function (b) { b.addEventListener('click', function () { var t = b.parentNode.querySelector('[data-copy-src]'); if (!t) return; t.select(); try { navigator.clipboard.writeText(t.value); } catch (e) { d.execCommand('copy'); } b.textContent = 'Código copiado ✓'; }); });
 

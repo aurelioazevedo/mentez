@@ -138,7 +138,9 @@ ed.get('/aparencia', async (req, res) => {
       <section class="card"><h2>Estilo</h2><p class="muted small">Cores e fontes. “Cores da marca” usa a cor principal cadastrada em <a href="/configuracoes/identidade">Identidade visual</a>${b.color ? '' : ' (nenhuma cadastrada ainda)'}. O contraste é ajustado automaticamente para a leitura ficar confortável.</p>
         <div class="site-styles">${Object.entries(Sites.STYLES).map(([k, st]) => { const p = Sites.palette({ style: k, layout: 'editorial' }, b); return html`<label class="site-style"><input type="radio" name="style" value="${k}" ${ck(site.style === k)}>
           <span class="site-sw" style="background:${p.bg};color:${p.ink}"><span class="site-sw__aa" style="font-family:'${p.serif}',Georgia,serif">Aa</span><span class="site-sw__dot" style="background:${p.accent}"></span></span>
-          <b>${st.name}</b><small class="muted">${p.serif}${p.serif !== p.sans ? ` + ${p.sans}` : ''}</small></label>`; })}</div></section>
+          <b>${st.name}</b><small class="muted">${p.serif}${p.serif !== p.sans ? ` + ${p.sans}` : ''}</small></label>`; })}</div>
+        ${(() => { const m = Sites.palette({ style: 'marca', layout: 'editorial' }, b); return m.adjusted ? html`<p class="muted small">Na opção “Cores da marca”, o tom dos botões passa de <b>${m.adjusted.from}</b> para <b>${m.adjusted.to}</b>, para o texto ficar legível.</p>` : ''; })()}
+        <p class="muted small">✓ Todos os estilos seguem o padrão de leitura WCAG AA (contraste mínimo de 4,5:1). As fontes são hospedadas pela Mentez, sem Google Fonts, o que deixa o site mais rápido e não envia dados do visitante ao Google.</p></section>
       <div class="actions"><button class="btn">Salvar aparência</button><a class="btn ghost" href="${req.sb}/previa" target="_blank" rel="noopener">Ver prévia</a></div>
     </form>`));
 });

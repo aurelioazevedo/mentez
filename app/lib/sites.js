@@ -66,7 +66,13 @@ const FONT_Q = {
   'DM Serif Display': 'DM+Serif+Display:ital@0;1', 'DM Sans': 'DM+Sans:wght@400;500;700',
   Inter: 'Inter:wght@400;500;600;700', 'Cormorant Garamond': 'Cormorant+Garamond:ital,wght@0,500;0,600;1,500', Karla: 'Karla:wght@400;500;700',
 };
-export const fontsUrl = (st) => `https://fonts.googleapis.com/css2?${[...new Set([st.serif, st.sans])].map((f) => `family=${FONT_Q[f] || f.replace(/ /g, '+')}`).join('&')}&display=swap`;
+// Fontes hospedadas na própria Mentez (public/site/fonts): sem Google Fonts, o site carrega mais rápido e não envia
+// o endereço IP do visitante a terceiros (LGPD). FONT_Q fica só como referência das variações usadas.
+const fontSlug = (f) => String(f).toLowerCase().replace(/\s+/g, '-');
+const FONT_AXIS = { Newsreader: 'opsz', 'Source Serif 4': 'opsz', 'DM Serif Display': '400' };
+export const fontCss = (st) => [...new Set([st.serif, st.sans])].filter((f) => FONT_Q[f]).map((f) => `/static/site/fonts/${fontSlug(f)}.css`);
+export const fontPreload = (st) => [...new Set([st.sans, st.serif])].filter((f) => FONT_Q[f]).map((f) => `/static/site/fonts/${fontSlug(f)}-latin-${FONT_AXIS[f] || 'wght'}-normal.woff2`);
+export const fontLinks = (st) => `${fontPreload(st).map((u) => `<link rel="preload" href="${u}" as="font" type="font/woff2" crossorigin>`).join('')}${fontCss(st).map((u) => `<link rel="stylesheet" href="${u}">`).join('')}`;
 
 // ---------- contraste (cores legíveis, inclusive com a cor da marca) ----------
 const hex = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '').trim()); return m ? m[1] : null; };
@@ -86,8 +92,14 @@ export function palette(site, b = Brand.get()) {
   const st = { ...(STYLES[site.style] || STYLES.areia) };
   if (site.style === 'marca') st.accent = hex(b.color) ? `#${hex(b.color)}` : '#2C6699';
   if (LAYOUTS[site.layout]?.dark) Object.assign(st, { bg: '#0F1216', surface: '#171B21', ink: '#ECEEF1', muted: '#A4ACB8' });
-  st.accentText = readable(st.accent, st.bg);
-  st.onAccent = contrast('#FFFFFF', st.accent) >= 3 ? '#FFFFFF' : '#111111';
+  // contraste de leitura (WCAG AA, 4,5:1) garantido em todas as combinações, inclusive com a cor da marca
+  const original = st.accent;
+  if (contrast('#FFFFFF', st.accent) >= 4.5) st.onAccent = '#FFFFFF';
+  else if (contrast('#111111', st.accent) >= 4.5) st.onAccent = '#111111';
+  else { st.onAccent = '#FFFFFF'; st.accent = readable(st.accent, '#FFFFFF'); } // botão: escurece o tom até o texto branco ficar legível
+  st.adjusted = st.accent !== original ? { from: original, to: st.accent } : null;
+  st.accentText = readable(readable(st.accent, st.bg), st.surface);
+  st.muted = readable(readable(st.muted, st.bg), st.surface);
   st.soft = mix(st.accent, st.bg, 0.88);
   st.line = LAYOUTS[site.layout]?.dark ? 'rgba(255,255,255,.12)' : 'rgba(20,20,20,.12)';
   return st;

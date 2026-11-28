@@ -13,6 +13,8 @@ const ICON = {
   video: '<rect x="3" y="8" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M21 14l8-4v12l-8-4z"/>',
   home: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 15L16 5l12 10M8 12v14h16V12"/>',
   menu: '<path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M5 10h22M5 16h22M5 22h22"/>',
+  pause: '<path fill="currentColor" d="M10 7h4v18h-4zM18 7h4v18h-4z"/>',
+  play: '<path fill="currentColor" d="M10 6.5v19L25 16z"/>',
 };
 const ico = (k, cls = 'i') => raw(`<svg class="${cls}" viewBox="0 0 32 32" aria-hidden="true">${ICON[k]}</svg>`);
 const ASPECT_WH = { '16x9': [1600, 900], '3x2': [1500, 1000], '4x5': [1200, 1500], '1x1': [1200, 1200] };
@@ -29,6 +31,11 @@ export function render(site, ctx) {
   const formOn = !!sec('form');
   const ctaHref = site.landing && formOn ? '#form' : book ? '#agendamento' : formOn ? '#form' : (waUrl || '#contato');
   const ctaAttrs = /^#/.test(ctaHref) ? '' : raw(' target="_blank" rel="noopener"');
+  // celular: barra fixa com a ação principal (agendar ou formulário) e o WhatsApp
+  const barOn = /^#(agendamento|form)$/.test(ctaHref);
+  const barLabel = ctaHref === '#form' ? (sec('form')?.button || 'Quero falar com você') : 'Agendar consulta';
+  // animações que não param sozinhas (faixa de temas, aurora, respiração…): botão para pausar (WCAG 2.2.2)
+  const motionLoop = site.motion !== 'off' && (!!L.marquee || (site.motion === 'viva' && !!L.motion));
   const img = (id, aspect, sizes, cls = '', { eager = false, alt = null, pos = false } = {}) => {
     const m = id && ctx.mediaMap.get(Number(id));
     if (!m) return '';
@@ -138,12 +145,12 @@ export function render(site, ctx) {
           ${st.pix ? html`<div class="lead-pix"><p><b>Para confirmar a inscrição, pague R$ ${st.pix.amount.toFixed(2).replace('.', ',')} pelo Pix</b></p>${raw(`<img src="${st.pix.qr}" alt="QR code do Pix" width="220" height="220">`)}
             <label><span>Pix copia e cola</span><textarea readonly rows="3" data-copy-src>${st.pix.code}</textarea></label><button type="button" class="btn btn--ghost" data-copy-pix>Copiar código</button>
             <small>Também enviamos o código pelo WhatsApp. A confirmação da vaga chega depois que o pagamento for identificado.</small></div>` : ''}</div>` : html`
-          ${st.error ? html`<p class="lead-err" role="alert">${st.error}</p>` : ''}
+          ${st.error ? html`<p class="lead-err" role="alert" tabindex="-1" data-lead-err>${st.error}</p>` : ''}
           <form method="post" action="/f" class="lead" data-lead>
             <input type="hidden" name="p" value="${ctx.path || ''}"><input type="hidden" name="src" value=""><input type="hidden" name="cmp" value="">
             <label class="lead-hp" aria-hidden="true">Não preencha<input name="website" tabindex="-1" autocomplete="off"></label>
             <label><span>Nome</span><input name="nome" required maxlength="120" autocomplete="name"></label>
-            <label><span>WhatsApp (com DDD)</span><input name="whatsapp" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"></label>
+            <label><span>WhatsApp (com DDD)</span><input type="tel" name="whatsapp" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"></label>
             ${s.email ? html`<label><span>E-mail</span><input type="email" name="email" maxlength="160" autocomplete="email"></label>` : ''}
             ${s.message ? html`<label><span>Mensagem <small>(opcional)</small></span><textarea name="mensagem" rows="3" maxlength="1000" placeholder="Conte brevemente o que você procura"></textarea></label>` : ''}
             <label class="lead-ck"><input type="checkbox" name="lgpd" value="1" required><span>Li e concordo com a <a href="/politica-de-privacidade" target="_blank">Política de privacidade</a> e autorizo o contato pelo WhatsApp.</span></label>
@@ -196,8 +203,7 @@ ${ctx.preview ? '<meta name="robots" content="noindex, nofollow">' : `<link rel=
 ${site.seo.google && !ctx.preview ? `<meta name="google-site-verification" content="${esc(site.seo.google)}">` : ''}
 <meta name="theme-color" content="${esc(pal.bg)}">
 ${b.faviconUrl ? `<link rel="icon" href="${esc(b.faviconUrl)}">` : ''}
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="${esc(Sites.fontsUrl(pal))}">
+${Sites.fontLinks(pal)}
 <link rel="stylesheet" href="/static/site/site.css?v=${VERSION}">
 <style>${cssVars}</style>
 <script type="application/ld+json">${JSON.stringify(pg?.ld || ld).replace(/</g, '\\u003c')}</script>
@@ -225,7 +231,9 @@ ${body.map(String).join('\n')}
   </div>
   <div class="wrap footer__small"><span>© ${new Date().getFullYear()} ${esc(b.name || b.who)}</span><span>Em caso de crise ou emergência, ligue 188 (CVV) ou 192 (SAMU).</span><a href="https://mentez.com.br" target="_blank" rel="noopener">Site feito com Mentez</a></div>
 </footer>
-${waUrl ? `<a class="wa-float" href="${esc(waUrl)}" target="_blank" rel="noopener" aria-label="Conversar pelo WhatsApp">${String(ico('wa'))}<span>WhatsApp</span></a>` : ''}
+${waUrl ? `<a class="wa-float${barOn ? ' wa-float--bar' : ''}" href="${esc(waUrl)}" target="_blank" rel="noopener" aria-label="Conversar pelo WhatsApp">${String(ico('wa'))}<span>WhatsApp</span></a>` : ''}
+${barOn ? `<div class="cta-bar" data-ctabar data-target="${esc(ctaHref)}"><div class="cta-bar__in"><a class="btn cta-bar__main" href="${pre}${esc(ctaHref)}">${esc(barLabel)}${String(ico('arrow', 'i btn__i'))}</a>${waUrl ? `<a class="cta-bar__wa" href="${esc(waUrl)}" target="_blank" rel="noopener" aria-label="Conversar pelo WhatsApp">${String(ico('wa'))}</a>` : ''}</div></div>` : ''}
+${motionLoop ? `<button type="button" class="motion-toggle" data-motion-toggle aria-pressed="false">${String(ico('pause'))}<span>Pausar animações</span></button>` : ''}
 <script src="/static/site/site.js?v=${VERSION}" defer></script>
 </body>
 </html>`;
@@ -240,7 +248,7 @@ export function privacy(site, ctx) {
   const book = site.sections.some((s) => s.type === 'agendamento' && s.on);
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Política de privacidade · ${esc(nm)}</title>${ctx.preview ? '<meta name="robots" content="noindex">' : ''}
-<link rel="stylesheet" href="${esc(Sites.fontsUrl(pal))}"><link rel="stylesheet" href="/static/site/site.css?v=${VERSION}">
+${Sites.fontLinks(pal)}<link rel="stylesheet" href="/static/site/site.css?v=${VERSION}">
 <style>:root{--bg:${pal.bg};--surface:${pal.surface};--ink:${pal.ink};--muted:${pal.muted};--accent:${pal.accent};--accent-text:${pal.accentText};--on-accent:${pal.onAccent};--soft:${pal.soft};--line:${pal.line};--serif:"${pal.serif}",Georgia,serif;--sans:"${pal.sans}",system-ui,sans-serif}</style></head>
 <body class="L-${site.layout} S-${site.style}${Sites.LAYOUTS[site.layout]?.dark ? ' is-dark' : ''} legal-page"><main class="wrap legal">
 <p><a href="/">← Voltar ao site</a></p>
@@ -286,7 +294,7 @@ function fmtPhone(p) {
 // Monta o conteúdo das páginas do blog; o cabeçalho, as cores e o rodapé são os do site (render com ctx.page)
 export function blogIndex(posts, ctx, md) {
   const card = (p) => { const m = p.cover && ctx.mediaMap.get(Number(p.cover)); return html`<article class="post-card"><a href="/blog/${p.slug}">
-    ${m ? raw(`<img src="${ctx.media(m.id, m.v, '3x2', 768)}" alt="" width="1500" height="1000" loading="lazy" decoding="async">`) : html`<span class="post-card__ph" aria-hidden="true"></span>`}
+    ${m ? raw(`<img src="${ctx.media(m.id, m.v, '3x2', 768)}" srcset="${[480, 768, 1080].map((w) => `${ctx.media(m.id, m.v, '3x2', w)} ${w}w`).join(', ')}" sizes="(min-width: 1000px) 360px, (min-width: 700px) 45vw, 92vw" alt="" width="1500" height="1000" loading="lazy" decoding="async">`) : html`<span class="post-card__ph" aria-hidden="true"></span>`}
     <small>${dateBR(p.published_at)}</small><h2 class="h3">${p.title}</h2>${p.excerpt ? html`<p>${p.excerpt}</p>` : ''}<span class="post-card__more">Ler ${ico('arrow', 'i')}</span></a></article>`; };
   return String(html`<section class="sec blog"><div class="wrap"><header class="sec__head"><p class="eyebrow">Blog</p><h1 class="h2">Artigos</h1><div class="sec__lead"><p>Textos para entender melhor as emoções, as relações e o cuidado com a saúde mental.</p></div></header>
     ${posts.length ? html`<div class="posts">${posts.map(card)}</div>` : html`<p>Em breve, os primeiros artigos.</p>`}</div></section>`);

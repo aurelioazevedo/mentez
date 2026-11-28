@@ -166,7 +166,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .footer__links a:hover { color: var(--ink); text-decoration: underline; }
 .footer__small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); font-size: .8rem; }
 .footer__small a { color: inherit; }
-.wa-float { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 70; display: flex; align-items: center; gap: .5rem; height: 56px; padding: 0 18px 0 14px; border-radius: 999px; background: #25D366; color: #fff; text-decoration: none; font-weight: 700; box-shadow: 0 14px 30px -12px rgba(0,0,0,.45); transition: transform .2s ease; }
+.wa-float { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 70; display: flex; align-items: center; gap: .5rem; height: 56px; padding: 0 18px 0 14px; border-radius: 999px; background: #15803D; color: #fff; text-decoration: none; font-weight: 700; box-shadow: 0 14px 30px -12px rgba(0,0,0,.45); transition: transform .2s ease; }
 .wa-float .i { width: 28px; height: 28px; }
 .wa-float:hover { transform: translateY(-2px); }
 .wa-float.is-hidden { transform: translateY(160%); }
@@ -552,3 +552,35 @@ body:not(.is-dark) .header--ondark:not(.is-scrolled) .nav a, body:not(.is-dark) 
 .lead-pix label { display: grid; gap: .3rem; width: 100%; text-align: left; font-size: .85rem; color: var(--muted); }
 .lead-pix textarea { width: 100%; font: .8rem ui-monospace, Menlo, monospace; padding: .7rem; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: none; }
 .lead-pix small { color: var(--muted); }
+
+/* ---------- celular: barra fixa com a ação principal (agendar / formulário) e o WhatsApp ---------- */
+.cta-bar { display: none; }
+@media (max-width: 700px) {
+  .cta-bar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 72; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); transform: translateY(115%); transition: transform .32s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+  .cta-bar.is-on { transform: none; pointer-events: auto; }
+  .cta-bar__in { display: flex; gap: .5rem; padding: 8px; border-radius: 22px; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); box-shadow: 0 -12px 40px -18px rgba(0,0,0,.45); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+  .cta-bar__main { flex: 1; min-height: 50px; }
+  .cta-bar__wa { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: #15803D; color: #fff; }
+  .cta-bar__wa .i { width: 26px; height: 26px; }
+  .wa-float--bar { display: none; }
+  body.has-ctabar .footer { padding-bottom: 96px; }
+}
+/* ---------- pausar animações contínuas (faixa de temas, aurora, respiração) ---------- */
+.motion-toggle { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 71; display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--ink); font: 600 .8rem var(--sans); cursor: pointer; box-shadow: 0 10px 24px -14px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); opacity: .85; }
+.motion-toggle:hover, .motion-toggle:focus-visible { opacity: 1; }
+.motion-toggle .i { width: 14px; height: 14px; }
+@media (max-width: 700px) { .motion-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .motion-toggle { width: 40px; padding: 0; justify-content: center; } body.has-ctabar .motion-toggle { bottom: calc(86px + env(safe-area-inset-bottom)); } }
+html.is-paused *, html.is-paused *::before, html.is-paused *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .motion-toggle { display: none; } .cta-bar { transition: none; } }
+/* formulário: erro em destaque e recebendo o foco */
+.lead-err:focus { outline: 3px solid var(--accent-text); outline-offset: 3px; }
+.btn[aria-busy="true"] { pointer-events: none; opacity: .85; }
+.btn[aria-busy="true"] .btn__i { animation: mz-spin .8s linear infinite; }
+@keyframes mz-spin { to { transform: rotate(360deg); } }
+/* menu sobre a foto da abertura: vidro escurecido + sombra suave no texto, para o branco ficar legível sobre qualquer foto (WCAG AA) */
+.nav-glass .header--ondark:not(.is-scrolled) .header__in { background: linear-gradient(165deg, rgba(12,16,22,.5), rgba(12,16,22,.38)); border-color: rgba(255,255,255,.22); }
+body:not(.is-dark) .header--ondark:not(.is-scrolled) .nav a, body:not(.is-dark) .header--ondark:not(.is-scrolled) .brand__name { text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 0 14px rgba(0,0,0,.35); }
+body:not(.is-dark) .header--ondark:not(.is-scrolled)::before { content: ""; position: absolute; inset: 0 0 -40px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(0,0,0,.45), transparent); }
+.nav-glass .header--ondark:not(.is-scrolled)::before { display: none; }
+.cta-bar .motion-toggle { position: static; flex: none; width: 50px; height: 50px; min-height: 0; padding: 0; justify-content: center; opacity: 1; box-shadow: none; background: var(--bg); }
+@media (max-width: 700px) { body.has-ctabar .motion-toggle { bottom: max(14px, env(safe-area-inset-bottom)); } }
