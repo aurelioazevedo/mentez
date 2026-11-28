@@ -17,6 +17,8 @@ const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const money = (n) => `R$ ${Number(n).toLocaleString('pt-BR')}`;
 const priceTxt = (p) => (p.price_min && p.price_max && p.price_max !== p.price_min ? `${money(p.price_min)} a ${money(p.price_max)}` : p.price_min ? `A partir de ${money(p.price_min)}` : '');
 const ICO = {
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
   pin: '<path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   video: '<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7.5v9l-5.5-3"/>',
   check: '<path d="M20 6 9 17l-5-5"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', cal: '<rect x="3" y="4.5" width="18" height="17" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/>',
@@ -38,8 +40,8 @@ function shell(req, { title, desc = '', body, canonical = null, noindex = false,
 ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(host + (canonical ?? req.path))}">`}
 <meta property="og:title" content="${esc(title)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${B}">${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
 <meta name="theme-color" content="#071936"><link rel="icon" href="/static/bem/icone.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="preload" href="/static/bem/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/bem/fonts/fraunces-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/bem/bem.css?v=${VERSION}">
 ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>` : ''}
 </head><body>
@@ -47,8 +49,18 @@ ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\
 <header class="top"><div class="wrap top__in">
   <a class="logo" href="/"><span class="logo__ring" aria-hidden="true"></span>Bem-Estar <b>Mental</b></a>
   <nav class="top__nav" aria-label="Principal"><a href="/psicologos"${active === 'busca' ? ' class="on"' : ''}>Encontrar psicólogo</a><a href="/#temas">Temas</a><a href="/blog"${active === 'blog' ? ' class="on"' : ''}>Blog</a><a href="/para-profissionais"${active === 'pro' ? ' class="on"' : ''}>Para profissionais</a></nav>
-  <a class="btn btn--sm btn--line" href="${me ? '/meu-perfil' : '/entrar'}">${me ? 'Meu perfil' : 'Sou profissional'}</a>
-</div></header>
+  <a class="btn btn--sm btn--line top__pro" href="${me ? '/meu-perfil' : '/entrar'}">${me ? 'Meu perfil' : 'Sou profissional'}</a>
+  <button class="top__menu" type="button" aria-expanded="false" aria-controls="menu-cel" data-menu><span class="sr">Abrir menu</span><span class="burger" aria-hidden="true"></span></button>
+</div>
+<nav class="mnav" id="menu-cel" aria-label="Menu" hidden data-menu-panel><div class="mnav__in">
+  <a href="/psicologos"${active === 'busca' ? ' aria-current="page"' : ''}>${ico('search')}Encontrar psicólogo</a>
+  <a href="/psicologos/online">${ico('video')}Atendimento on-line</a>
+  <a href="/#temas">${ico('star')}Temas</a>
+  <a href="/blog"${active === 'blog' ? ' aria-current="page"' : ''}>${ico('book')}Blog</a>
+  <a href="/para-profissionais"${active === 'pro' ? ' aria-current="page"' : ''}>${ico('user')}Para profissionais</a>
+  <a class="btn btn--block" href="${me ? '/meu-perfil' : '/entrar'}">${me ? 'Meu perfil' : 'Sou profissional · Entrar'}</a>
+  <p class="mnav__help">Em crise? Ligue <a href="tel:188">188</a> (CVV) ou <a href="tel:192">192</a> (SAMU).</p>
+</div></nav></header>
 <main id="conteudo">${body}</main>
 <footer class="foot"><div class="wrap foot__in">
   <div><a class="logo" href="/"><span class="logo__ring" aria-hidden="true"></span>Bem-Estar <b>Mental</b></a><p>Encontre psicólogas e psicólogos com CRP conferido, perto de você ou on-line.</p></div>
@@ -65,7 +77,7 @@ const NO_STORE = 'no-store';
 // cabeçalhos de segurança do portal (sobrepõem os do sistema)
 router.use((req, res, next) => {
   res.removeHeader('X-Robots-Tag');
-  res.set({ 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", 'X-Frame-Options': 'DENY' });
+  res.set({ 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", 'X-Frame-Options': 'DENY' });
   next();
 });
 
@@ -87,7 +99,7 @@ async function searchPage(req, res, f, meta) {
   const sel = (name, dict, v, label) => html`<label class="fld"><span>${label}</span><select name="${name}" data-auto><option value="">Todos</option>${Object.entries(dict).map(([k, l]) => html`<option value="${k}" ${v === k ? raw('selected') : ''}>${l}</option>`)}</select></label>`;
   const body = html`<section class="hero hero--sm"><div class="wrap"><h1>${meta.h1}</h1><p>${meta.lead}</p></div></section>
   <div class="wrap search">
-    <details class="fbox" open data-fbox><summary>${ico('search')}Filtros${[f.tema, f.abordagem, f.publico, f.cityLabel, f.ate, f.agenda].filter(Boolean).length ? html` <b>${[f.tema, f.abordagem, f.publico, f.cityLabel, f.ate, f.agenda].filter(Boolean).length}</b>` : ''}</summary>
+    <details class="fbox" open data-fbox><summary data-fsum>${ico('search')}Filtros${[f.tema, f.abordagem, f.publico, f.cityLabel, f.ate, f.agenda].filter(Boolean).length ? html` <b>${[f.tema, f.abordagem, f.publico, f.cityLabel, f.ate, f.agenda].filter(Boolean).length}</b>` : ''}</summary>
     <form class="filters" method="get" action="/psicologos" data-filters>
       <label class="fld"><span>Cidade</span><input name="cidade" list="cidades" value="${f.cityLabel || ''}" placeholder="Ex.: Goiânia - GO" autocomplete="off"><datalist id="cidades">${cities.map((c) => html`<option value="${c.city} - ${c.uf}">`)}</datalist></label>
       <fieldset class="fld"><legend>Atendimento</legend><label class="ck"><input type="checkbox" name="online" value="1" ${f.online ? raw('checked') : ''} data-auto> On-line</label><label class="ck"><input type="checkbox" name="presencial" value="1" ${f.presencial ? raw('checked') : ''} data-auto> Presencial</label></fieldset>
@@ -95,9 +107,9 @@ async function searchPage(req, res, f, meta) {
       <label class="fld"><span>Valor da sessão até</span><select name="ate" data-auto><option value="">Qualquer</option>${[100, 150, 200, 250, 300].map((v) => html`<option value="${v}" ${Number(f.ate) === v ? raw('selected') : ''}>${money(v)}</option>`)}</select></label>
       <label class="ck"><input type="checkbox" name="agenda" value="1" ${f.agenda ? raw('checked') : ''} data-auto> Só com agenda on-line</label>
       <label class="fld"><span>Nome</span><input name="q" value="${f.q || ''}" maxlength="60" placeholder="Nome do profissional"></label>
-      <button class="btn">${ico('search')}Buscar</button>
-    </form></details>
-    <section class="results" aria-live="polite">
+      <div class="filters__acts"><button class="btn">${ico('search')}<span>Buscar</span></button><a class="filters__clear" href="/psicologos">Limpar filtros</a></div>
+    </form><button class="fbox__close" type="button" data-fclose>${ico('close')}<span class="sr">Fechar filtros</span></button></details>
+    <section class="results" aria-live="polite" data-results>
       <p class="results__n">${r.total ? `${r.total} profissiona${r.total === 1 ? 'l encontrado' : 'is encontrados'}` : 'Nenhum profissional encontrado com esses filtros.'}</p>
       ${r.sponsored.map((p) => card(p, true))}${r.organic.map((p) => card(p))}
       ${!r.total ? html`<div class="empty"><p>Tente tirar algum filtro ou buscar <a href="/psicologos/online">atendimento on-line</a>, que funciona de qualquer lugar.</p></div>` : ''}
@@ -181,7 +193,11 @@ router.get('/p/:slug', async (req, res, next) => {
           ${p.site_url ? html`<a class="btn btn--block btn--line" href="/p/${p.slug}/site" rel="nofollow">${ico('site')}Visitar o site</a>` : ''}
           <p class="book__note">O agendamento e o pagamento são feitos direto com o profissional. O ${B} não cobra comissão.</p>
         </div></aside>
-      </div></div></section>`;
+      </div></div></section>
+      ${p.booking_url || p.whatsapp ? html`<div class="cta-bar" data-ctabar><div class="cta-bar__in">
+        ${priceTxt(p) ? html`<p><small>Sessão</small><b>${priceTxt(p).replace('A partir de ', 'a partir de ')}</b></p>` : html`<p><b>${p.name}</b></p>`}
+        <span>${p.booking_url ? html`<a class="btn" href="/p/${p.slug}/agendar" rel="nofollow">${ico('cal')}Agendar</a>` : ''}${p.whatsapp ? html`<a class="btn btn--wa${p.booking_url ? ' btn--icon' : ''}" href="/p/${p.slug}/whatsapp" rel="nofollow" aria-label="Conversar pelo WhatsApp">${ico('wa')}${p.booking_url ? '' : 'WhatsApp'}</a>` : ''}</span>
+      </div></div>` : ''}`;
     return send(res, shell(req, { title: `${p.name} · ${p.title || 'Psicóloga'}${p.city ? ` em ${p.city}` : ''} | ${B}`, desc: (paras[0] || `${p.title} ${p.online ? 'com atendimento on-line' : ''}`).slice(0, 160), body, ld, canonical: `/p/${p.slug}` }));
   } catch (e) { next(e); }
 });
@@ -235,7 +251,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // ---------- blog ----------
-const COVERS = ['#04857E,#07C6BC', '#8065E8,#B9A8FF', '#1E3663,#4C6FB1', '#C2577A,#F0A3B9', '#D08A2E,#F4C77B', '#2E8B57,#8FD3A6'];
+const COVERS = ['#03756F,#047A74', '#5B3FCF,#7356E0', '#1E3663,#3A5A99', '#9E3A60,#B54B72', '#8A4F0E,#A35E15', '#1F6E45,#2A8452']; // texto branco com contraste ≥ 4,5:1
 const coverOf = (tema) => COVERS[[...String(tema)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COVERS.length];
 const dateBR = (d) => new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 const postCard = (p) => html`<article class="post"><a class="post__cover" href="/blog/${p.slug}" style="--g:${coverOf(p.tema)}" tabindex="-1" aria-hidden="true"><span>${Blog.TEMAS[p.tema] || ''}</span></a>
@@ -340,24 +356,26 @@ router.get('/para-profissionais', (req, res) => {
 
 // ---------- cadastro grátis e acesso por link ----------
 const field = (name, label, v = '', o = '') => html`<label class="fld"><span>${label}</span><input name="${name}" value="${v}" ${raw(o)}></label>`;
-const ufSel = (name, v) => html`<select name="${name}" required><option value="">UF</option>${Dir.UFS.map((u) => html`<option ${u === v ? raw('selected') : ''}>${u}</option>`)}</select>`;
-router.get('/cadastro', (req, res) => {
-  const plano = Dir.TIERS[req.query.plano] && req.query.plano !== 'gratis' ? req.query.plano : '';
+const ufSel = (name, v, req = true) => html`<select name="${name}" ${req ? raw('required') : ''} autocomplete="${name === 'uf' ? 'address-level1' : 'off'}"><option value="">UF</option>${Dir.UFS.map((u) => html`<option ${u === v ? raw('selected') : ''}>${u}</option>`)}</select>`;
+function cadastroPage(req, res, v = {}, erro = '') {
+  const plano = Dir.TIERS[v.plano] && v.plano !== 'gratis' ? v.plano : '';
   const body = html`<section class="sec"><div class="wrap narrow"><div class="formcard">
     <p class="eyebrow">Perfil grátis</p><h1>Crie seu perfil no ${B}</h1><p class="muted">Em 2 minutos. Depois você completa a foto, a apresentação e os temas.${plano ? html` Em seguida, a equipe envia a cobrança do plano <b>${Dir.TIERS[plano].name}</b>.` : ''}</p>
-    ${req.query.erro ? html`<p class="err">${String(req.query.erro).slice(0, 200)}</p>` : ''}
-    <form method="post" action="/cadastro" class="stack"><input type="hidden" name="plano" value="${plano}">
+    ${erro ? html`<p class="err" role="alert" tabindex="-1" data-focus>${String(erro).slice(0, 200)}</p>` : ''}
+    <form method="post" action="/cadastro" class="stack" data-busy><input type="hidden" name="plano" value="${plano}">
       <label class="hp" aria-hidden="true">Não preencha<input name="website" tabindex="-1" autocomplete="off"></label>
-      ${field('name', 'Nome profissional', '', 'required maxlength="120" autocomplete="name"')}
-      <div class="row">${field('email', 'E-mail', '', 'type="email" required maxlength="160" autocomplete="email"')}${field('phone', 'WhatsApp (com DDD)', '', 'required maxlength="20" inputmode="tel" autocomplete="tel"')}</div>
-      <div class="row"><label class="fld"><span>CRP</span><input name="crp" required maxlength="20" placeholder="Ex.: 09/12345"></label><label class="fld"><span>UF do CRP</span>${ufSel('crp_uf', '')}</label></div>
-      <div class="row"><label class="fld"><span>Cidade onde atende</span><input name="city" maxlength="80" placeholder="Deixe vazio se só atende on-line"></label><label class="fld"><span>UF</span>${ufSel('uf', '')}</label></div>
-      <label class="ck"><input type="checkbox" name="aceite" value="1" required> Li e aceito os <a href="/termos" target="_blank">Termos de uso</a> e a <a href="/privacidade" target="_blank">Política de privacidade</a>.</label>
+      ${field('name', 'Nome profissional', v.name, 'required maxlength="120" autocomplete="name"')}
+      <div class="row">${field('email', 'E-mail', v.email, 'type="email" required maxlength="160" autocomplete="email" inputmode="email"')}${field('phone', 'WhatsApp (com DDD)', v.phone, 'type="tel" required maxlength="20" inputmode="tel" autocomplete="tel"')}</div>
+      <div class="row"><label class="fld"><span>CRP</span><input name="crp" value="${v.crp || ''}" required maxlength="20" placeholder="Ex.: 09/12345" aria-describedby="crp-ajuda"><small id="crp-ajuda" class="hint">A equipe confere no cadastro do Conselho antes de publicar.</small></label><label class="fld"><span>UF do CRP</span>${ufSel('crp_uf', v.crp_uf)}</label></div>
+      <div class="row"><label class="fld"><span>Cidade onde atende</span><input name="city" value="${v.city || ''}" maxlength="80" autocomplete="address-level2" placeholder="Vazio se só atende on-line"></label><label class="fld"><span>UF</span>${ufSel('uf', v.uf, false)}</label></div>
+      <label class="ck"><input type="checkbox" name="aceite" value="1" required ${v.aceite ? raw('checked') : ''}> Li e aceito os <a href="/termos" target="_blank">Termos de uso</a> e a <a href="/privacidade" target="_blank">Política de privacidade</a>.</label>
       <button class="btn btn--lg">Criar meu perfil</button>
       <p class="muted small">Já tem perfil? <a href="/entrar">Receba o link de acesso</a>.</p>
     </form></div></div></section>`;
+  res.status(erro ? 422 : 200);
   send(res, shell(req, { title: `Criar perfil grátis | ${B}`, body, noindex: true, active: 'pro' }), NO_STORE);
-});
+}
+router.get('/cadastro', (req, res) => cadastroPage(req, res, { plano: req.query.plano }, req.query.erro || ''));
 async function sendAccess(p, req) {
   const link = `https://${req.hostname}/acesso/${await Dir.newToken(p.id)}`;
   const text = `Olá, ${String(p.name).split(' ')[0]}! Este é o seu link de acesso ao perfil no ${B} (vale por 24 horas):\n${link}`;
@@ -369,15 +387,15 @@ async function sendAccess(p, req) {
 router.post('/cadastro', parse, async (req, res) => {
   const b = req.body || {};
   if (b.website) return res.redirect(303, '/cadastro/enviado');
-  if (!Lead.allow(ipOf(req), 'bem-cad', 5, 3600e3)) return res.redirect(303, '/cadastro?erro=Muitas tentativas. Tente mais tarde.');
-  if (!b.aceite) return res.redirect(303, `/cadastro?erro=${encodeURIComponent('Para criar o perfil, aceite os termos.')}`);
+  if (!Lead.allow(ipOf(req), 'bem-cad', 5, 3600e3)) return cadastroPage(req, res, b, 'Muitas tentativas. Tente de novo mais tarde.');
+  if (!b.aceite) return cadastroPage(req, res, b, 'Para criar o perfil, aceite os termos de uso e a política de privacidade.');
   try {
     const p = await Dir.createFree({ name: b.name, email: b.email, phone: b.phone, crp: b.crp, crp_uf: b.crp_uf, city: b.city, uf: b.uf });
     if (Dir.TIERS[b.plano] && b.plano !== 'gratis') await Dir.requestTier(p.id, b.plano);
     const via = await sendAccess(p, req);
     try { PlatPush.notify('cadastros', { title: `${B}: novo perfil`, body: `${p.name} · CRP ${p.crp}${b.plano ? ` · quer ${Dir.TIERS[b.plano]?.name}` : ''}`, url: '/diretorio' }); } catch { /* sem aviso */ }
     res.redirect(303, `/cadastro/enviado?via=${encodeURIComponent(via.join(' e ') || '')}`);
-  } catch (e) { res.redirect(303, `/cadastro?erro=${encodeURIComponent(e.message)}`); }
+  } catch (e) { cadastroPage(req, res, b, e.message); }
 });
 router.get('/cadastro/enviado', (req, res) => {
   const via = String(req.query.via || '');
@@ -392,7 +410,7 @@ router.get('/entrar', (req, res) => {
     <p class="eyebrow">Área do profissional</p><h1>Entrar no meu perfil</h1>
     ${req.query.enviado ? html`<p class="ok-box">Se o e-mail estiver cadastrado, você vai receber o link de acesso por e-mail e pelo WhatsApp em instantes.</p>` : ''}
     ${req.query.expirado ? html`<p class="err">O link expirou ou já foi usado. Peça outro abaixo.</p>` : ''}
-    <form method="post" action="/entrar" class="stack">${field('email', 'E-mail do cadastro', '', 'type="email" required maxlength="160" autocomplete="email"')}<button class="btn btn--lg">Receber link de acesso</button></form>
+    <form method="post" action="/entrar" class="stack" data-busy>${field('email', 'E-mail do cadastro', '', 'type="email" required maxlength="160" autocomplete="email"')}<button class="btn btn--lg">Receber link de acesso</button></form>
     <p class="muted small">Usa a Mentez? O seu perfil é editado no sistema da clínica, em <b>Marketing → Bem-Estar Mental</b>.</p>
     <p class="muted small">Ainda não tem perfil? <a href="/cadastro">Crie grátis</a>.</p></div></div></section>`;
   send(res, shell(req, { title: `Entrar | ${B}`, body, noindex: true }), NO_STORE);
