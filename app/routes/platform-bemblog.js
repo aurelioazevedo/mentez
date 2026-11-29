@@ -16,7 +16,7 @@ const BADGE = { pauta: 'agendada', gerando: 'agendada', revisao: 'falta', fila: 
 const sel = (name, dict, v) => html`<select name="${name}">${Object.entries(dict).map(([k, l]) => html`<option value="${k}" ${k === v ? raw('selected') : ''}>${l}</option>`)}</select>`;
 
 export function mount(handle, { need, layout, log }) {
-  handle.use(/^\/diretorio\/(blog|publicidade)(\/|$)/, (req, res, next) => { Blog.migrate().then(() => Audio.migrate()).then(() => next(), next); });
+  handle.use(/^\/diretorio\/(blog|publicidade|pronuncia)(\/|$)/, (req, res, next) => { Blog.migrate().then(() => Audio.migrate()).then(() => next(), next); });
 
   handle.get(P, need, async (req, res) => {
     const c = await Blog.config(); const n = await Blog.counts(); const u = await Blog.usage();
@@ -29,7 +29,7 @@ export function mount(handle, { need, layout, log }) {
     const audN = { total: totAud, ready: Math.max(0, totAud - pend.length) };
     send(res, layout(req, 'Blog · Bem-Estar Mental', html`${running ? raw('<meta http-equiv="refresh" content="20">') : ''}
       <header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a></p><h1>Blog</h1>
-        <p class="muted">Artigos em <a href="${portal()}/blog" target="_blank" rel="noopener">${portal().replace('https://', '')}/blog</a>, escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.). Cada artigo leva o leitor à busca de psicólogos do tema.</p></div><div class="ph-actions"><a class="btn ghost" href="/diretorio/publicidade">Publicidade</a></div></header>
+        <p class="muted">Artigos em <a href="${portal()}/blog" target="_blank" rel="noopener">${portal().replace('https://', '')}/blog</a>, escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.). Cada artigo leva o leitor à busca de psicólogos do tema.</p></div><div class="ph-actions"><a class="btn ghost" href="/diretorio/publicidade">Publicidade</a><a class="btn ghost" href="/diretorio/pronuncia">Pronúncia</a></div></header>
       ${Blog.state.note ? html`<p class="flash err">${Blog.state.note}</p>` : ''}
       ${running ? html`<p class="flash">${Blog.state.pauta ? 'Criando a pauta…' : 'Escrevendo artigos, um de cada vez (cerca de 1 minuto cada)…'} Esta página se atualiza sozinha.</p>` : ''}
       <section class="tk-kpis">
@@ -191,5 +191,27 @@ export function mount(handle, { need, layout, log }) {
   handle.post(`${AD}/:id`, need, async (req, res) => {
     try { await Audio.saveSpot(Number(req.params.id), { ...req.body, active: req.body.active ? '1' : '0' }); Audio.kick(); await log(req, 'bem-spot-salvar', null, req.params.id); res.flash('Mensagem salva. Se o texto falado mudou, o áudio novo é gerado em instantes.'); } catch (e) { res.flash(e.message, 'err'); }
     res.redirect(`${AD}/${req.params.id}`);
+  });
+
+  // ---------- Pronúncia: palavras estrangeiras e siglas "como se fala" ----------
+  const PR = '/diretorio/pronuncia';
+  handle.get(PR, need, async (req, res) => {
+    const list = await Audio.loadPron(true); const t = String(req.query.t || '').slice(0, 400);
+    send(res, layout(req, 'Pronúncia · Bem-Estar Mental', html`<header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a> · <a href="${P}">Blog</a> · <a href="${AD}">Publicidade</a></p><h1>Pronúncia</h1>
+      <p class="muted">A voz ${Audio.VOICE_NAME} lê tudo com as regras do português. Para palavras em inglês e siglas soarem certo, escreva aqui como elas são faladas. Vale só para o áudio: o texto da página não muda. Ao salvar, os áudios que têm essas palavras são refeitos sozinhos.</p></div></header>
+      <section class="card stack"><h2>Testar</h2>
+        <form method="get" action="${PR}" class="actions"><label class="fld" style="flex:1"><span>Frase para ouvir (já com o dicionário aplicado)</span><input name="t" value="${t || 'Terapia online para burnout, com mindfulness e feedback pelo WhatsApp.'}" maxlength="400"></label><button class="btn">Ouvir</button></form>
+        ${t ? html`<p class="muted small">A voz lê: “${Audio.speak(t)}”</p><audio controls autoplay src="${PR}/ouvir.mp3?t=${encodeURIComponent(t)}" style="width:100%"></audio>` : ''}</section>
+      <form method="post" action="${PR}" class="card stack"><h2>Dicionário</h2>
+        <p class="muted small">Uma por linha: <code>palavra = como falar</code>. Use acento para marcar a sílaba forte (ex.: <code>online = onláine</code>, <code>burnout = bârnaut</code>, <code>TDAH = tê dê á agá</code>). Não diferencia maiúsculas.</p>
+        <textarea name="pron" rows="18" style="font-family:ui-monospace,monospace">${list.map(([w, s2]) => `${w} = ${s2}`).join('\n')}</textarea>
+        <div class="actions"><button class="btn">Salvar dicionário</button></div></form>`));
+  });
+  handle.get(`${PR}/ouvir.mp3`, need, async (req, res) => {
+    try { const r = await Audio.preview(String(req.query.t || '')); res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' }).send(r.mp3); } catch (e) { res.status(503).type('text/plain').send(`Serviço de voz indisponível: ${e.message}`); }
+  });
+  handle.post(PR, need, async (req, res) => {
+    const n = await Audio.savePron(req.body.pron); Audio.kick(); await log(req, 'bem-pronuncia', null, String(n));
+    res.flash(`Dicionário salvo (${n} palavras). Os áudios com palavras alteradas são refeitos sozinhos.`).redirect(PR);
   });
 }

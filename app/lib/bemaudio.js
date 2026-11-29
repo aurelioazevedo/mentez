@@ -33,6 +33,37 @@ const DEFAULT_SPOTS = [
 export const AUDIENCES = { paciente: 'Quem procura ajuda (portal)', profissional: 'Profissionais (Mentez e perfil)', crise: 'Apoio em crise (no lugar dos anúncios)' };
 
 // ---------- texto do artigo em trechos (mesma ordem dos blocos do Markdown na página) ----------
+// ---------- pronúncia: palavras estrangeiras escritas "como se fala" (só no áudio; o texto da página não muda) ----------
+export const PRON_DEFAULT = [
+  ['on-line', 'onláine'], ['online', 'onláine'], ['off-line', 'ofláine'], ['offline', 'ofláine'], ['burnout', 'bârnaut'], ['mindfulness', 'máindfulness'],
+  ['coach', 'côutch'], ['coaching', 'côutching'], ['feedback', 'fídbéck'], ['home office', 'rôum ófis'], ['podcast', 'pódquést'], ['app', 'ép'], ['apps', 'éps'],
+  ['WhatsApp', 'uótsap'], ['e-mail', 'imêil'], ['email', 'imêil'], ['site', 'sáite'], ['sites', 'sáites'], ['link', 'linque'], ['check-up', 'chéquap'],
+  ['gaslighting', 'guésláiting'], ['ghosting', 'gôusting'], ['bullying', 'búlin'], ['cyberbullying', 'sáiber búlin'], ['self-care', 'sélf quér'],
+  ['workaholic', 'uorcarólic'], ['stalker', 'stóquer'], ['crush', 'crâsh'], ['match', 'métch'], ['delivery', 'delíveri'], ['smartphone', 'smartfôun'],
+  ['games', 'guêimes'], ['game', 'guêime'], ['gamer', 'guêimer'], ['playlist', 'plêilist'], ['insight', 'insáit'], ['insights', 'insáits'], ['timing', 'táiming'],
+  ['performance', 'perfórmance'], ['networking', 'nétuorquing'], ['startup', 'startâp'], ['TDAH', 'tê dê á agá'], ['TCC', 'tê cê cê'], ['TOC', 'tóque'],
+  ['TEA', 'tê é á'], ['CRP', 'cê erre pê'], ['CFP', 'cê éfe pê'], ['CVV', 'cê vê vê'], ['SAMU', 'sâmu'], ['SUS', 'sus'], ['ACT', 'á cê tê'], ['EMDR', 'é eme dê erre'],
+];
+let PRON = { at: 0, list: PRON_DEFAULT };
+export async function loadPron(force = false) {
+  if (!force && Date.now() - PRON.at < 60e3) return PRON.list;
+  try { const r = await T.pone("SELECT v FROM platform_settings WHERE k = 'bem_pron'"); PRON = { at: Date.now(), list: r?.v ? JSON.parse(r.v) : PRON_DEFAULT }; } catch { PRON.at = Date.now(); }
+  return PRON.list;
+}
+export async function savePron(text) {
+  const list = String(text || '').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter((x) => x.length === 2 && x[0] && x[1] && x[0].length <= 40 && x[1].length <= 60).slice(0, 400);
+  await T.pq("INSERT INTO platform_settings (k, v) VALUES ('bem_pron', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [JSON.stringify(list)]);
+  await loadPron(true); return list.length;
+}
+const escRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// troca as palavras inteiras (sem diferenciar maiúsculas) pela grafia de pronúncia; as mais longas primeiro ("home office" antes de "office")
+export function speak(text) {
+  let t = String(text || '');
+  for (const [w, say] of [...PRON.list].sort((a, b) => b[0].length - a[0].length)) {
+    t = t.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escRe(w)}(?=$|[^\\p{L}\\p{N}])`, 'giu'), `$1${say}`);
+  }
+  return t;
+}
 const plain = (s) => String(s || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1$2').replace(/\s+/g, ' ').trim();
 export function segments(post) {
   const out = [{ text: `${plain(post.title)}.`, pause: 0.8 }];
@@ -47,9 +78,9 @@ export function segments(post) {
     para.push(l);
   }
   flush();
-  return out.filter((s) => s.text.replace(/[.\s]/g, ''));
+  return out.filter((s) => s.text.replace(/[.\s]/g, '')).map((s) => ({ ...s, text: speak(s.text) }));
 }
-const postHash = (post) => sha(`${VOICE}|v1|${post.title}|${post.body}`);
+const postHash = (post) => sha(`${VOICE}|v2|${segments(post).map((x) => x.text).join('|')}`); // muda se o texto falado mudar (inclusive a pronúncia)
 
 // ---------- serviço de voz ----------
 export async function ttsUp() {
@@ -67,12 +98,16 @@ async function synth(text, pause = 0.35) {
   throw last;
 }
 
+// prévia para o Painel (testar a pronúncia antes de salvar)
+export async function preview(text) { await loadPron(); return synth(speak(String(text || '').slice(0, 400)), 0.2); }
+
 // ---------- áudio dos artigos ----------
 export const audioOf = (postId) => T.pone('SELECT post_id, hash, duration, timings, voice, created_at FROM bem_audio WHERE post_id = ?', [postId]);
 export const audioData = (postId) => T.pone('SELECT mp3, hash FROM bem_audio WHERE post_id = ?', [postId]);
-export async function audioFresh(post) { const a = await audioOf(post.id); return a && a.hash === postHash(post) ? a : null; }
+export async function audioFresh(post) { await loadPron(); const a = await audioOf(post.id); return a && a.hash === postHash(post) ? a : null; }
 export async function removeAudio(postId) { await T.pq('DELETE FROM bem_audio WHERE post_id = ?', [postId]); }
 export async function generatePost(postId) {
+  await loadPron();
   const post = await T.pone('SELECT id, title, body FROM bem_posts WHERE id = ?', [postId]);
   if (!post?.body) return false;
   const segs = segments(post); const bufs = []; const timings = []; let t = 0;
@@ -82,10 +117,10 @@ export async function generatePost(postId) {
 }
 
 // ---------- vinhetas ----------
-export const spots = () => T.pq('SELECT id, audience, name, speech, title, body, cta, url, weight, active, duration, mp3_hash, updated_at FROM bem_spots ORDER BY audience, id');
+export const spots = async () => { await loadPron(); return T.pq('SELECT id, audience, name, speech, title, body, cta, url, weight, active, duration, mp3_hash, updated_at FROM bem_spots ORDER BY audience, id'); };
 export const spotById = (id) => T.pone('SELECT id, audience, name, speech, title, body, cta, url, weight, active, duration, mp3_hash FROM bem_spots WHERE id = ?', [id]);
 export const spotAudio = (id) => T.pone('SELECT mp3, mp3_hash hash FROM bem_spots WHERE id = ? AND mp3 IS NOT NULL', [id]);
-const spotHash = (s) => sha(`${VOICE}|v1|${s.speech}`);
+const spotHash = (s) => sha(`${VOICE}|v2|${speak(s.speech)}`);
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
 export async function saveSpot(id, b) {
   const v = { audience: AUDIENCES[b.audience] ? b.audience : 'paciente', name: str(b.name, 80), speech: str(b.speech, 600), title: str(b.title, 120), body: str(b.body, 300) || null, cta: str(b.cta, 40), url: str(b.url, 300), weight: Math.max(0, Math.min(9, Number(b.weight) || 1)), active: b.active === undefined || b.active === true || b.active === '1' ? 1 : 0 };
@@ -97,7 +132,7 @@ export async function saveSpot(id, b) {
 }
 export const removeSpot = (id) => T.pq('DELETE FROM bem_spots WHERE id = ?', [id]);
 async function generateSpot(s) {
-  const r = await synth(s.speech, 0.4);
+  const r = await synth(speak(s.speech), 0.4);
   await T.pq('UPDATE bem_spots SET mp3 = ?, mp3_hash = ?, duration = ? WHERE id = ?', [r.mp3, spotHash(s), Math.round(r.duration * 100) / 100, s.id]);
 }
 export const spotReady = (s) => s.mp3_hash && s.mp3_hash === spotHash(s);
@@ -107,6 +142,7 @@ export const sensitive = (post) => /suic|autoles|automutil|se machucar|tirar a p
 const pickWeighted = (list) => { const tot = list.reduce((a, s) => a + s.weight, 0); let r = Math.random() * tot; for (const s of list) { r -= s.weight; if (r < 0) return s; } return list[0]; };
 // vinheta do início e do fim (públicos diferentes quando possível) e o cartão do meio do artigo
 export async function placementFor(post) {
+  await loadPron();
   const all = (await spots()).filter((s) => s.active && s.weight > 0);
   if (sensitive(post)) { const c = all.find((s) => s.audience === 'crise'); return { start: null, end: c && spotReady(c) ? c : null, card: c || null, crisis: true }; }
   const ads = all.filter((s) => s.audience !== 'crise');
@@ -131,11 +167,13 @@ export async function spotStats(days = 30) {
 // ---------- fila (um áudio de cada vez, em segundo plano) ----------
 export const queue = { busy: false, current: '', error: '', done: 0 };
 export async function pending() {
+  await loadPron();
   const posts = await T.pq("SELECT p.id, p.title, p.body, a.hash FROM bem_posts p LEFT JOIN bem_audio a ON a.post_id = p.id WHERE p.status IN ('fila','publicado') AND p.body IS NOT NULL ORDER BY p.status = 'publicado' DESC, COALESCE(p.publish_at, p.updated_at)");
   return posts.filter((p) => p.hash !== postHash(p));
 }
 export async function tick() {
   if (queue.busy) return;
+  await loadPron();
   const sp = (await T.pq('SELECT id, speech, mp3_hash FROM bem_spots WHERE active = 1')).filter((s) => !spotReady(s));
   const posts = await pending();
   if (!sp.length && !posts.length) return;
