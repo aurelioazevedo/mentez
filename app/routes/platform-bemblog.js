@@ -1,5 +1,6 @@
 // Painel → Bem-Estar Mental → Blog: chave e modelo da IA, pauta, escrita, revisão e agenda de publicação.
 import * as Blog from '../lib/bemblog.js';
+import * as Audio from '../lib/bemaudio.js';
 import * as Dir from '../lib/directory.js';
 import * as Agent from '../lib/agent.js';
 import { md } from '../lib/siteblog.js';
@@ -15,7 +16,7 @@ const BADGE = { pauta: 'agendada', gerando: 'agendada', revisao: 'falta', fila: 
 const sel = (name, dict, v) => html`<select name="${name}">${Object.entries(dict).map(([k, l]) => html`<option value="${k}" ${k === v ? raw('selected') : ''}>${l}</option>`)}</select>`;
 
 export function mount(handle, { need, layout, log }) {
-  handle.use(/^\/diretorio\/blog(\/|$)/, (req, res, next) => { Blog.migrate().then(() => next(), next); });
+  handle.use(/^\/diretorio\/(blog|publicidade)(\/|$)/, (req, res, next) => { Blog.migrate().then(() => Audio.migrate()).then(() => next(), next); });
 
   handle.get(P, need, async (req, res) => {
     const c = await Blog.config(); const n = await Blog.counts(); const u = await Blog.usage();
@@ -24,15 +25,18 @@ export function mount(handle, { need, layout, log }) {
     const running = Blog.state.busy || Blog.state.pauta || (n.gerando || 0) > 0;
     const est = u.perPost.n ? u.perPost.cost : (Agent.MODELS[c.model].in * 1500 + Agent.MODELS[c.model].out * 3000) / 1e6;
     const tabs = [['', 'Todos'], ...Object.entries(Blog.ST)];
+    const pend = await Audio.pending(); const totAud = (n.fila || 0) + (n.publicado || 0);
+    const audN = { total: totAud, ready: Math.max(0, totAud - pend.length) };
     send(res, layout(req, 'Blog · Bem-Estar Mental', html`${running ? raw('<meta http-equiv="refresh" content="20">') : ''}
       <header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a></p><h1>Blog</h1>
-        <p class="muted">Artigos em <a href="${portal()}/blog" target="_blank" rel="noopener">${portal().replace('https://', '')}/blog</a>, escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.). Cada artigo leva o leitor à busca de psicólogos do tema.</p></div></header>
+        <p class="muted">Artigos em <a href="${portal()}/blog" target="_blank" rel="noopener">${portal().replace('https://', '')}/blog</a>, escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.). Cada artigo leva o leitor à busca de psicólogos do tema.</p></div><div class="ph-actions"><a class="btn ghost" href="/diretorio/publicidade">Publicidade</a></div></header>
       ${Blog.state.note ? html`<p class="flash err">${Blog.state.note}</p>` : ''}
       ${running ? html`<p class="flash">${Blog.state.pauta ? 'Criando a pauta…' : 'Escrevendo artigos, um de cada vez (cerca de 1 minuto cada)…'} Esta página se atualiza sozinha.</p>` : ''}
       <section class="tk-kpis">
         <div class="card"><span>Publicados</span><b>${n.publicado || 0}</b></div><div class="card"><span>Agendados</span><b>${n.fila || 0}</b></div>
         <div class="card"><span>Para revisar</span><b>${n.revisao || 0}</b></div><div class="card"><span>Na pauta</span><b>${n.pauta || 0}</b></div>
         <div class="card"><span>Gasto no mês</span><b>${usd(u.month.cost)}</b><br><small class="muted">${c.budget ? `limite ${usd(c.budget)}` : 'sem limite'}</small></div>
+        <div class="card"><span>Áudios prontos</span><b>${audN.ready} / ${audN.total}</b><br><small class="muted">${Audio.queue.busy ? `gerando: ${Audio.queue.current.slice(0, 40)}` : Audio.queue.error || 'voz Alex (Kokoro)'}</small></div>
         <div class="card"><span>Tokens no mês</span><b>${num(u.month.inTok + u.month.outTok)}</b><br><small class="muted">${num(u.month.inTok)} enviados · ${num(u.month.outTok)} gerados</small></div>
       </section>
       <div class="grid2">
@@ -90,6 +94,7 @@ export function mount(handle, { need, layout, log }) {
   handle.post(`${P}/aprovar-todos`, need, async (req, res) => {
     const ids = (await Blog.listAdmin('revisao')).map((p) => p.id);
     for (const id of ids) await Blog.approve(id);
+    Audio.kick();
     await log(req, 'bem-blog-aprovar', null, `${ids.length}`);
     res.flash(`${ids.length} artigos agendados.`).redirect(`${P}?st=fila`);
   });
@@ -115,6 +120,10 @@ export function mount(handle, { need, layout, log }) {
         ${p.status !== 'gerando' ? html`<form method="post" action="${P}/${p.id}/escrever" ${p.body ? raw('data-confirm="Escrever de novo? O texto atual será substituído."') : ''}><button class="btn ghost">${p.body ? 'Escrever de novo com IA' : 'Escrever com IA'}</button></form>` : ''}
         <form method="post" action="${P}/${p.id}/apagar" data-confirm="Apagar este artigo?"><button class="btn ghost danger">Apagar</button></form>
       </div>
+      ${await (async () => { const a = await Audio.audioOf(p.id); const fresh = a && (await Audio.audioFresh(p));
+        return html`<section class="card"><h2>Áudio do artigo</h2>${fresh ? html`<p class="muted small">Voz ${Audio.VOICE_NAME} · ${Math.round(Number(a.duration) / 60)} min ${Math.round(Number(a.duration) % 60)} s · gerado em ${new Date(a.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p><audio controls preload="none" src="${P}/${p.id}/audio.mp3?v=${a.hash.slice(0, 8)}" style="width:100%"></audio>`
+          : html`<p class="muted small">${['fila', 'publicado'].includes(p.status) ? (a ? 'O texto mudou: o áudio novo entra na fila e é gerado sozinho (alguns minutos).' : 'Na fila: o áudio é gerado sozinho em alguns minutos (cerca de 1 minuto de processamento por minuto de áudio).') : 'O áudio é gerado quando o artigo for aprovado.'}${Audio.queue.busy ? ` Gerando agora: ${Audio.queue.current}.` : ''}${Audio.queue.error ? ` ${Audio.queue.error}` : ''}</p>`}
+          ${['fila', 'publicado'].includes(p.status) ? html`<form method="post" action="${P}/${p.id}/audio"><button class="btn ghost btn-sm">Gerar o áudio de novo</button></form>` : ''}</section>`; })()}
       <div class="grid2">
         <form method="post" action="${P}/${p.id}" class="card form-grid">
           <label class="fld span2"><span>Título</span><input name="title" value="${p.title}" required maxlength="160"></label>
@@ -127,18 +136,60 @@ export function mount(handle, { need, layout, log }) {
         <section class="card prose-preview"><h2>Prévia</h2>${p.body ? html`<p class="muted">${p.excerpt || ''}</p>${raw(md(p.body))}` : html`<p class="muted">Ainda sem texto.</p>`}</section>
       </div>`));
   });
+  handle.get(`${P}/:id/audio.mp3`, need, async (req, res, next) => { const a = await Audio.audioData(Number(req.params.id)); if (!a) return next(); Audio.sendMp3(req, res, a.mp3, a.hash, 'private, max-age=300'); });
+  handle.post(`${P}/:id/audio`, need, async (req, res) => { await Audio.removeAudio(Number(req.params.id)); Audio.kick(); await log(req, 'bem-blog-audio', null, req.params.id); res.flash('O áudio vai ser gerado de novo em alguns minutos.').redirect(`${P}/${req.params.id}`); });
   const act = (path, fn, msg) => handle.post(`${P}/:id/${path}`, need, async (req, res) => {
     const id = Number(req.params.id);
     try { const r = await fn(id); await log(req, `bem-blog-${path}`, null, String(id)); res.flash(typeof msg === 'function' ? msg(r) : msg); } catch (e) { res.flash(e.message, 'err'); }
     res.redirect(path === 'apagar' ? P : `${P}/${id}`);
   });
-  act('aprovar', (id) => Blog.approve(id), (d) => `Agendado para ${when(d)}.`);
-  act('publicar', (id) => Blog.publishNow(id), 'Publicado.');
+  act('aprovar', (id) => Blog.approve(id).then((d) => { Audio.kick(); return d; }), (d) => `Agendado para ${when(d)}. O áudio é gerado sozinho.`);
+  act('publicar', (id) => Blog.publishNow(id).then(() => Audio.kick()), 'Publicado. O áudio é gerado sozinho em alguns minutos.');
   act('despublicar', (id) => Blog.unpublish(id), 'O artigo voltou para revisão.');
   act('escrever', (id) => Blog.generateMany([id]) || Promise.reject(new Error('Já há artigos sendo escritos. Tente em alguns minutos.')), 'Escrevendo… leva cerca de 1 minuto.');
   act('apagar', (id) => Blog.remove(id), 'Artigo apagado.');
   handle.post(`${P}/:id`, need, async (req, res) => {
     try { await Blog.save(Number(req.params.id), req.body); res.flash('Salvo.'); } catch (e) { res.flash(e.message, 'err'); }
     res.redirect(`${P}/${Number(req.params.id)}`);
+  });
+
+  // ---------- Publicidade: vinhetas em áudio + cartão no meio do artigo ----------
+  const AD = '/diretorio/publicidade';
+  const spotForm = (sp = {}) => html`<form method="post" action="${AD}${sp.id ? `/${sp.id}` : ''}" class="card form-grid">
+      <label class="fld"><span>Nome (só para você)</span><input name="name" value="${sp.name || ''}" required maxlength="80"></label>
+      <label class="fld"><span>Público</span>${sel('audience', Audio.AUDIENCES, sp.audience || 'paciente')}</label>
+      <label class="fld span2"><span>Texto falado (a voz ${Audio.VOICE_NAME} lê; 6 a 12 segundos ≈ 15 a 35 palavras; escreva números e siglas por extenso)</span><textarea name="speech" rows="3" maxlength="600" required>${sp.speech || ''}</textarea></label>
+      <label class="fld"><span>Título do cartão</span><input name="title" value="${sp.title || ''}" required maxlength="120"></label>
+      <label class="fld"><span>Texto do cartão (opcional)</span><input name="body" value="${sp.body || ''}" maxlength="300"></label>
+      <label class="fld"><span>Botão</span><input name="cta" value="${sp.cta || ''}" required maxlength="40"></label>
+      <label class="fld"><span>Link (https://…, /pagina do portal ou tel:)</span><input name="url" value="${sp.url || ''}" required maxlength="300"></label>
+      <label class="fld"><span>Peso no rodízio (0 a 9)</span><input name="weight" type="number" min="0" max="9" value="${sp.weight ?? 1}"></label>
+      <label class="fld check"><input type="checkbox" name="active" value="1" ${sp.active === 0 ? '' : raw('checked')}><span>Ativa</span></label>
+      <div class="span2 actions"><button class="btn">${sp.id ? 'Salvar' : 'Criar mensagem'}</button></div></form>`;
+  handle.get(AD, need, async (req, res) => {
+    const list = await Audio.spots(); const st = await Audio.spotStats(30);
+    send(res, layout(req, 'Publicidade · Bem-Estar Mental', html`<header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a> · <a href="${P}">Blog</a></p><h1>Publicidade</h1>
+      <p class="muted">Mensagens sobre o portal (para quem procura ajuda) e a Mentez (para profissionais). Cada uma vira uma vinheta curta lida pela voz ${Audio.VOICE_NAME}, tocada antes ou depois do artigo em áudio (nunca no meio, sempre com "Pular"), e um cartão no meio do texto. Em artigos sobre crise, suicídio ou autolesão não há anúncios: no lugar entra a mensagem de apoio do CVV.</p></div></header>
+      <section class="card flush"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mensagem</th><th>Público</th><th>Peso</th><th>Áudio</th><th>Cartão visto</th><th>Ouvida</th><th>Pulada</th><th>Cliques</th></tr></thead><tbody>
+        ${list.map((x) => { const t = st[x.id] || {}; return html`<tr data-href="${AD}/${x.id}"><td><a href="${AD}/${x.id}">${x.name}</a>${x.active ? '' : html` <span class="badge b-cancelada">desligada</span>`}<br><small class="muted">${x.title}</small></td><td>${Audio.AUDIENCES[x.audience]}</td><td>${x.weight}</td>
+          <td>${Audio.spotReady(x) ? `${Number(x.duration).toFixed(0)} s` : 'na fila'}</td><td>${t.view || 0}</td><td>${t.play || 0}</td><td>${t.skip || 0}</td><td>${t.click || 0}</td></tr>`; })}</tbody></table></div></section>
+      <p class="muted small">Números dos últimos 30 dias. Os cliques contam tanto o cartão quanto o botão do player.</p>
+      <h2>Nova mensagem</h2>${spotForm()}`));
+  });
+  handle.post(AD, need, async (req, res) => {
+    try { const id = await Audio.saveSpot(0, req.body); Audio.kick(); await log(req, 'bem-spot-criar', null, String(id)); res.flash('Mensagem criada. O áudio é gerado em instantes.').redirect(AD); } catch (e) { res.flash(e.message, 'err').redirect(AD); }
+  });
+  handle.get(`${AD}/:id`, need, async (req, res, next) => {
+    const sp = await Audio.spotById(Number(req.params.id)); if (!sp) return next();
+    send(res, layout(req, sp.name, html`<header class="ph"><div><p class="eyebrow"><a href="${AD}">Publicidade</a></p><h1>${sp.name}</h1></div></header>
+      ${Audio.spotReady(sp) ? html`<section class="card"><h2>Vinheta</h2><audio controls preload="none" src="${AD}/${sp.id}.mp3?v=${sp.mp3_hash.slice(0, 8)}" style="width:100%"></audio></section>` : html`<p class="flash">O áudio desta mensagem está na fila (alguns segundos).</p>`}
+      ${spotForm(sp)}
+      <form method="post" action="${AD}/${sp.id}/apagar" data-confirm="Apagar esta mensagem?"><button class="btn ghost danger">Apagar</button></form>`));
+  });
+  handle.get(`${AD}/:id.mp3`, need, async (req, res, next) => { const a = await Audio.spotAudio(Number(req.params.id)); if (!a) return next(); Audio.sendMp3(req, res, a.mp3, a.hash, 'private, max-age=300'); });
+  handle.post(`${AD}/:id/apagar`, need, async (req, res) => { await Audio.removeSpot(Number(req.params.id)); await log(req, 'bem-spot-apagar', null, req.params.id); res.flash('Mensagem apagada.').redirect(AD); });
+  handle.post(`${AD}/:id`, need, async (req, res) => {
+    try { await Audio.saveSpot(Number(req.params.id), { ...req.body, active: req.body.active ? '1' : '0' }); Audio.kick(); await log(req, 'bem-spot-salvar', null, req.params.id); res.flash('Mensagem salva. Se o texto falado mudou, o áudio novo é gerado em instantes.'); } catch (e) { res.flash(e.message, 'err'); }
+    res.redirect(`${AD}/${req.params.id}`);
   });
 }

@@ -6,6 +6,7 @@ import * as PlatComm from '../lib/platcomm.js';
 import * as PlatPush from '../lib/platpush.js';
 import * as Lead from '../lib/sitelead.js';
 import * as Blog from '../lib/bemblog.js';
+import * as Audio from '../lib/bemaudio.js';
 import { md, readingMinutes } from '../lib/siteblog.js';
 import { html, raw, esc, VERSION } from '../lib/html.js';
 
@@ -17,6 +18,7 @@ const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const money = (n) => `R$ ${Number(n).toLocaleString('pt-BR')}`;
 const priceTxt = (p) => (p.price_min && p.price_max && p.price_max !== p.price_min ? `${money(p.price_min)} a ${money(p.price_max)}` : p.price_min ? `A partir de ${money(p.price_min)}` : '');
 const ICO = {
+  play: '<path fill="currentColor" stroke="none" d="M8 5.5v13l11-6.5z"/>', pause: '<path fill="currentColor" stroke="none" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
   pin: '<path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -284,6 +286,19 @@ function faqOf(body) {
   }
   return out.filter((x) => x.q && x.a).slice(0, 6);
 }
+router.get('/blog/:slug/audio.mp3', async (req, res, next) => {
+  try { const p = await Blog.bySlug(req.params.slug); const a = p && await Audio.audioData(p.id); if (!a) return next(); Audio.sendMp3(req, res, a.mp3, a.hash); } catch (e) { next(e); }
+});
+router.get(/^\/blog\/a\/(\d+)\.mp3$/, async (req, res, next) => {
+  try { const a = await Audio.spotAudio(Number(req.params[0])); if (!a) return next(); Audio.sendMp3(req, res, a.mp3, a.hash); } catch (e) { next(e); }
+});
+router.get(/^\/blog\/r\/(\d+)$/, async (req, res, next) => {
+  try { const sp = await Audio.spotById(Number(req.params[0])); if (!sp) return next(); Audio.spotStat(sp.id, 'click'); res.set('Cache-Control', NO_STORE).redirect(302, sp.url); } catch (e) { next(e); }
+});
+router.post('/blog/x', express.text({ type: () => true, limit: '1kb' }), (req, res) => {
+  try { const j = JSON.parse(req.body || '{}'); if (!Lead.allow(ipOf(req), 'bem-x', 120, 600e3)) return res.status(204).end(); Audio.spotStat(Number(j.s), String(j.k)); } catch { /* ignora */ }
+  res.status(204).end();
+});
 router.get('/blog/:slug', async (req, res, next) => {
   try {
     const p = await Blog.bySlug(req.params.slug); if (!p) return next();
@@ -302,12 +317,22 @@ router.get('/blog/:slug', async (req, res, next) => {
       <p>Compare abordagens e valores e agende direto, on-line ou perto de você. Todos com CRP conferido.</p>
       ${pros.length ? html`<ul class="cta-pros">${pros.map((x) => html`<li><a href="/p/${x.slug}">${avatar(x, 'av av--sm')}<span><b>${x.name}</b><small>${where(x)}</small></span></a></li>`)}</ul>` : ''}
       <a class="btn btn--block" href="${find}">${ico('search')}Ver profissionais</a></aside>`;
+    const [aud, place] = await Promise.all([Audio.audioFresh(p), Audio.placementFor(p)]);
+    if (place.card) Audio.spotStat(place.card.id, 'view');
+    const spotJson = (x) => (x ? { id: x.id, src: `/blog/a/${x.id}.mp3?v=${x.mp3_hash.slice(0, 8)}`, title: x.title, cta: x.cta, href: `/blog/r/${x.id}`, crisis: x.audience === 'crise' } : null);
+    const player = aud ? { src: `/blog/${p.slug}/audio.mp3?v=${aud.hash.slice(0, 8)}`, duration: Number(aud.duration), timings: JSON.parse(aud.timings), start: spotJson(place.start), end: spotJson(place.end), title: p.title, slug: p.slug } : null;
+    const card = place.card ? html`<aside class="adcard${place.crisis ? ' adcard--crise' : ''}"><p class="adcard__tag">${place.crisis ? 'Apoio' : `Mensagem do ${B}`}</p><b>${place.card.title}</b>${place.card.body ? html`<p>${place.card.body}</p>` : ''}<a class="btn btn--sm" href="/blog/r/${place.card.id}"${/^https?:/.test(place.card.url) ? raw(' target="_blank" rel="noopener"') : ''}>${place.card.cta}</a></aside>` : '';
+    let artHtml = md(p.body);
+    if (card) { const at = artHtml.split('<h2').length > 2 ? artHtml.indexOf('<h2', artHtml.indexOf('<h2') + 3) : -1; artHtml = at > 0 ? artHtml.slice(0, at) + String(card) + artHtml.slice(at) : artHtml + String(card); }
+    const minutes = aud ? Math.max(1, Math.round(Number(aud.duration) / 60)) : 0;
     const body = html`<article class="article"><header class="phero phero--post"><div class="wrap">
         <nav class="crumbs" aria-label="Você está em"><a href="/blog">Blog</a> › <a href="/blog/tema/${p.tema}">${Blog.TEMAS[p.tema] || 'Artigos'}</a></nav>
         <h1>${p.title}</h1>${p.excerpt ? html`<p class="lead">${p.excerpt}</p>` : ''}
-        <p class="post__meta">Equipe ${B} · ${dateBR(p.pub)} · ${readingMinutes(p.body)} min de leitura</p></div></header>
-      <div class="wrap article__grid"><div class="article__body prose">${raw(md(p.body))}
-          <p class="note"><b>Conteúdo informativo.</b> Este artigo não substitui a avaliação de um profissional de saúde mental. Em crise ou emergência, ligue <a href="tel:188">188</a> (CVV, 24 horas, gratuito) ou <a href="tel:192">192</a> (SAMU).</p></div>
+        <p class="post__meta">Equipe ${B} · ${dateBR(p.pub)} · ${readingMinutes(p.body)} min de leitura</p>
+        ${player ? html`<div class="listen"><button class="listen__btn" type="button" data-listen>${ico('play')}<span>Ouvir este artigo</span><small>${minutes} min</small></button><small class="listen__ai">Narração gerada por IA · voz ${Audio.VOICE_NAME}</small></div>
+          <script src="/static/bem/player.js?v=${VERSION}" defer></script><script type="application/json" id="audio-data">${raw(JSON.stringify(player).replace(/</g, '\\u003c'))}</script>` : ''}</div></header>
+      <div class="wrap article__grid"><div class="article__body prose" data-read>${raw(artHtml)}
+          <p class="note" data-skip-read><b>Conteúdo informativo.</b> Este artigo não substitui a avaliação de um profissional de saúde mental. Em crise ou emergência, ligue <a href="tel:188">188</a> (CVV, 24 horas, gratuito) ou <a href="tel:192">192</a> (SAMU).</p></div>
         <div class="article__side">${cta}</div></div></article>
       ${rel.length ? html`<section class="sec sec--alt"><div class="wrap"><h2>Leia também</h2><div class="posts">${rel.map(postCard)}</div></div></section>` : ''}`;
     return send(res, shell(req, { title: `${p.title} | ${B}`, desc: p.seo || p.excerpt || '', body, active: 'blog', canonical: `/blog/${p.slug}`, ld }));

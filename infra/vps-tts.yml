@@ -1,0 +1,42 @@
+# Serviço de voz (TTS) da Mentez: projeto "mentez-tts" no Docker Manager da Hostinger.
+# Kokoro (código aberto, Apache 2.0), voz pm_alex, 1 processador. Serve o app de produção e o de testes
+# pela rede mentez_default (nome "tts", porta 8000). O código vem de /opt/mentez/src/infra/tts (atualizado ao publicar).
+# As bibliotecas ficam num volume (instaladas uma vez); o modelo fica no cache (baixado uma vez).
+services:
+  tts:
+    image: python:3.12-slim
+    restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 2500m
+    volumes:
+      - /opt/mentez/src/infra/tts:/srv:ro
+      - tts_py:/opt/py
+      - tts_cache:/root/.cache
+    networks:
+      mentez:
+        aliases: [tts]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        command -v ffmpeg >/dev/null 2>&1 || { apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends espeak-ng ffmpeg >/dev/null; }
+        if [ ! -f /opt/py/.pronto-v1 ]; then
+          python -m venv /opt/py
+          /opt/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /opt/py/bin/pip install -q --extra-index-url https://download.pytorch.org/whl/cpu kokoro soundfile
+          touch /opt/py/.pronto-v1
+        fi
+        exec /opt/py/bin/python /srv/server.py
+    healthcheck:
+      test: ["CMD", "/opt/py/bin/python", "/srv/health.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+networks:
+  mentez:
+    name: mentez_default
+    external: true
+volumes:
+  tts_py:
+  tts_cache:
