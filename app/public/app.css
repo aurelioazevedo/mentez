@@ -3039,3 +3039,7 @@ body.mv-glass .glass-tip.on { opacity: 1; transform: none; }
 .bem-wa__num { margin-left: 1.9rem; max-width: 320px; }
 .bem-wa__num:has(+ label input:checked), .bem-wa__num { display: none; }
 .bem-wa label.check:has(input[value=proprio]:checked) + .bem-wa__num, .bem-wa label.check:has(input[value=outro]:checked) + .bem-wa__num { display: grid; }
+/* caixas de seleção e botões de opção sempre do mesmo tamanho (o texto longo não encolhe mais a caixa) */
+input[type=checkbox], input[type=radio] { width: 18px; height: 18px; min-width: 18px; flex: 0 0 18px; }
+.fld.check { align-items: flex-start; }
+.fld.check > input, .bem-wa > label.check > input { margin-top: 2px; }
