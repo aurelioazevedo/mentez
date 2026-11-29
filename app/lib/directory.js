@@ -54,6 +54,11 @@ export async function migrate() {
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY (slug), UNIQUE KEY tu (tenant_id, user_id), INDEX (status, city_slug), INDEX (email)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  // para onde vai o WhatsApp do perfil: da clínica (com o nome do profissional na mensagem), do próprio profissional ou outro número
+  if (!(await T.pone("SELECT 1 x FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dir_profiles' AND COLUMN_NAME = 'wa_mode'"))) {
+    await T.pq("ALTER TABLE dir_profiles ADD COLUMN wa_mode VARCHAR(8) NOT NULL DEFAULT 'clinica' AFTER whatsapp");
+    await T.pq("UPDATE dir_profiles SET wa_mode = 'proprio' WHERE kind = 'gratis'");
+  }
   await T.pq('CREATE TABLE IF NOT EXISTS dir_photos (profile_id INT PRIMARY KEY, data MEDIUMBLOB NOT NULL) ENGINE=InnoDB');
   await T.pq('CREATE TABLE IF NOT EXISTS dir_tokens (token_hash CHAR(64) PRIMARY KEY, profile_id INT NOT NULL, expires_at DATETIME NOT NULL, INDEX (profile_id)) ENGINE=InnoDB');
   await T.pq(`CREATE TABLE IF NOT EXISTS dir_stats (day DATE NOT NULL, profile_id INT NOT NULL, kind VARCHAR(8) NOT NULL, n INT NOT NULL DEFAULT 0, PRIMARY KEY (day, profile_id, kind)) ENGINE=InnoDB`);
@@ -79,20 +84,28 @@ export function clean(b) {
   return {
     name: str(b.name, 120), title: ['Psicóloga', 'Psicólogo', 'Psicólogue'].includes(b.title) ? b.title : 'Psicóloga',
     crp: str(b.crp, 20).replace(/[^\d/-]/g, ''), crp_uf: UFS.includes(String(b.crp_uf || '').toUpperCase()) ? String(b.crp_uf).toUpperCase() : uf,
-    epsi: b.epsi ? 1 : 0, whatsapp: str(b.whatsapp, 30).replace(/[^\d+()\s-]/g, ''), city, uf, city_slug: citySlug(city, uf), district: str(b.district, 80),
+    epsi: b.epsi ? 1 : 0, whatsapp: str(b.whatsapp, 30).replace(/[^\d+()\s-]/g, ''), wa_mode: ['clinica', 'proprio', 'outro'].includes(b.wa_mode) ? b.wa_mode : 'proprio', city, uf, city_slug: citySlug(city, uf), district: str(b.district, 80),
     online: b.online ? 1 : 0, presencial: b.presencial ? 1 : 0,
     temas: csv(b.temas, TEMAS), abordagens: csv(b.abordagens, ABORDAGENS), publicos: csv(b.publicos, PUBLICOS),
     price_min: pmin, price_max: pmax, convenios: str(b.convenios, 300), bio: str(b.bio, 3000).replace(/\r/g, ''),
     video: /^https:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com)\//.test(String(b.video || '')) ? str(b.video, 300) : null,
   };
 }
-const COLS = ['name', 'title', 'crp', 'crp_uf', 'epsi', 'whatsapp', 'city', 'uf', 'city_slug', 'district', 'online', 'presencial', 'temas', 'abordagens', 'publicos', 'price_min', 'price_max', 'convenios', 'bio', 'video'];
+const COLS = ['name', 'title', 'crp', 'crp_uf', 'epsi', 'whatsapp', 'wa_mode', 'city', 'uf', 'city_slug', 'district', 'online', 'presencial', 'temas', 'abordagens', 'publicos', 'price_min', 'price_max', 'convenios', 'bio', 'video'];
 export async function update(id, b, extra = {}) {
   const c = { ...clean(b), ...extra };
   if (!c.name) throw new Error('Informe o nome.');
   const sets = Object.keys(c).filter((k) => COLS.includes(k) || ['site_url', 'booking_url', 'email', 'phone', 'status'].includes(k));
   await T.pq(`UPDATE dir_profiles SET ${sets.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...sets.map((k) => c[k]), id]);
   return byId(id);
+}
+// Mensagem que abre no WhatsApp. No número da clínica, leva o nome do profissional (a recepção, ou o atendente virtual
+// da Mentez, sabe na hora com quem a pessoa quer agendar); no número do próprio profissional, fala direto com ele(a).
+export function waMessage(p) {
+  const nome = String(p.name || '').trim();
+  return p.wa_mode === 'clinica'
+    ? `Olá! Encontrei o perfil de ${nome} no ${BRAND} e gostaria de agendar uma consulta com ${nome}.`
+    : `Olá, ${nome.replace(/^(dra?\.?|psic\.?)\s+/i, '').split(/\s+/)[0] || nome}! Encontrei seu perfil no ${BRAND} e gostaria de agendar uma consulta.`;
 }
 // Perfil grátis (fica “pendente” até a equipe conferir o CRP)
 export async function createFree({ name, email, phone, crp, crp_uf, city, uf }) {

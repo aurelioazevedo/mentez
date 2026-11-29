@@ -208,7 +208,7 @@ router.get(/^\/p\/([a-z0-9-]+)\/(agendar|whatsapp|site)$/, async (req, res, next
   if (!p || p.status !== 'ativo') return next();
   const k = req.params[1];
   const wa = String(p.whatsapp || '').replace(/\D/g, '');
-  const url = k === 'agendar' ? p.booking_url : k === 'site' ? p.site_url : wa ? `https://wa.me/${wa.length <= 11 ? `55${wa}` : wa}?text=${encodeURIComponent(`Olá! Encontrei seu perfil no ${B} e gostaria de agendar uma consulta.`)}` : '';
+  const url = k === 'agendar' ? p.booking_url : k === 'site' ? p.site_url : wa ? `https://wa.me/${wa.length <= 11 ? `55${wa}` : wa}?text=${encodeURIComponent(Dir.waMessage(p))}` : '';
   if (!url) return res.redirect(302, `/p/${p.slug}`);
   if (!Lead.isBot(req.get('user-agent'))) Dir.stat(p.id, k === 'agendar' ? 'book' : k === 'site' ? 'site' : 'wa');
   res.set('Cache-Control', NO_STORE).redirect(302, url);

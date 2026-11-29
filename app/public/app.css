@@ -3031,3 +3031,11 @@ body.mv-glass .glass-tip.on { opacity: 1; transform: none; }
 .site-prev__stage iframe { width: 390px; max-width: 100%; height: 100%; border: 0; border-radius: 22px; background: #fff; box-shadow: 0 20px 60px -20px rgba(0,0,0,.45); }
 .site-prev.is-desk .site-prev__stage iframe { width: 100%; border-radius: 10px; }
 @media (max-width: 700px) { .site-prev { width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; } .site-prev__stage { padding: 0; } .site-prev__stage iframe { width: 100%; border-radius: 0; } .site-prev__sizes { display: none; } }
+/* Marketing → Bem-Estar Mental: para onde vai o WhatsApp do perfil */
+.bem-wa { display: grid; gap: .55rem; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0; }
+.bem-wa legend { font-weight: 600; padding: 0 6px; }
+.bem-wa > label.check { display: flex; gap: .6rem; align-items: flex-start; }
+.bem-wa > label.check input { margin-top: .25rem; }
+.bem-wa__num { margin-left: 1.9rem; max-width: 320px; }
+.bem-wa__num:has(+ label input:checked), .bem-wa__num { display: none; }
+.bem-wa label.check:has(input[value=proprio]:checked) + .bem-wa__num, .bem-wa label.check:has(input[value=outro]:checked) + .bem-wa__num { display: grid; }

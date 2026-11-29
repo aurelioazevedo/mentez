@@ -39,6 +39,10 @@ admin.get('/', async (req, res) => {
   const links = await autoLinks(u); const b = Brand.get();
   const pros = can(req.user, 'usuarios') ? await q("SELECT id, name, title FROM users WHERE active = 1 AND demo = 0 AND attends = 1 AND role IN ('admin','psicologo') ORDER BY name") : [];
   const v = p || { name: proName(u), title: /^dr\.?\s/i.test(proName(u)) || u.title === 'dr' ? 'Psicólogo' : 'Psicóloga', crp: u.crp || '', online: 1, presencial: 1, city: b.city || '', uf: b.uf || '', whatsapp: b.whatsapp || b.phone || '' };
+  const digits = (x) => String(x || '').replace(/\D/g, '');
+  const clinicWa = b.whatsapp || b.phone || '';
+  // perfis antigos marcados como "clínica" mas com outro número aparecem como "Outro número"
+  const waMode = !p ? 'clinica' : p.wa_mode === 'clinica' && p.whatsapp && digits(p.whatsapp) !== digits(clinicWa) ? 'outro' : (p.wa_mode || 'clinica');
   const field = (name, label, val, o = '') => html`<label class="fld"><span>${label}</span><input name="${name}" value="${val ?? ''}" ${raw(o)}></label>`;
   send(res, page(req, { title: 'Marketing · Bem-Estar Mental', active: 'marketing', body: html`
     <header class="ph"><div><p class="eyebrow">Marketing</p><h1>Bem-Estar Mental</h1>
@@ -69,7 +73,13 @@ admin.get('/', async (req, res) => {
         ${field('city', 'Cidade', v.city, 'maxlength="80"')}
         <label class="fld"><span>UF</span><select name="uf"><option value="">—</option>${Dir.UFS.map((x) => html`<option ${x === v.uf ? raw('selected') : ''}>${x}</option>`)}</select></label>
         ${field('district', 'Bairro (opcional)', v.district, 'maxlength="80"')}
-        ${field('whatsapp', 'WhatsApp para pacientes', v.whatsapp, 'maxlength="20" inputmode="tel"')}
+        <fieldset class="fld span2 bem-wa"><legend>WhatsApp do perfil (para onde vão os contatos de pacientes)</legend>
+          <label class="check"><input type="radio" name="wa_mode" value="clinica" ${ck(waMode === 'clinica')}><span><b>WhatsApp da clínica</b>${clinicWa ? ` · ${clinicWa}` : html` <span class="muted">(cadastre em <a href="/configuracoes/identidade">Identidade visual</a>)</span>`}<br><small class="muted">A mensagem já chega com o nome do profissional: “Olá! Encontrei o perfil de ${v.name || proName(u)} no Bem-Estar Mental e gostaria de agendar uma consulta com ${v.name || proName(u)}.” Se a clínica usa o atendente virtual da Mentez, ele oferece direto os horários deste profissional.</small></span></label>
+          <label class="check"><input type="radio" name="wa_mode" value="proprio" ${ck(waMode === 'proprio')}><span><b>WhatsApp do próprio profissional</b> <small class="muted">(cada profissional agenda os seus pacientes)</small></span></label>
+          <label class="fld bem-wa__num"><span>Número do profissional</span><input name="wa_own" value="${waMode === 'proprio' ? v.whatsapp || u.phone || '' : u.phone || ''}" maxlength="20" inputmode="tel" placeholder="(00) 00000-0000"></label>
+          <label class="check"><input type="radio" name="wa_mode" value="outro" ${ck(waMode === 'outro')}><span><b>Outro número</b></span></label>
+          <label class="fld bem-wa__num"><span>Número</span><input name="wa_other" value="${waMode === 'outro' ? v.whatsapp || '' : ''}" maxlength="20" inputmode="tel" placeholder="(00) 00000-0000"></label>
+        </fieldset>
         ${field('price_min', 'Valor da sessão: a partir de (R$)', v.price_min, 'inputmode="numeric" maxlength="6"')}
         ${field('price_max', 'Até (R$, opcional)', v.price_max, 'inputmode="numeric" maxlength="6"')}
         <label class="fld span2"><span>Convênios (opcional)</span><input name="convenios" value="${v.convenios || ''}" maxlength="300"></label>
@@ -91,7 +101,10 @@ admin.post('/', async (req, res) => {
   try {
     const p = await Dir.upsertMentez(t.id, u.id, { name: req.body.name, city: req.body.city });
     const links = await autoLinks(u);
-    await Dir.update(p.id, { ...req.body, temas: arr(req.body.temas), abordagens: arr(req.body.abordagens), publicos: arr(req.body.publicos) },
+    const b = Brand.get(); const mode = ['clinica', 'proprio', 'outro'].includes(req.body.wa_mode) ? req.body.wa_mode : 'clinica';
+    const whatsapp = mode === 'clinica' ? (b.whatsapp || b.phone || '') : mode === 'proprio' ? (req.body.wa_own || u.phone || '') : (req.body.wa_other || '');
+    if (mode !== 'clinica' && String(whatsapp).replace(/\D/g, '').length < 10) throw new Error('Informe o número de WhatsApp com DDD.');
+    await Dir.update(p.id, { ...req.body, wa_mode: mode, whatsapp, temas: arr(req.body.temas), abordagens: arr(req.body.abordagens), publicos: arr(req.body.publicos) },
       { ...links, email: u.email || null, phone: u.phone || null, status: req.body.on ? (p.status === 'suspenso' ? 'suspenso' : 'ativo') : 'oculto' });
     if (u.photo) await Dir.setPhoto(p.id, u.photo).catch((e) => console.error('bem foto', e.message));
     await audit(req, 'bem-perfil', String(u.id));
