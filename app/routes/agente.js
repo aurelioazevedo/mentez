@@ -179,7 +179,7 @@ admin.post('/', async (req, res) => {
     ai1: r1.slot, ai2: r2.slot,
     ...(newAnthropicKey ? { suspended: null } : {}), // chave nova da Anthropic reativa o Claude
     enabled: !!b.enabled, answerNew: !!b.answerNew, canBook: !!b.canBook, canReschedule: !!b.canReschedule, canCancel: !!b.canCancel,
-    notifyProWhatsApp: !!b.notifyProWhatsApp, assistantName: str(b.assistantName, 80) || 'Assistente virtual do consultório',
+    notifyProWhatsApp: !!b.notifyProWhatsApp, assistantName: str(b.assistantName, 80) || 'Zelo',
     defaultProfessional: int(b.defaultProfessional), duration: n(b.duration, [40, 50, 60], 40), slotStep: n(b.slotStep, [40, 50, 60], 60),
     minLeadHours: n(b.minLeadHours, [1, 3, 12, 24], 3), cancelMinHours: n(b.cancelMinHours, [2, 12, 24, 48], 24), horizonDays: n(b.horizonDays, [14, 30, 60], 30),
     pauseHours: n(b.pauseHours, [2, 12, 24, 72], 12), clinicInfo: str(b.clinicInfo, 4000),

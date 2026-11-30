@@ -1,6 +1,7 @@
 // Integração com o WhatsApp via Evolution API (instância própria do consultório).
 // Envia lembretes, links e confirmações; recebe respostas “1/2” por webhook.
 // Nenhum conteúdo clínico é enviado. O texto das mensagens fica criptografado no registro.
+import { waFormat } from './waformat.js';
 import * as Brand from './brand.js';
 import * as Tenancy from './tenancy.js';
 import crypto from 'node:crypto';
@@ -208,8 +209,9 @@ async function log(entry) {
 }
 
 // Envio genérico com registro. Retorna { ok, error }.
-export async function send({ phone, text, kind, patient_id, appointment_id, user_id, image, media }, c) {
+export async function send({ phone, text, kind, patient_id, appointment_id, user_id, image, media, delay }, c) {
   c = c || (await config());
+  if (text) text = waFormat(text); // *negrito* do WhatsApp (corrige o **Markdown** e asteriscos soltos)
   const number = normalizePhone(phone);
   if (!ready(c)) return { ok: false, error: 'WhatsApp não configurado ou desativado.' };
   // Paciente de demonstração: nada sai pelo WhatsApp (o envio é só simulado).
@@ -231,7 +233,7 @@ export async function send({ phone, text, kind, patient_id, appointment_id, user
             ? await evo(c, 'POST', `/message/sendMedia/${inst(c)}`, { number, mediatype: media.type, mimetype: media.mimetype || 'application/octet-stream', media: media.base64, fileName: media.fileName || 'arquivo', caption: text || '' })
             : image // imagem (ex.: QR code Pix) em base64, com legenda opcional
               ? await evo(c, 'POST', `/message/sendMedia/${inst(c)}`, { number, mediatype: 'image', mimetype: 'image/png', media: image, fileName: 'qrcode-pix.png', caption: text || '' })
-              : await evo(c, 'POST', `/message/sendText/${inst(c)}`, { number, text });
+              : await evo(c, 'POST', `/message/sendText/${inst(c)}`, { number, text, ...(delay ? { delay: Math.min(6000, Math.max(0, Number(delay) || 0)) } : {}) }); // delay: mostra "digitando…" antes
         break;
       } catch (e) {
         const transient = e.status === 503 || e.status === 502 || /connection closed|not connected|connection.*(lost|failure)/i.test(e.message);

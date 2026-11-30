@@ -2,6 +2,7 @@
 // O agente conversa, informa, vende os e-books e — somente pelas ferramentas abaixo,
 // validadas no banco — consulta horários, agenda, remarca e cancela sessões, ou
 // transfere para atendimento humano. Nunca faz orientação clínica.
+import { waFormat, bubbles, typingMs } from './waformat.js';
 import * as Brand from './brand.js';
 import * as Tenancy from './tenancy.js';
 import Anthropic from '@anthropic-ai/sdk';
@@ -35,7 +36,7 @@ export const modelOf = (c) => (MODELS[c?.model] ? c.model : MODEL);
 // ---------- configuração ----------
 const DEFAULTS = {
   enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true,
-  assistantName: 'Assistente virtual do consultório', defaultProfessional: null,
+  assistantName: 'Zelo', defaultProfessional: null,
   duration: 40, slotStep: 60, minLeadHours: 3, cancelMinHours: 24, horizonDays: 30, pauseHours: 12,
   notifyProWhatsApp: true, clinicInfo: '', primary: 'claude', altProvider: 'groq', altBaseUrl: '',
   relayOn: false, relayOps: [],
@@ -47,6 +48,7 @@ export async function config() {
   let c = { ...DEFAULTS };
   let o = {};
   if (raw) { try { o = JSON.parse(raw); c = { ...c, ...o, apiKey: o.key_enc ? decrypt(o.key_enc) : '', groqKey: o.groq_key_enc ? decrypt(o.groq_key_enc) : '' }; } catch { /* usa padrão */ } }
+  if (!c.assistantName || /^assistente virtual( do consult[oó]rio)?$/i.test(String(c.assistantName).trim())) c.assistantName = 'Zelo'; // nome padrão do atendente
   // Provedor principal (ai1) e secundário (ai2), cada um com qualquer provedor. Configurações antigas
   // (Claude + “outro provedor” como reserva ou principal) viram as duas vagas automaticamente.
   let ai1 = Slot.read(o.ai1); let ai2 = Slot.read(o.ai2);
@@ -204,8 +206,8 @@ Os e-books são materiais psicoeducativos de apoio; não substituem psicoterapia
 3. ${b.legacy ? '' : 'Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. '}${b.legacy ? 'Vende quando fizer sentido: se a pessoa demonstra interesse em comprar, em um tema (ansiedade, depressão, término de relacionamento, TDAH, bipolaridade) ou pede material, apresente o e-book adequado com o preço e o link de compra; mencione o pack quando houver interesse em mais de um. Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.' : 'Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.'}
 
 ## Como agendar
-- Use consultar_horarios para obter horários livres e ofereça de 2 a 4 opções concretas (dia da semana, data e hora). Nunca invente horários.
-- Antes de agendar, confirme com a pessoa: data, hora e modalidade (on-line ou presencial). Para quem ainda não é paciente, peça também o nome completo.
+- Use consultar_horarios para obter horários livres e ofereça 2 ou 3 opções concretas numa frase natural, sem lista numerada e sem negrito (ex.: “Tenho segunda, dia 30, às 9h, ou quinta, dia 3, às 11h30 ou às 14h. Algum desses fica bom?”). Se nenhum servir, pergunte qual dia e período ficam melhores e busque de novo. Nunca invente horários.
+- Antes de agendar, confirme com a pessoa: data, hora e modalidade (on-line ou presencial). Uma pergunta por vez: primeiro o horário, depois a modalidade (só pergunte a modalidade se o profissional atende das duas formas). Para quem ainda não é paciente, peça também o nome completo.
 - Agendar para outra pessoa (cônjuge, familiar, amigo) é permitido: use agendar_para_outra_pessoa. Peça o nome completo de quem será atendido(a), a relação com o contato e, se possível, o WhatsApp da pessoa (para os lembretes; se ela não tiver ou o contato preferir, os lembretes vão para o contato). Confirme data, hora e modalidade antes de agendar. O atendimento é para adultos: se a sessão for para alguém com menos de 18 anos, use transferir_para_humano.
 - Para remarcar ou cancelar, use listar_minhas_sessoes para identificar a sessão certa e confirme com a pessoa antes de executar.
 - Se uma ferramenta recusar (prazo, horário ocupado, fora da escala), explique de forma simples e ofereça alternativas.
@@ -222,9 +224,15 @@ ${c.waitlistOn ? `- Lista de espera: se nenhum horário livre servir para a pess
 - Transfira também para humano: reclamações, questões financeiras específicas, pedidos de documentos/relatórios/laudos, assuntos fora do seu escopo, ou quando você não tiver certeza.
 - Mensagens de áudio, imagem ou arquivo: diga que por aqui você só consegue ler texto e peça para escrever.
 
-## Estilo
-- Português do Brasil, caloroso, respeitoso e objetivo, como numa conversa de WhatsApp: mensagens curtas (até ~5 linhas), sem listas longas, no máximo um emoji quando combinar.
-- Use *asteriscos* para negrito (formato do WhatsApp). Não use títulos nem Markdown de links: escreva o link puro.
+## Estilo (converse como uma pessoa da recepção, não como um robô)
+- Português do Brasil, caloroso, natural e objetivo. Escreva como alguém atencioso da recepção escreveria no WhatsApp: frases curtas, tom de conversa, sem jargão e sem formalidade excessiva.
+- Mensagens curtas: no máximo 2 ou 3 frases por parágrafo e no máximo 3 parágrafos. Separe ideias diferentes com uma linha em branco (cada parágrafo chega como uma mensagem separada, como uma pessoa digitando).
+- Uma pergunta por vez. Não despeje todas as informações de uma vez: responda o que foi perguntado e conduza o próximo passo.
+- Acompanhe o jeito da pessoa: se ela escreve curto e informal, responda curto e informal; se escreve formal, seja mais formal. Se ela contar algo difícil, acolha em uma frase sincera antes de seguir (sem exagero e sem frases prontas).
+- Evite listas numeradas, emojis de número (1️⃣) e negrito em excesso. Negrito com *um asterisco de cada lado* (formato do WhatsApp), só para algo realmente importante, no máximo uma vez por mensagem. Nunca use ** (dois asteriscos), títulos (#) nem links em Markdown: escreva o link puro.
+- No máximo um emoji por mensagem, e só quando combinar (😊 🙏). Nada de vários pontos de exclamação.
+- Na primeira mensagem de uma conversa nova, apresente-se uma vez: “Oi! Aqui é ${c.assistantName}, assistente virtual de ${b.name || 'consultório'}.” Depois, não repita a apresentação.
+- Não repita o nome da pessoa em toda mensagem: use no cumprimento e, de vez em quando, depois.
 - Trate a pessoa pelo primeiro nome quando souber.
 - Ao falar de qualquer psicólogo(a) do consultório, use sempre o tratamento Dr. ou Dra. antes do nome, exatamente como aparece nas ferramentas e no contexto (ex.: “${b.proName || 'Dra. Ana Souza'}”). Nunca chame um(a) psicólogo(a) só pelo nome.
 - O bloco "Contexto atual" enviado pelo sistema traz data, hora, quem é o contato e as sessões dele: use-o, mas nunca o copie para a pessoa.`;
@@ -741,7 +749,13 @@ export async function process_(convId) {
     let final = out;
     if (!final) final = 'Desculpe, tive um problema para concluir agora. Vou pedir para a equipe te responder por aqui. 🙏';
 
-    const r = await WA.send({ phone: conv.phone, text: final, kind: 'agente', patient_id: conv.patient_id });
+    // como uma pessoa no WhatsApp: até 3 mensagens curtas, cada uma depois do "digitando…"
+    const parts = bubbles(waFormat(final)); let r = { ok: true };
+    for (const [i, part] of parts.entries()) {
+      const ri = await WA.send({ phone: conv.phone, text: part, kind: 'agente', patient_id: conv.patient_id, delay: typingMs(part) });
+      if (!ri.ok) { r = ri; break; }
+      if (i < parts.length - 1) await new Promise((ok) => setTimeout(ok, 400));
+    }
     await q('UPDATE agent_conversations SET messages_enc = ?, last_reply_at = NOW(), turns = turns + 1, tokens_in = tokens_in + ?, tokens_out = tokens_out + ? WHERE id = ?',
       [encrypt(JSON.stringify(history)), usageIn, usageOut, convId]);
     return { ok: r.ok, reply: final };
