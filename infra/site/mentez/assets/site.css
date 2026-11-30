@@ -404,3 +404,37 @@ html { scrollbar-width: thin; scrollbar-color: #07C6BC #071936; }
 /* ---------- hero: avisos em branco ---------- */
 .hero .note { color: #F5F7FC; }
 .panes > .pane, .pane .plans { min-width: 0; }
+
+/* ---------- Zelo ---------- */
+.zelo { display: grid; gap: clamp(36px, 5vw, 72px); align-items: center; }
+@media (min-width: 960px) { .zelo { grid-template-columns: 1.1fr .9fr; } }
+.zelo-list { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 14px; }
+.zelo-list li { position: relative; padding-left: 30px; color: #C9D3E4; line-height: 1.55; }
+.zelo-list li::before { content: ''; position: absolute; left: 0; top: .45em; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, var(--navy) 0 3px, transparent 4px), linear-gradient(135deg, var(--teal), var(--violet)); }
+.zelo-list b { color: #fff; font-weight: 700; }
+.zelo-note { margin-top: 26px; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--line-d); color: #93A1BA; font-size: 15px; }
+.zelo-phone { position: relative; justify-self: center; width: min(380px, 100%); }
+.zelo-face { position: absolute; z-index: 2; top: -38px; right: -10px; width: 92px; height: 92px; border-radius: 50%; background: #fff; box-shadow: 0 18px 40px -16px rgba(0,0,0,.6); }
+.zchat { border-radius: 22px; padding: 16px; background: #ECE5DD; color: var(--ink); box-shadow: 0 30px 80px -30px rgba(0,0,0,.7); }
+.zchat header { display: flex; align-items: center; gap: 10px; margin: -16px -16px 14px; padding: 13px 16px; background: #075E54; color: #fff; border-radius: 22px 22px 0 0; font-weight: 700; font-size: 15px; }
+.zchat header small { display: block; font-weight: 500; opacity: .85; font-size: 12px; }
+.zchat header i { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--teal), var(--violet)); flex: none; }
+.msg.voice { display: flex; align-items: center; gap: 8px; width: 210px; }
+.msg.voice .pl { width: 0; height: 0; border-left: 11px solid #6B7B83; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.msg.voice .wave { flex: 1; height: 18px; background: repeating-linear-gradient(90deg, #8FA0A8 0 2px, transparent 2px 5px); -webkit-mask: linear-gradient(90deg, #000 0 100%); mask: radial-gradient(ellipse 100% 70% at 50% 50%, #000 60%, transparent 62%); border-radius: 4px; }
+.msg.voice em { font-style: normal; font-size: 11px; color: #6B7B83; }
+.msg.voice { flex-wrap: wrap; } .msg.voice time { flex-basis: 100%; margin-top: 0; }
+.msg.pix b { display: block; } .msg.pix span { display: block; font: 500 12px var(--mono); color: #3B4A52; word-break: break-all; }
+/* ---------- presença on-line ---------- */
+.grow { display: grid; gap: 18px; margin-top: 44px; }
+@media (min-width: 900px) { .grow { grid-template-columns: repeat(3, 1fr); } }
+.gcard { display: flex; flex-direction: column; gap: 12px; padding: 28px; border-radius: var(--r); background: #fff; border: 1px solid var(--line); }
+.gcard .n { font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--teal-d); }
+.gcard h3 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.gcard p { margin: 0; color: var(--muted); }
+.gcard ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 9px; font-size: 15.5px; }
+.gcard li { position: relative; padding-left: 22px; } .gcard li::before { content: ''; position: absolute; left: 0; top: .55em; width: 9px; height: 9px; border-radius: 3px; background: var(--teal); }
+.gcard.feat { background: linear-gradient(160deg, var(--navy), var(--navy-3)); color: #F5F7FC; border-color: transparent; }
+.gcard.feat p, .gcard.feat li { color: #C9D3E4; } .gcard.feat .n { color: var(--teal); } .gcard.feat b { color: #fff; }
+.gcard.feat p:last-child { margin-top: auto; padding-top: 8px; }
+.zelo-txt .lede { margin-top: 18px; }
