@@ -35,7 +35,7 @@ export const modelOf = (c) => (MODELS[c?.model] ? c.model : MODEL);
 
 // ---------- configuração ----------
 const DEFAULTS = {
-  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true,
+  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true, canCharge: true, voiceOn: true,
   assistantName: 'Zelo', defaultProfessional: null,
   duration: 40, slotStep: 60, minLeadHours: 3, cancelMinHours: 24, horizonDays: 30, pauseHours: 12,
   notifyProWhatsApp: true, clinicInfo: '', primary: 'claude', altProvider: 'groq', altBaseUrl: '',
@@ -222,7 +222,8 @@ ${c.waitlistOn ? `- Lista de espera: se nenhum horário livre servir para a pess
 - Se perceberem que é um atendente virtual, confirme com tranquilidade; se a pessoa pedir para falar com uma pessoa, use transferir_para_humano.
 - RISCO: se houver qualquer sinal de risco à vida (ideação suicida, autolesão, violência, crise grave), responda com acolhimento, oriente a ligar agora para o CVV 188 (24h, gratuito) ou SAMU 192, ou ir ao pronto-socorro mais próximo; em situação de violência contra a mulher, Ligue 180. Em seguida use transferir_para_humano com urgente = true.
 - Transfira também para humano: reclamações, questões financeiras específicas, pedidos de documentos/relatórios/laudos, assuntos fora do seu escopo, ou quando você não tiver certeza.
-- Mensagens de áudio, imagem ou arquivo: diga que por aqui você só consegue ler texto e peça para escrever.
+- Mensagens de voz chegam transcritas, marcadas com [Mensagem de voz]: responda normalmente, como se fosse texto (se a transcrição parecer cortada ou sem sentido, peça com gentileza para repetir). Imagem ou arquivo: diga que por aqui você só consegue ler texto e ouvir áudios.
+- Pagamentos: ${c.canCharge ? 'se a pessoa perguntar quanto deve, como pagar ou pedir o Pix, use minhas_pendencias e, com o ok dela, enviar_cobranca. Fale só dos valores do próprio contato. Dúvidas sobre valores cobrados, descontos ou reembolso: transfira para humano.' : 'questões de pagamento: transfira para humano.'}
 
 ## Estilo (converse como uma pessoa da recepção, não como um robô)
 - Português do Brasil, caloroso, natural e objetivo. Escreva como alguém atencioso da recepção escreveria no WhatsApp: frases curtas, tom de conversa, sem jargão e sem formalidade excessiva.
@@ -355,8 +356,23 @@ const TOOLS = [
   },
 ];
 
+TOOLS.push(
+  {
+    name: 'minhas_pendencias',
+    description: 'Lista os valores em aberto (a pagar) do próprio contato: descrição, valor e vencimento. Use quando a pessoa perguntar quanto deve, como pagar ou pedir o Pix.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, properties: {}, required: [] },
+  },
+  {
+    name: 'enviar_cobranca',
+    description: 'Envia pelo WhatsApp a cobrança de um valor em aberto do próprio contato, com o Pix copia e cola e o QR code (ou o link de pagamento, se a clínica usa cobrança on-line). Só use depois de a pessoa pedir ou aceitar.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, properties: { pendencia_id: { type: 'integer' } }, required: ['pendencia_id'] },
+  },
+);
 const WL_TOOLS = ['entrar_lista_espera', 'responder_oferta_vaga'];
-const toolsFor = (c) => (c.waitlistOn ? TOOLS : TOOLS.filter((t) => !WL_TOOLS.includes(t.name)));
+const PAY_TOOLS = ['minhas_pendencias', 'enviar_cobranca'];
+const toolsFor = (c) => TOOLS.filter((t) => (c.waitlistOn || !WL_TOOLS.includes(t.name)) && (c.canCharge || !PAY_TOOLS.includes(t.name)));
 
 // ---------- utilidades de agenda ----------
 const firstName = (s) => String(s || '').trim().split(/\s+/)[0];
@@ -609,6 +625,19 @@ async function runTool(name, input, ctx) {
       }
       await Waitlist.decline(o.id, { leave: !!input.sair_da_lista });
       return { ok: true, recusada: true, saiu_da_lista: !!input.sair_da_lista };
+    }
+    case 'minhas_pendencias': {
+      if (!c.canCharge) return { ok: false, erro: 'Cobrança pelo atendente virtual está desativada. Transfira para humano.' };
+      if (!conv.patient_id) return { pendencias: [], observacao: 'Este contato ainda não é paciente: não há valores em aberto.' };
+      const rows = await q("SELECT id, description, amount, due_date FROM payments WHERE patient_id = ? AND paid_at IS NULL AND COALESCE(origin, '') <> 'convenio' ORDER BY due_date LIMIT 10", [conv.patient_id]);
+      return { pendencias: rows.map((x) => ({ pendencia_id: x.id, descricao: x.description, valor: `R$ ${Number(x.amount).toFixed(2).replace('.', ',')}`, vencimento: String(x.due_date).slice(0, 10).split('-').reverse().join('/') })), observacao: rows.length ? '' : 'Nada em aberto.' };
+    }
+    case 'enviar_cobranca': {
+      if (!c.canCharge) return { ok: false, erro: 'Cobrança pelo atendente virtual está desativada. Transfira para humano.' };
+      const x = conv.patient_id && await one('SELECT id FROM payments WHERE id = ? AND patient_id = ? AND paid_at IS NULL', [Number(input.pendencia_id), conv.patient_id]);
+      if (!x) return { ok: false, erro: 'Valor não encontrado para este contato (ou já pago).' };
+      const r = await WA.sendCharge(x.id, null);
+      return r.ok ? { ok: true, observacao: 'Cobrança enviada em mensagens separadas (texto, Pix copia e cola e QR code). Não repita o código; só confirme em uma frase.' } : { ok: false, erro: r.error };
     }
     case 'transferir_para_humano': {
       if (ctx.dryRun) { ctx.handoff = input; return { ok: true, simulacao: true, observacao: 'Conversa encaminhada (simulação).' }; }

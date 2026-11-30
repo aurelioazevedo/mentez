@@ -211,7 +211,7 @@ async function log(entry) {
 // Envio genérico com registro. Retorna { ok, error }.
 export async function send({ phone, text, kind, patient_id, appointment_id, user_id, image, media, delay }, c) {
   c = c || (await config());
-  if (text) text = waFormat(text); // *negrito* do WhatsApp (corrige o **Markdown** e asteriscos soltos)
+  if (text && !/^000201/.test(text)) text = waFormat(text); // *negrito* do WhatsApp (corrige o **Markdown** e asteriscos soltos)
   const number = normalizePhone(phone);
   if (!ready(c)) return { ok: false, error: 'WhatsApp não configurado ou desativado.' };
   // Paciente de demonstração: nada sai pelo WhatsApp (o envio é só simulado).
@@ -464,6 +464,25 @@ function textOf(m) {
 
 const MEDIA = { audioMessage: 'um áudio', imageMessage: 'uma imagem', videoMessage: 'um vídeo', documentMessage: 'um arquivo', stickerMessage: 'uma figurinha', locationMessage: 'uma localização', contactMessage: 'um contato' };
 
+// Baixa o áudio da mensagem (Evolution) e transcreve com a chave de transcrição da clínica
+// (a do atendente, se for Groq ou OpenAI; senão a da IA na sessão). Áudios de até 5 minutos.
+async function transcribeVoice(c, ag, d) {
+  const secs = Number(d.message.audioMessage.seconds || 0);
+  if (secs > 300) return '';
+  let k = null;
+  for (const [prov, model] of [['groq', 'whisper-large-v3-turbo'], ['openai', 'gpt-4o-mini-transcribe']]) { const x = Agent.keyForProvider(ag, prov); if (x?.key) { k = { provider: prov, key: x.key, model, baseUrl: '' }; break; } }
+  if (!k) {
+    const SAI = await import('./sessionai.js'); const sc = await SAI.config();
+    if (sc.sttKey) k = { provider: sc.sttProvider, key: sc.sttKey, model: sc.sttModel, baseUrl: sc.sttBaseUrl };
+  }
+  if (!k) return '';
+  const m = await evo(c, 'POST', `/chat/getBase64FromMediaMessage/${inst(c)}`, { message: { key: d.key, message: d.message }, convertToMp4: false });
+  if (!m?.base64) return '';
+  const AP = await import('./aiproviders.js');
+  const mime = String(m.mimetype || d.message.audioMessage.mimetype || 'audio/ogg').split(';')[0];
+  return AP.transcribe(k.provider, k.key, k.baseUrl, { buf: Buffer.from(m.base64, 'base64'), mime, filename: 'audio.ogg', model: k.model, prompt: 'Mensagem de WhatsApp para um consultório de psicologia, em português do Brasil.' });
+}
+
 export async function handleWebhook(body) {
   const c = await config();
   if (!ready(c)) return { ignored: 'not-ready' };
@@ -500,6 +519,11 @@ export async function handleWebhook(body) {
       continue;
     }
     let text = textOf(d.message).trim();
+    // mensagem de voz: o Zelo transcreve e responde como se fosse texto
+    if (!text && d.message?.audioMessage && agentOn && ag.voiceOn !== false) {
+      const t = await transcribeVoice(c, ag, d).catch((e) => { console.error('áudio do WhatsApp:', e.message); return ''; });
+      if (t) text = `[Mensagem de voz] ${t}`;
+    }
     if (!text) {
       const kind = Object.keys(d.message || {}).find((k) => MEDIA[k]);
       if (!kind || !agentOn) continue;

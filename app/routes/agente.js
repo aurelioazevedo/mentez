@@ -108,6 +108,8 @@ admin.get('/', async (req, res) => {
         <label class="fld check"><input type="checkbox" ${chk('canBook', c.canBook)}><span>Pode agendar</span></label>
         <label class="fld check"><input type="checkbox" ${chk('canReschedule', c.canReschedule)}><span>Pode remarcar</span></label>
         <label class="fld check"><input type="checkbox" ${chk('canCancel', c.canCancel)}><span>Pode cancelar</span></label>
+        <label class="fld check"><input type="checkbox" ${chk('canCharge', c.canCharge)}><span>Envia o Pix ou a cobrança quando o paciente pedir (só valores do próprio paciente)</span></label>
+        <label class="fld check"><input type="checkbox" ${chk('voiceOn', c.voiceOn !== false)}><span>Entende mensagens de voz (transcreve com a chave Groq ou OpenAI da clínica; custo de centavos por hora de áudio)</span></label>
         <label class="fld check"><input type="checkbox" ${chk('notifyProWhatsApp', c.notifyProWhatsApp)}><span>Avisar o profissional no WhatsApp</span></label>
         <h2 class="span2">Regras de agenda</h2>
         <label class="fld"><span>Profissional para novos contatos</span>${sel('defaultProfessional', pros.map((p) => [p.id, p.name]), c.defaultProfessional || pros[0]?.id)}</label>
@@ -178,7 +180,7 @@ admin.post('/', async (req, res) => {
   await Agent.saveConfig({
     ai1: r1.slot, ai2: r2.slot,
     ...(newAnthropicKey ? { suspended: null } : {}), // chave nova da Anthropic reativa o Claude
-    enabled: !!b.enabled, answerNew: !!b.answerNew, canBook: !!b.canBook, canReschedule: !!b.canReschedule, canCancel: !!b.canCancel,
+    enabled: !!b.enabled, answerNew: !!b.answerNew, canBook: !!b.canBook, canReschedule: !!b.canReschedule, canCancel: !!b.canCancel, canCharge: !!b.canCharge, voiceOn: !!b.voiceOn,
     notifyProWhatsApp: !!b.notifyProWhatsApp, assistantName: str(b.assistantName, 80) || 'Zelo',
     defaultProfessional: int(b.defaultProfessional), duration: n(b.duration, [40, 50, 60], 40), slotStep: n(b.slotStep, [40, 50, 60], 60),
     minLeadHours: n(b.minLeadHours, [1, 3, 12, 24], 3), cancelMinHours: n(b.cancelMinHours, [2, 12, 24, 48], 24), horizonDays: n(b.horizonDays, [14, 30, 60], 30),
