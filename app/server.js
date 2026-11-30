@@ -42,6 +42,8 @@ import recepcaoRoutes, { settings as flowSettings } from './routes/recepcao.js';
 import * as Flow from './lib/flow.js';
 import { privacidade, termos } from './routes/legal.js';
 import monitorRoutes, { health, watcher } from './routes/monitor.js';
+import { publicView as intakeView, publicSave as intakeSave, internal as intakeRoutes, settings as intakeSettings } from './routes/intake.js';
+import * as Intake from './lib/intake.js';
 import { publicView as consentView, publicDecide as consentDecide, internal as consentRoutes, settings as consentSettings } from './routes/consent.js';
 import privacyRoutes from './routes/privacy.js';
 import waitlistRoutes, { settings as waitlistSettings } from './routes/waitlist.js';
@@ -242,6 +244,8 @@ app.get('/saude', (req, res, next) => health(req, res).catch(next));
 app.get('/saude/vigia', (req, res, next) => watcher(req, res).catch(next));
 app.get('/t/:token', (req, res, next) => consentView(req, res).catch(next));
 app.post('/t/:token', (req, res, next) => consentDecide(req, res).catch(next));
+app.get('/pre/:token', (req, res, next) => intakeView(req, res).catch(next)); // pré-anamnese (link do paciente)
+app.post('/pre/:token', (req, res, next) => intakeSave(req, res).catch(next));
 app.get('/privacidade', privacidade);
 app.get('/termos', termos);
 app.use('/tv', publicTv); // TV da recepção (sem login; conectada por código)
@@ -305,6 +309,7 @@ app.use('/configuracoes/backup', requirePerm('usuarios'), requireMaster, backupR
 app.use('/configuracoes/atendimento', requirePerm('usuarios'), flowSettings);
 app.use('/configuracoes/monitoramento', requirePerm('usuarios'), monitorRoutes);
 app.use('/configuracoes/termos', requirePerm('usuarios'), consentSettings);
+app.use('/configuracoes/formularios', requirePerm('usuarios'), intakeSettings);
 app.use('/configuracoes/privacidade', requirePerm('usuarios'), privacyRoutes);
 app.use('/configuracoes/lista-espera', requirePerm('usuarios'), waitlistSettings);
 app.use('/configuracoes/tv', requirePerm('usuarios'), tvSettings);
@@ -322,6 +327,7 @@ app.use('/configuracoes/convenios', requirePerm('usuarios'), insSettings);
 app.use('/configuracoes/aniversarios', requirePerm('usuarios'), engageBirthdays);
 app.use('/configuracoes/pesquisa', requirePerm('usuarios'), engageSurvey);
 app.use('/termos', requirePerm('cadastro', 'prontuario'), consentRoutes);
+app.use('/pre-anamnese', requirePerm('cadastro', 'prontuario'), intakeRoutes);
 app.use('/configuracoes', requirePerm('usuarios'), configRoutes);
 app.use('/usuarios', requirePerm('usuarios'), userRoutes);
 app.use('/pacientes', requirePerm('cadastro'), patientRoutes);
@@ -420,7 +426,8 @@ boot()
     every(12 * 3600e3, () => Privacy.tick(), 'privacidade', 5 * 60e3);
     every(Number(process.env.WAITLIST_TICK_MS) || 60e3, () => Waitlist.tick(), 'lista de espera');
     every(10 * 60e3, () => SessionAI.tick(), 'IA na sessão');
-    every(15 * 60e3, () => Agent.followUpTick(), 'Zelo: retomada', 7 * 60e3); // uma mensagem gentil a quem viu horários e não marcou
+    every(15 * 60e3, () => Agent.followUpTick(), 'Zelo: retomada', 7 * 60e3);
+    every(30 * 60e3, () => Intake.remindTick(), 'pré-anamnese: lembrete', 9 * 60e3); // uma mensagem gentil a quem viu horários e não marcou
     every(5 * 60e3, () => Tenancy.forEachTenant(() => Briefing.tick(), 'seu dia'), 'seu dia', 3 * 60e3); // resumo da manhã de cada profissional
     every(6 * 3600e3, () => Rental.config().then(() => Rental.tick()), 'locação', 15e3);
     every(Number(process.env.NFSE_TICK_MS) || 5 * 60e3, () => Nfse.tick(), 'NFS-e');

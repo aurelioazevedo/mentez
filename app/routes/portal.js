@@ -20,6 +20,7 @@ import { notify } from '../lib/push.js';
 import { proName, canSeePatient, forbidden } from '../lib/perm.js';
 import * as P from '../lib/portal.js';
 import * as C from '../lib/consent.js';
+import * as Intake from '../lib/intake.js';
 import * as Fin from '../lib/fin.js';
 import * as G from '../lib/gateway.js';
 import { encrypt as enc2 } from '../lib/crypto.js';
@@ -195,8 +196,9 @@ function apptCard(a, c, big = false) {
 // Tarefas pendentes do paciente (questionários, termos, exercícios), na ordem em que aparecem
 async function pendingOf(req) {
   const { p } = req.pp; const c = req.ppc;
-  const [terms, ex, scl] = await Promise.all([c.showTerms ? P.terms(p.id) : [], c.showExercises ? P.exercises(p.id) : [], Scales.pendingForPortal(p.id)]);
+  const [terms, ex, scl, pre] = await Promise.all([c.showTerms ? P.terms(p.id) : [], c.showExercises ? P.exercises(p.id) : [], Scales.pendingForPortal(p.id), Intake.pendingFor(p.id)]);
   return [
+    ...pre.map((l) => ({ href: `${BASE}/pre/${l.id}`, icon: '🗒️', title: 'Formulário da 1ª consulta', sub: `${l.title} · cerca de 5 minutos` })),
     ...scl.map((x) => ({ href: `${BASE}/questionarios/${x.id}`, icon: '📋', title: Scales.INSTRUMENTS[x.instrument]?.short ? `${Scales.INSTRUMENTS[x.instrument].short} · questionário` : 'Questionário de acompanhamento', sub: `cerca de 2 minutos · até ${brDate(x.expires_at)}`, badge: 'Para responder' })),
     ...terms.filter((t) => t.status === 'pendente' && String(t.expires_at) > nowLocal()).map((t) => ({ href: `${BASE}/termos/${t.id}`, icon: '📄', title: 'Termo para ler e aceitar', sub: JSON.parse(t.docs).map((d) => d.title).join(', '), badge: 'Pendente' })),
     ...ex.filter((e) => ['enviado', 'aberto'].includes(e.status) && String(e.expires_at) > nowLocal()).map((e) => ({ href: `${BASE}/exercicios/${e.id}`, icon: '📝', title: byKey(e.exercise_key)?.title || 'Exercício', sub: `enviado em ${brDate(e.created_at)} · até ${brDate(e.expires_at)}`, badge: e.status === 'aberto' ? 'Começado' : 'Novo' })),
@@ -412,6 +414,30 @@ r.get('/recibos/:id', async (req, res, next) => {
 });
 
 // ---------- termos ----------
+// pré-anamnese dentro do app (mesmo formulário do link enviado)
+r.get('/pre/:id', async (req, res, next) => {
+  const l = await Intake.byId(int(req.params.id), req.pp.p.id);
+  if (!l || l.status === 'cancelado') return next();
+  if (!l.opened_at) await q('UPDATE intake_links SET opened_at = NOW() WHERE id = ?', [l.id]);
+  const done = l.status === 'respondido';
+  send(res, await shell(req, 'Formulário', 'inicio', html`<h1>${l.title}</h1>
+    ${done ? html`<div class="flash ok">Recebemos suas respostas. Obrigado! Elas vão só para o(a) profissional que vai te atender.</div>
+      ${req.query.alerta ? html`<div class="flash err">Se você está passando por um momento muito difícil, não precisa esperar a sessão: ligue <a href="tel:188">188</a> (CVV, 24 horas) ou <a href="tel:192">192</a> (SAMU).</div>` : ''}`
+    : l.expired ? html`<div class="flash err">Este formulário expirou. Peça um novo ao consultório.</div>`
+      : html`<p class="pp-empty">Leva cerca de 5 minutos. Responda só o que se sentir à vontade — o que preferir, vocês conversam na sessão.</p>
+      ${req.query.salvo ? html`<div class="flash ok">Rascunho salvo.</div>` : ''}
+      <form method="post" class="pp-card stack pre-form">${Intake.renderForm(l)}
+        <p class="pp-empty">🔒 Respostas confidenciais, só para o(a) profissional responsável.</p>
+        <div class="actions"><button class="btn" name="acao" value="enviar">Enviar respostas</button><button class="btn ghost" name="acao" value="rascunho" formnovalidate>Salvar e continuar depois</button></div></form>`}`));
+});
+r.post('/pre/:id', async (req, res, next) => {
+  const l = await Intake.byId(int(req.params.id), req.pp.p.id);
+  if (!l) return next();
+  if (l.status === 'respondido' || l.status === 'cancelado' || l.expired) return res.redirect(`${BASE}/pre/${l.id}`);
+  const final = req.body.acao !== 'rascunho';
+  const out = await Intake.save(l, req.body, final, { ip: String(req.ip || ''), ua: req.get('user-agent') });
+  res.redirect(`${BASE}/pre/${l.id}${final ? (out.alerts.length ? '?alerta=1' : '') : '?salvo=1'}`);
+});
 r.get('/termos', async (req, res, next) => {
   if (!req.ppc.showTerms) return next();
   const list = await P.terms(req.pp.p.id);

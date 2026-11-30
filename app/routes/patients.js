@@ -20,6 +20,7 @@ import { syncLater, futureIds } from '../lib/google.js';
 import { patientMessages } from './whatsapp.js';
 import * as WA from '../lib/whatsapp.js';
 import * as Consent from '../lib/consent.js';
+import { patientCard as intakeCard } from './intake.js';
 import * as PsyDocs from '../lib/psydocs.js';
 import * as Privacy from '../lib/privacy.js';
 import * as SessionAI from '../lib/sessionai.js';
@@ -335,6 +336,7 @@ r.get('/:id', async (req, res, next) => {
             <small class="muted">${[p.phone && p.whatsapp_optin && waOn ? 'WhatsApp ✓' : 'sem WhatsApp', p.email ? 'e-mail ✓' : 'sem e-mail'].join(' · ')}</small>
             ${can(req.user, 'usuarios') ? html`<a class="link small" href="/configuracoes/termos">Editar textos</a>` : ''}</div>
         </form></section>
+      ${await intakeCard(req, p)}
       <section class="card"><h2>Histórico de termos</h2>
         ${links.length ? html`<ul class="list">${links.map((l) => { const docs = JSON.parse(l.docs); return html`<li><div class="maint-bk"><span><b>${docs.map((d) => d.title).join(' + ')}</b> <span class="badge b-${ST[l.status][0]}">${ST[l.status][1]}</span>
           <small>Enviado ${brDateTime(l.created_at)}${l.who ? ` por ${l.who}` : ''}${l.opened_at ? ` · aberto ${brDateTime(l.opened_at)}` : ' · ainda não aberto'}${l.decided_at ? ` · ${l.status === 'aceito' ? 'aceito' : 'respondido'} ${brDateTime(l.decided_at)} por ${l.signer_name}${l.signer_role === 'responsavel' ? ' (responsável)' : ''} · IP ${l.ip}` : ''}</small></span>

@@ -35,7 +35,7 @@ export const modelOf = (c) => (MODELS[c?.model] ? c.model : MODEL);
 
 // ---------- configuração ----------
 const DEFAULTS = {
-  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true, canCharge: true, voiceOn: true, sendTerms: true, followUp: true,
+  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true, canCharge: true, voiceOn: true, sendTerms: true, sendIntake: true, followUp: true,
   assistantName: 'Zelo', defaultProfessional: null,
   duration: 40, slotStep: 60, minLeadHours: 3, cancelMinHours: 24, horizonDays: 30, pauseHours: 12,
   notifyProWhatsApp: true, clinicInfo: '', primary: 'claude', altProvider: 'groq', altBaseUrl: '',
@@ -471,19 +471,23 @@ async function runTool(name, input, ctx) {
   return out;
 }
 async function termsPlan(c, apptId) {
-  if (!c.sendTerms) return null;
+  if (!c.sendTerms && c.sendIntake === false) return null;
   const a = await one('SELECT a.patient_id FROM appointments a WHERE a.id = ?', [apptId]);
   const p = a && await one('SELECT * FROM patients WHERE id = ?', [a.patient_id]);
   if (!p || !p.phone || !p.whatsapp_optin) return null;
   if (await one("SELECT id FROM consent_links WHERE patient_id = ? AND status <> 'cancelado' LIMIT 1", [p.id])) return null; // já recebeu termos
   if (await one("SELECT id FROM appointments WHERE patient_id = ? AND status = 'realizada' LIMIT 1", [p.id])) return null; // já é paciente em atendimento
   const C = await import('./consent.js'); const tpl = await C.templates();
-  const kinds = ['consentimento', 'contrato'].filter((k) => tpl[k]?.active);
-  return kinds.length ? { patient: p, kinds, titles: kinds.map((k) => tpl[k].title).join(' e ') } : null;
+  const kinds = c.sendTerms ? ['consentimento', 'contrato'].filter((k) => tpl[k]?.active) : [];
+  // pré-anamnese: o formulário padrão, se ligado e se o paciente ainda não recebeu nenhum
+  const I = await import('./intake.js');
+  const form = c.sendIntake !== false && !(await one('SELECT id FROM intake_links WHERE patient_id = ? AND status <> \'cancelado\' LIMIT 1', [p.id])) ? await I.defaultTemplate() : null;
+  const names = [...kinds.map((k) => tpl[k].title), ...(form ? ['o formulário da primeira consulta (opcional, cerca de 5 minutos)'] : [])];
+  return kinds.length || form ? { patient: p, kinds, form, apptId, titles: names.join(', ').replace(/, ([^,]*)$/, ' e $1') } : null;
 }
-async function sendTerms({ patient, kinds }) {
-  const C = await import('./consent.js');
-  await C.sendLink(patient, kinds, null, { base: Tenancy.env('PUBLIC_URL') || '', email: true });
+async function sendTerms({ patient, kinds, form, apptId }) {
+  if (kinds.length) { const C = await import('./consent.js'); await C.sendLink(patient, kinds, null, { base: Tenancy.env('PUBLIC_URL') || '', email: true }); }
+  if (form) { const I = await import('./intake.js'); await new Promise((ok) => setTimeout(ok, kinds.length ? 8000 : 0)); await I.sendLink(patient, form.id, null, { apptId }); }
 }
 async function runTool0(name, input, ctx) {
   const { c, conv } = ctx;

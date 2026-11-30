@@ -496,6 +496,38 @@ const SCHEMA = [
     signer_relation VARCHAR(60) NULL,
     INDEX (patient_id), INDEX (status)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Pré-anamnese: modelos de formulário de primeira consulta e os links enviados aos pacientes (respostas cifradas)
+  `CREATE TABLE IF NOT EXISTS intake_templates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    audience VARCHAR(12) NOT NULL DEFAULT 'adulto',
+    schema_json MEDIUMTEXT NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS intake_links (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    patient_id INT NOT NULL,
+    template_id INT NULL,
+    title VARCHAR(120) NOT NULL,
+    schema_json MEDIUMTEXT NOT NULL,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    token_enc TEXT NOT NULL,
+    answers_enc MEDIUMTEXT NULL,
+    status ENUM('pendente','rascunho','respondido','cancelado') NOT NULL DEFAULT 'pendente',
+    alert TINYINT(1) NOT NULL DEFAULT 0,
+    appointment_id INT NULL,
+    created_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL,
+    opened_at DATETIME NULL,
+    answered_at DATETIME NULL,
+    reminded_at DATETIME NULL,
+    ip VARCHAR(64) NULL,
+    user_agent VARCHAR(255) NULL,
+    INDEX (patient_id), INDEX (status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Lista de espera inteligente (vagas que abrem com cancelamentos são oferecidas pelo WhatsApp)
   `CREATE TABLE IF NOT EXISTS waitlist (
     id INT AUTO_INCREMENT PRIMARY KEY,
