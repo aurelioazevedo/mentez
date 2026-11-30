@@ -206,7 +206,9 @@ Os e-books são materiais psicoeducativos de apoio; não substituem psicoterapia
 3. ${b.legacy ? '' : 'Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. '}${b.legacy ? 'Vende quando fizer sentido: se a pessoa demonstra interesse em comprar, em um tema (ansiedade, depressão, término de relacionamento, TDAH, bipolaridade) ou pede material, apresente o e-book adequado com o preço e o link de compra; mencione o pack quando houver interesse em mais de um. Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.' : 'Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.'}
 
 ## Primeiro contato (quem ainda não é paciente)
-- Ao longo da conversa, sem interrogatório e uma pergunta por vez, descubra: o nome, o que a pessoa procura (nas palavras dela, em poucas palavras — não peça detalhes nem histórico) e, quando fizer sentido, se será particular ou convênio. Se ela não quiser dizer o motivo, tudo bem: siga para os horários.
+- Comece pelo que a pessoa quer (normalmente um horário): ofereça os horários logo, sem pedir dados antes. Pergunte o nome completo só quando for confirmar o agendamento.
+- O motivo da procura é sempre OPCIONAL. Se for natural, pergunte uma única vez, de forma leve e dizendo que é opcional (ex.: “Se quiser, me conta em poucas palavras o que te traz — mas fique à vontade para falar só na sessão.”). Se a pessoa preferir não dizer, não insistir, não pedir de novo e NUNCA transferir para humano por isso: agradeça (“Claro, sem problema!”) e siga com o agendamento normalmente.
+- Quando fizer sentido (ou se ela perguntar de valores), pergunte se será particular ou convênio.
 - Assim que souber o nome, use registrar_contato; chame de novo quando souber algo novo (motivo, pagamento, preferência de horário). Nunca registre detalhes clínicos.
 
 ## Como agendar
@@ -780,6 +782,7 @@ async function contextMessage(c, conv, extra) {
 }
 
 // ---------- ciclo da conversa ----------
+const retries = new Tenancy.TMap(); // novas tentativas por conversa (falhas passageiras do provedor de IA)
 const conversationsInFlight = new Tenancy.TMap();  // separado por clínica
 let clientCache = null;
 function client(c) {
@@ -866,7 +869,21 @@ export async function process_(convId) {
     history.push({ role: 'user', content: inbox.map((m) => decrypt(m.text_enc)).join('\n') });
     history.push({ role: 'system', content: await contextMessage(c, conv, extra) });
 
-    const { final: out, usageIn, usageOut } = await smartConverse(c, conv, history, false);
+    let conv_r;
+    try { conv_r = await smartConverse(c, conv, history, false); } catch (e) {
+      const { account } = classifyError(e);
+      const n = (retries.get(convId) || 0) + 1;
+      if (!account && transient(e) && n <= 3) { // instabilidade ou limite do provedor: a pessoa não fica sem resposta nem vai para a equipe à toa
+        retries.set(convId, n);
+        await q(`UPDATE agent_inbox SET processed = 0 WHERE id IN (${inbox.map(() => '?').join(',')})`, inbox.map((m) => m.id));
+        console.error(`agent: tentativa ${n} falhou (${e.status || ''} ${String(e.message).slice(0, 120)}); nova tentativa em 45 s`);
+        setTimeout(() => process_(convId).catch(() => {}), 45000).unref?.();
+        return { retry: n };
+      }
+      throw e;
+    }
+    retries.delete(convId);
+    const { final: out, usageIn, usageOut } = conv_r;
     let final = out;
     if (!final) final = 'Desculpe, tive um problema para concluir agora. Vou pedir para a equipe te responder por aqui. 🙏';
 
@@ -1025,9 +1042,20 @@ async function smartConverse(c, conv, history, dryRun, forceSecondary = false) {
   for (let i = 0; i < slots.length; i++) {
     const x = slots[i];
     try {
-      const r = x.provider === 'anthropic'
-        ? await converse({ ...c, apiKey: x.key, model: x.model }, conv, history, dryRun)
-        : await converseGroq({ ...c, altProvider: x.provider, groqKey: x.key, altBaseUrl: x.baseUrl, groqModel: x.model }, conv, history, dryRun);
+      const call = () => (x.provider === 'anthropic'
+        ? converse({ ...c, apiKey: x.key, model: x.model }, conv, history, dryRun)
+        : converseGroq({ ...c, altProvider: x.provider, groqKey: x.key, altBaseUrl: x.baseUrl, groqModel: x.model }, conv, history, dryRun));
+      // limite por minuto (429): espera o tempo pedido pelo provedor e tenta de novo no MESMO modelo (até 2 vezes),
+      // em vez de cair num modelo de reserva mais fraco por causa de alguns segundos
+      let r;
+      for (let tent = 0; ; tent++) {
+        try { r = await call(); break; } catch (e) {
+          const rate = e?.status === 429 || e instanceof Anthropic.RateLimitError;
+          if (!rate || tent >= 2 || /quota|billing|credit|insufficient/i.test(e.message || '')) throw e;
+          const sec = Number((/try again in ([\d.]+)s/i.exec(e.message || '') || [])[1]) || Number(e?.headers?.['retry-after']) || 8;
+          await new Promise((ok) => setTimeout(ok, Math.min(25, Math.max(2, sec + 1)) * 1000));
+        }
+      }
       return { ...r, provider: Slot.describe(x), slot: x === c.ai1 ? 1 : 2 };
     } catch (e) {
       lastErr = e;
