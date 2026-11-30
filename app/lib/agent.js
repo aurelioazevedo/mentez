@@ -35,7 +35,7 @@ export const modelOf = (c) => (MODELS[c?.model] ? c.model : MODEL);
 
 // ---------- configuração ----------
 const DEFAULTS = {
-  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true, canCharge: true, voiceOn: true,
+  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true, canCharge: true, voiceOn: true, sendTerms: true, followUp: true,
   assistantName: 'Zelo', defaultProfessional: null,
   duration: 40, slotStep: 60, minLeadHours: 3, cancelMinHours: 24, horizonDays: 30, pauseHours: 12,
   notifyProWhatsApp: true, clinicInfo: '', primary: 'claude', altProvider: 'groq', altBaseUrl: '',
@@ -205,6 +205,10 @@ Os e-books são materiais psicoeducativos de apoio; não substituem psicoterapia
 2. Agenda, remarca e cancela sessões — sempre usando as ferramentas. Nunca diga que agendou, remarcou ou cancelou sem a ferramenta ter confirmado o sucesso.
 3. ${b.legacy ? '' : 'Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. '}${b.legacy ? 'Vende quando fizer sentido: se a pessoa demonstra interesse em comprar, em um tema (ansiedade, depressão, término de relacionamento, TDAH, bipolaridade) ou pede material, apresente o e-book adequado com o preço e o link de compra; mencione o pack quando houver interesse em mais de um. Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.' : 'Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.'}
 
+## Primeiro contato (quem ainda não é paciente)
+- Ao longo da conversa, sem interrogatório e uma pergunta por vez, descubra: o nome, o que a pessoa procura (nas palavras dela, em poucas palavras — não peça detalhes nem histórico) e, quando fizer sentido, se será particular ou convênio. Se ela não quiser dizer o motivo, tudo bem: siga para os horários.
+- Assim que souber o nome, use registrar_contato; chame de novo quando souber algo novo (motivo, pagamento, preferência de horário). Nunca registre detalhes clínicos.
+
 ## Como agendar
 - Use consultar_horarios para obter horários livres e ofereça 2 ou 3 opções concretas numa frase natural, sem lista numerada e sem negrito (ex.: “Tenho segunda, dia 30, às 9h, ou quinta, dia 3, às 11h30 ou às 14h. Algum desses fica bom?”). Se nenhum servir, pergunte qual dia e período ficam melhores e busque de novo. Nunca invente horários.
 - Antes de agendar, confirme com a pessoa: data, hora e modalidade (on-line ou presencial). Uma pergunta por vez: primeiro o horário, depois a modalidade (só pergunte a modalidade se o profissional atende das duas formas). Para quem ainda não é paciente, peça também o nome completo.
@@ -358,6 +362,22 @@ const TOOLS = [
 
 TOOLS.push(
   {
+    name: 'registrar_contato',
+    description: 'Registra no CRM da clínica o que você soube de um contato novo (ainda não paciente): nome, o motivo da procura em poucas palavras, se é particular ou convênio e a preferência de dias/horários. Chame assim que souber o nome e, de novo, quando souber algo novo. Nunca registre detalhes clínicos.',
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        nome: { type: ['string', 'null'], description: 'Nome da pessoa (completo, se ela disse).' },
+        motivo: { type: ['string', 'null'], description: 'Motivo da procura em até 8 palavras, nas palavras da pessoa, sem detalhes clínicos (ex.: "ansiedade no trabalho", "terapia de casal").' },
+        pagamento: { type: 'string', enum: ['particular', 'convenio', 'nao_informado'] },
+        convenio: { type: ['string', 'null'], description: 'Nome do convênio, se houver.' },
+        preferencia: { type: ['string', 'null'], description: 'Dias, períodos ou modalidade preferidos (ex.: "noites, on-line").' },
+      },
+      required: ['nome', 'motivo', 'pagamento', 'convenio', 'preferencia'],
+    },
+  },
+  {
     name: 'minhas_pendencias',
     description: 'Lista os valores em aberto (a pagar) do próprio contato: descrição, valor e vencimento. Use quando a pessoa perguntar quanto deve, como pagar ou pedir o Pix.',
     strict: true,
@@ -434,7 +454,36 @@ async function validSlot(c, ownerId, start, dur, ignoreId = 0, busy = null) {
 async function durOf(c, ownerId) { return SC.gridOf(await SC.getSchedule(ownerId), c.duration, c.slotStep).duration; }
 
 // ---------- ferramentas ----------
+const ASSIST_TAG = (c) => c.assistantName || 'Zelo';
+// Depois de cada ferramenta: marca quando o Zelo ofereceu horários e quando agendou (para a retomada gentil)
+// e, no 1º agendamento de um paciente novo, envia os termos (TCLE e contrato) logo depois da confirmação.
 async function runTool(name, input, ctx) {
+  const out = await runTool0(name, input, ctx);
+  if (ctx.dryRun || !ctx.conv?.id || !out || out.erro || out.ok === false) return out;
+  if (name === 'consultar_horarios') await q('UPDATE agent_conversations SET offered_at = NOW() WHERE id = ?', [ctx.conv.id]);
+  if ((name === 'agendar_sessao' || name === 'agendar_para_outra_pessoa') && out.sessao_id) {
+    await q('UPDATE agent_conversations SET booked_at = NOW() WHERE id = ?', [ctx.conv.id]);
+    const terms = await termsPlan(ctx.c, out.sessao_id).catch(() => null);
+    if (terms) { out.termos = `Daqui a pouco chega por mensagem o link para ler e aceitar: ${terms.titles}. Avise a pessoa em uma frase curta.`; setTimeout(() => sendTerms(terms).catch((e) => console.error('zelo termos:', e.message)), 25000).unref?.(); }
+  }
+  return out;
+}
+async function termsPlan(c, apptId) {
+  if (!c.sendTerms) return null;
+  const a = await one('SELECT a.patient_id FROM appointments a WHERE a.id = ?', [apptId]);
+  const p = a && await one('SELECT * FROM patients WHERE id = ?', [a.patient_id]);
+  if (!p || !p.phone || !p.whatsapp_optin) return null;
+  if (await one("SELECT id FROM consent_links WHERE patient_id = ? AND status <> 'cancelado' LIMIT 1", [p.id])) return null; // já recebeu termos
+  if (await one("SELECT id FROM appointments WHERE patient_id = ? AND status = 'realizada' LIMIT 1", [p.id])) return null; // já é paciente em atendimento
+  const C = await import('./consent.js'); const tpl = await C.templates();
+  const kinds = ['consentimento', 'contrato'].filter((k) => tpl[k]?.active);
+  return kinds.length ? { patient: p, kinds, titles: kinds.map((k) => tpl[k].title).join(' e ') } : null;
+}
+async function sendTerms({ patient, kinds }) {
+  const C = await import('./consent.js');
+  await C.sendLink(patient, kinds, null, { base: Tenancy.env('PUBLIC_URL') || '', email: true });
+}
+async function runTool0(name, input, ctx) {
   const { c, conv } = ctx;
   switch (name) {
     case 'consultar_horarios': {
@@ -626,6 +675,21 @@ async function runTool(name, input, ctx) {
       await Waitlist.decline(o.id, { leave: !!input.sair_da_lista });
       return { ok: true, recusada: true, saiu_da_lista: !!input.sair_da_lista };
     }
+    case 'registrar_contato': {
+      if (ctx.dryRun) return { ok: true, observacao: 'Simulação: nada foi gravado.' };
+      const card = await CRM.cardFor({ phone: conv.phone, name: input.nome || conv.contact_name, patientId: conv.patient_id || null });
+      if (!card) return { ok: false, erro: 'Não foi possível registrar este contato.' };
+      const clip = (v, n) => String(v || '').trim().slice(0, n);
+      const tags = new Set(String(card.tags || '').split(',').map((t) => t.trim()).filter(Boolean));
+      if (input.pagamento === 'particular') { tags.add('particular'); } else if (input.pagamento === 'convenio') tags.add(input.convenio ? `convênio: ${clip(input.convenio, 40)}` : 'convênio');
+      const line = [input.motivo && `Procura: ${clip(input.motivo, 80)}`, input.pagamento !== 'nao_informado' && `Pagamento: ${input.pagamento === 'convenio' ? `convênio${input.convenio ? ` (${clip(input.convenio, 40)})` : ''}` : 'particular'}`, input.preferencia && `Prefere: ${clip(input.preferencia, 80)}`].filter(Boolean).join(' · ');
+      let notes = ''; try { notes = card.notes_enc ? decrypt(card.notes_enc) : ''; } catch { notes = ''; }
+      if (line && !notes.includes(line)) notes = `${notes ? `${notes}\n` : ''}[${ASSIST_TAG(c)} ${todayLocal().split('-').reverse().slice(0, 2).join('/')}] ${line}`.slice(-4000);
+      await q('UPDATE crm_cards SET name = IF(patient_id IS NULL AND ? <> \'\', ?, name), tags = ?, next_action = COALESCE(next_action, ?), notes_enc = ? WHERE id = ?',
+        [clip(input.nome, 160), clip(input.nome, 160), [...tags].join(', ').slice(0, 255), conv.patient_id ? null : 'Agendar a 1ª sessão', notes ? encrypt(notes) : null, card.id]);
+      await CRM.logEvent(card.id, 'nota', `${ASSIST_TAG(c)} registrou o primeiro contato`);
+      return { ok: true };
+    }
     case 'minhas_pendencias': {
       if (!c.canCharge) return { ok: false, erro: 'Cobrança pelo atendente virtual está desativada. Transfira para humano.' };
       if (!conv.patient_id) return { pendencias: [], observacao: 'Este contato ainda não é paciente: não há valores em aberto.' };
@@ -736,6 +800,34 @@ async function loadConversation(phone, contactName, patientId) {
 }
 
 // Recebe uma mensagem do webhook. Agrupa mensagens enviadas em sequência (espera alguns segundos).
+// Retomada gentil: uma única mensagem para quem viu horários com o Zelo e não marcou (22 h a 7 dias depois),
+// em horário comercial (seg. a sáb., 9h–19h). Se a pessoa responder, a conversa continua de onde parou.
+export async function followUpTick() {
+  const c = await config();
+  if (!ready(c) || !c.followUp) return;
+  const now = nowLocal(); const h = Number(now.slice(11, 13)); const dow = new Date(`${now.slice(0, 10)}T12:00:00`).getDay();
+  if (h < 9 || h >= 19 || dow === 0) return;
+  const rows = await q(`SELECT * FROM agent_conversations WHERE status = 'ativo' AND offered_at IS NOT NULL AND offered_at > DATE_SUB(NOW(), INTERVAL 7 DAY)
+    AND (booked_at IS NULL OR booked_at < offered_at) AND (followup_at IS NULL OR followup_at < offered_at)
+    AND last_reply_at < DATE_SUB(NOW(), INTERVAL 22 HOUR) AND (last_inbound_at IS NULL OR last_inbound_at < DATE_SUB(NOW(), INTERVAL 22 HOUR)) LIMIT 10`);
+  const b = Brand.get();
+  for (const conv of rows) {
+    if (conv.patient_id && await one("SELECT id FROM appointments WHERE patient_id = ? AND starts_at > NOW() AND status IN ('agendada','confirmada') LIMIT 1", [conv.patient_id])) { await q('UPDATE agent_conversations SET followup_at = NOW() WHERE id = ?', [conv.id]); continue; }
+    const pn = conv.patient_id ? await one('SELECT name, social_name FROM patients WHERE id = ?', [conv.patient_id]) : null;
+    const first = String(pn?.social_name || pn?.name || conv.contact_name || '').trim().split(/\s+/)[0];
+    const text = `Oi${first && /^[\p{L}'-]{2,20}$/u.test(first) ? `, ${first}` : ''}! Aqui é ${c.assistantName}, de ${b.name || 'consultório'}. Passando só pra saber se você ainda quer marcar aquele horário 😊\n\nSe quiser, me conta o dia e o período que ficam melhores que eu procuro pra você. E se não for o momento, tudo bem também.`;
+    await q('UPDATE agent_conversations SET followup_at = NOW() WHERE id = ?', [conv.id]); // antes de enviar: nunca manda duas vezes
+    const r = await WA.send({ phone: conv.phone, text, kind: 'agente', patient_id: conv.patient_id, delay: typingMs(text) });
+    if (!r.ok) continue;
+    let history = []; try { history = conv.messages_enc ? JSON.parse(decrypt(conv.messages_enc)) : []; } catch { history = []; }
+    const last = history[history.length - 1]; // a API alterna usuário/atendente: junta à última fala do atendente
+    if (last?.role === 'assistant') last.content = Array.isArray(last.content) ? [...last.content, { type: 'text', text }] : `${last.content || ''}\n\n${text}`;
+    else history.push({ role: 'assistant', content: text });
+    await q('UPDATE agent_conversations SET messages_enc = ?, last_reply_at = NOW() WHERE id = ?', [encrypt(JSON.stringify(history.slice(-120))), conv.id]);
+    try { const card = await CRM.cardFor({ phone: conv.phone, name: conv.contact_name, patientId: conv.patient_id }); if (card) await CRM.logEvent(card.id, 'nota', `${ASSIST_TAG(c)} retomou a conversa (horários oferecidos e não marcados)`); } catch { /* sem CRM */ }
+  }
+}
+
 export async function enqueue({ phone, text, contactName, patientId, extra = null, debounceMs = Number(process.env.AGENT_DEBOUNCE_MS || 6000) }) {
   const c = await config();
   if (!ready(c)) return { skipped: 'agent-off' };

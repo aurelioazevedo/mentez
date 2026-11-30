@@ -1469,6 +1469,9 @@ const COLUMNS = [
   ['patients', 'birthday_sent_year', 'SMALLINT NULL'],
   ['gw_charges', 'pix_id', 'VARCHAR(40) NULL'],
   ['agent_conversations', 'human_note', 'TEXT NULL'],
+  ['agent_conversations', 'offered_at', 'DATETIME NULL'], // Zelo: última vez que ofereceu horários
+  ['agent_conversations', 'booked_at', 'DATETIME NULL'], // Zelo: último agendamento feito na conversa
+  ['agent_conversations', 'followup_at', 'DATETIME NULL'], // Zelo: retomada enviada a quem não fechou
   ['tv_campaigns', 'sponsor_id', 'INT NULL'],
   ['tv_campaigns', 'position', 'INT NULL'],
   ['tv_campaigns', 'show_title', 'TINYINT(1) NOT NULL DEFAULT 1'],
