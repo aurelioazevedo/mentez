@@ -439,6 +439,7 @@ boot()
     every(Number(process.env.NOTIFY_TICK_MS) || 5 * 60e3, () => Notify.tick(), 'lembretes e-mail/SMS');
     every(Number(process.env.GATEWAY_TICK_MS) || 10 * 60e3, () => Gateway.tick(), 'cobrança online');
     if (Tenancy.multi()) every(3600e3, () => Tickets.tick(), 'chamados', 120e3);
+    if (Tenancy.multi()) every(60e3, () => import('./lib/beminvite.js').then((I) => I.tick()), 'convites bem-estar', 90e3);
     if (Tenancy.multi()) setInterval(() => Billing.tick().catch((e) => console.error('cobrança Mentez:', e.message)), Number(process.env.MENTEZ_BILLING_TICK_MS) || 3600e3).unref(); // conferência das mensalidades
   })));
 process.on('unhandledRejection', (e) => { console.error('unhandledRejection', e); Monitor.recordError(e, 'processo'); });

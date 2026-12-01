@@ -148,7 +148,7 @@ const MENU = [
   ]],
   ['ATENDIMENTO', [['/conversas', 'Conversas', 'conversas', 'conversas'], ['/chamados', 'Chamados', 'chamados', 'chamados']]],
   ['BEM-ESTAR MENTAL', [
-    ['/diretorio', 'Portal e perfis', 'site', null, [['/diretorio', 'Perfis de psicólogos'], ['https://bemestarmental.com.br', 'Abrir o portal ↗']]],
+    ['/diretorio', 'Portal e perfis', 'site', null, [['/diretorio', 'Perfis de psicólogos'], ['/diretorio/convites', 'Convidar psicólogos'], ['https://bemestarmental.com.br', 'Abrir o portal ↗']]],
     ['/diretorio/blog', 'Blog', 'cal', null, [['/diretorio/blog', 'Artigos'], ['/diretorio/publicidade', 'Publicidade'], ['/diretorio/blog/configuracoes', 'Configurações']]],
   ]],
   ['CONFIGURAÇÃO', [

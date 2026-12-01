@@ -11,6 +11,7 @@ import * as ZW from '../lib/zeloweb.js';
 import * as BB from '../lib/bembilling.js';
 import * as BI from '../lib/bemimages.js';
 import * as BemF from '../lib/bemfunnel.js';
+import * as Inv from '../lib/beminvite.js';
 import { md, readingMinutes } from '../lib/siteblog.js';
 import { html, raw, esc, VERSION } from '../lib/html.js';
 
@@ -471,6 +472,46 @@ router.post('/entrar', parse, async (req, res) => {
   if (Lead.allow(ipOf(req), 'bem-entrar', 8, 3600e3)) { const p = await Dir.byEmail(req.body?.email).catch(() => null); if (p && p.status !== 'suspenso') await sendAccess(p, req).catch(() => {}); }
   res.redirect(303, '/entrar?enviado=1');
 });
+// Convite em massa: perfil pré-preenchido; só vai ao ar se a pessoa aceitar (e depois da conferência do CRP)
+router.get('/convite/:tok', async (req, res, next) => {
+  try {
+    const v = await Inv.byToken(req.params.tok); if (!v) return next();
+    if (v.status === 'publicado') return res.redirect(302, '/entrar');
+    if (v.status === 'recusado') return send(res, shell(req, { title: `Convite | ${B}`, noindex: true, body: html`<section class="sec"><div class="wrap narrow center"><h1>Tudo certo</h1><p class="lead">Você não vai receber mais mensagens do ${B}. Se mudar de ideia, é só criar seu perfil em <a href="/cadastro">Criar perfil grátis</a>.</p></div></section>` }), NO_STORE);
+    await Inv.opened(v);
+    const ufs = Dir.UFS;
+    const body = html`<section class="sec"><div class="wrap narrow">
+      <p class="eyebrow">Convite</p><h1>${String(v.name).split(' ')[0]}, seu perfil está quase pronto</h1>
+      <p class="lead">Pacientes encontram psicólogos no ${B} por tema, cidade e atendimento on-line. O perfil é grátis, sem comissão, e você edita tudo depois.</p>
+      ${req.query.erro ? html`<p class="err">${String(req.query.erro).slice(0, 200)}</p>` : ''}
+      <form method="post" action="/convite/${req.params.tok}" class="formcard stack">
+        ${field('name', 'Nome profissional', v.name, 'required maxlength="120"')}
+        <div class="row">${field('email', 'E-mail (para entrar no perfil)', v.email || '', 'type="email" required maxlength="160"')}${field('phone', 'WhatsApp', v.phone || '', 'maxlength="20" inputmode="tel"')}</div>
+        <div class="row">${field('crp', 'CRP', v.crp || '', 'required maxlength="20"')}<label class="fld"><span>UF do CRP</span><select name="crp_uf"><option value="">—</option>${ufs.map((u) => html`<option ${u === v.uf ? raw('selected') : ''}>${u}</option>`)}</select></label></div>
+        <div class="row">${field('city', 'Cidade', v.city || '', 'maxlength="80"')}<label class="fld"><span>UF</span><select name="uf"><option value="">—</option>${ufs.map((u) => html`<option ${u === v.uf ? raw('selected') : ''}>${u}</option>`)}</select></label></div>
+        <label class="ck"><input type="checkbox" name="terms" value="1" required> Li e aceito os <a href="/termos" target="_blank">Termos de uso</a> e a <a href="/privacidade" target="_blank">Política de privacidade</a>.</label>
+        <button class="btn btn--lg">Criar meu perfil grátis</button>
+        <p class="muted small">Depois você completa foto, apresentação, temas e valores. O perfil aparece na busca assim que a equipe confere o CRP.</p>
+      </form>
+      <form method="post" action="/convite/${req.params.tok}/sair" class="center"><button class="btn btn--line btn--sm">Não quero receber mensagens</button></form>
+    </div></section>`;
+    send(res, shell(req, { title: `Seu perfil no ${B}`, body, noindex: true }), NO_STORE);
+  } catch (e) { next(e); }
+});
+router.post('/convite/:tok', parse, async (req, res, next) => {
+  const v = await Inv.byToken(req.params.tok).catch(() => null); if (!v) return next();
+  if (!req.body.terms) return res.redirect(303, `/convite/${req.params.tok}?erro=${encodeURIComponent('É preciso aceitar os termos.')}`);
+  try {
+    const p = await Inv.accept(v, req.body);
+    try { PlatPush.notify('cadastros', { title: `${B}: perfil criado por convite`, body: `${p.name} · CRP ${p.crp || ''}`, url: '/diretorio' }); } catch { /* sem aviso */ }
+    res.append('Set-Cookie', `bm=${encodeURIComponent(Dir.sessionCookie(p.id))}; Path=/; Max-Age=${30 * 86400}; HttpOnly; SameSite=Lax${req.secure || req.get('x-forwarded-proto') === 'https' ? '; Secure' : ''}`);
+    res.redirect(303, '/meu-perfil?ok=convite');
+  } catch (e) { res.redirect(303, `/convite/${req.params.tok}?erro=${encodeURIComponent(e.message)}`); }
+});
+router.post('/convite/:tok/sair', async (req, res, next) => {
+  const v = await Inv.byToken(req.params.tok).catch(() => null); if (!v) return next();
+  await Inv.optOut(v); res.redirect(303, `/convite/${req.params.tok}`);
+});
 router.get('/acesso/:tok', async (req, res) => {
   const p = await Dir.useToken(req.params.tok).catch(() => null);
   if (!p) return res.redirect(302, '/entrar?expirado=1');
@@ -490,7 +531,7 @@ router.get('/meu-perfil', async (req, res, next) => {
     const body = html`<section class="sec"><div class="wrap me">
       <header class="me__head"><div><p class="eyebrow">Meu perfil</p><h1>${p.name}</h1><p class="me__status me__status--${p.status}">${status}</p></div>
         <div class="me__acts">${p.status === 'ativo' ? html`<a class="btn btn--line" href="/p/${p.slug}" target="_blank" rel="noopener">Ver meu perfil público</a>` : ''}<form method="post" action="/sair"><button class="btn btn--line">Sair</button></form></div></header>
-      ${req.query.ok ? html`<p class="ok-box">${req.query.ok === 'foto' ? 'Foto atualizada.' : req.query.ok === 'plano' ? 'Pedido recebido! A equipe envia a cobrança por Pix em breve.' : req.query.ok === 'pagamento' ? 'Obrigado! O destaque é ligado sozinho assim que o pagamento for confirmado (Pix e cartão: em minutos; boleto: até 3 dias úteis).' : req.query.ok === 'cancelado' ? 'Assinatura cancelada. O destaque continua até o fim do período já pago.' : 'Perfil salvo.'}</p>` : ''}
+      ${req.query.ok ? html`<p class="ok-box">${req.query.ok === 'foto' ? 'Foto atualizada.' : req.query.ok === 'plano' ? 'Pedido recebido! A equipe envia a cobrança por Pix em breve.' : req.query.ok === 'pagamento' ? 'Obrigado! O destaque é ligado sozinho assim que o pagamento for confirmado (Pix e cartão: em minutos; boleto: até 3 dias úteis).' : req.query.ok === 'cancelado' ? 'Assinatura cancelada. O destaque continua até o fim do período já pago.' : req.query.ok === 'convite' ? 'Perfil criado! Complete foto, apresentação e temas abaixo. Ele aparece na busca assim que a equipe conferir o CRP.' : 'Perfil salvo.'}</p>` : ''}
       ${req.query.erro ? html`<p class="err">${String(req.query.erro).slice(0, 200)}</p>` : ''}
       <div class="me__grid">
         <form method="post" action="/meu-perfil" class="formcard stack">
@@ -606,7 +647,7 @@ router.get('/privacidade', (req, res) => send(res, shell(req, { title: `Privacid
   ['Cookies', 'Usamos um cookie apenas para manter o profissional conectado à área “Meu perfil”.'],
   ['Operação', 'O diretório é operado pela Mentez, com os mesmos cuidados de segurança do sistema usado pelas clínicas. Seus direitos seguem a Lei Geral de Proteção de Dados (LGPD).'],
 ]) }), 'public, max-age=3600'));
-router.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /meu-perfil\nDisallow: /acesso/\nDisallow: /p/*/agendar\nDisallow: /p/*/whatsapp\nSitemap: https://${req.hostname}/sitemap.xml\n`));
+router.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /meu-perfil\nDisallow: /acesso/\nDisallow: /convite/\nDisallow: /p/*/agendar\nDisallow: /p/*/whatsapp\nSitemap: https://${req.hostname}/sitemap.xml\n`));
 router.get('/sitemap.xml', async (req, res) => {
   const h = `https://${req.hostname}`;
   const profs = await T.pq("SELECT slug, updated_at, city_slug, online, temas FROM dir_profiles WHERE status = 'ativo'");

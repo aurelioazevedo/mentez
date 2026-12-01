@@ -141,6 +141,7 @@ export async function handleWebhook(body, instance) {
     await T.pq('INSERT INTO plat_wa_messages (phone, phone_key, tenant_id, direction, kind, author, body_enc, wa_id, status) VALUES (?,?,?,?,?,?,?,?,?)',
       [digits(phone), phoneKey(phone), tid, 'in', 'recebida', d.pushName ? String(d.pushName).slice(0, 120) : null, seal(text), d.key.id || null, 'recebido']);
     await touch(phone, tid, 'in', text, { name: d.pushName, unread: true }); n++;
+    if (/^\s*(sair|parar|stop|não quero|nao quero)\b/i.test(text)) import('./beminvite.js').then((I) => I.optOutPhone(phone)).catch(() => {}); // convites do Bem-Estar: pediu para não receber
     const tname = tid ? (await T.pone('SELECT name FROM tenants WHERE id = ?', [tid]))?.name : null;
     PlatPush.notify('conversas', { title: tname || d.pushName || fmtPhone(phone), body: text.slice(0, 140), url: tid ? `/clinicas/${tid}/conversa` : `/conversas/${digits(phone)}` });
   }

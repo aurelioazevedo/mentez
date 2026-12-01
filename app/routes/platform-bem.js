@@ -2,6 +2,7 @@
 import * as T from '../lib/tenancy.js';
 import * as Dir from '../lib/directory.js';
 import * as BemF from '../lib/bemfunnel.js';
+import * as Inv from '../lib/beminvite.js';
 import { html, raw } from '../lib/html.js';
 import { send, str } from '../lib/router.js';
 import { mount as mountBlog } from './platform-bemblog.js';
@@ -36,6 +37,44 @@ export function mount(handle, { need, layout, log }) {
         ${rows.map((p) => html`<tr data-href="/diretorio/${p.id}"><td><a href="/diretorio/${p.id}">${p.name}</a><br><small class="muted">${p.email || ''}</small></td><td>${p.crp || '—'}${p.crp_uf ? `/${p.crp_uf}` : ''} ${p.crp_ok ? html`<span class="badge b-realizada">conferido</span>` : ''}</td>
           <td>${p.city ? `${p.city} - ${p.uf}` : ''}${p.online ? ' · on-line' : ''}</td><td>${p.kind === 'mentez' ? html`Mentez · ${p.tenant_name || ''}` : 'Perfil grátis'}</td><td>${Dir.TIERS[p.tierEff].name}${p.tier !== 'gratis' && p.tier_until ? html`<br><small class="muted">pago até ${new Date(p.tier_until).toLocaleDateString('pt-BR')}</small>` : ''}${p.bill_sub ? html`<br><small class="muted">assinatura ${Dir.TIERS[p.bill_tier]?.name || ''}: ${p.bill_status}</small>` : ''}</td>
           <td><span class="badge b-${ST[p.status]?.[1] || 'agendada'}">${ST[p.status]?.[0] || p.status}</span></td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">Nenhum perfil ainda.</p>`}</section>`));
+  });
+  // ---------- Convidar psicólogos (convite em massa, sempre com aceite da pessoa) ----------
+  handle.get('/diretorio/convites', need, async (req, res) => {
+    const [st, rows] = await Promise.all([Inv.stats(), Inv.list(300)]);
+    const n = (k) => st[k] || 0;
+    const opened = n('aberto') + n('publicado') + n('recusado');
+    const sentTot = n('enviado') + opened;
+    const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+    send(res, layout(req, 'Convidar psicólogos', html`<header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a></p><h1>Convidar psicólogos</h1>
+        <p class="muted">Cada pessoa recebe um convite com o perfil já preenchido. Nada vai ao ar sem ela revisar e aceitar, e o CRP é conferido pela equipe. Os envios saem aos poucos (até 8 por minuto); quem não responder recebe um único lembrete depois de 5 dias; quem pedir para não receber nunca mais é contatado.</p></div></header>
+      <section class="tk-kpis"><div class="card"><span>Convidados</span><b>${st.total || 0}</b><br><small class="muted">${n('fila')} na fila</small></div><div class="card"><span>Abriram</span><b>${opened}</b><br><small class="muted">${pct(opened, sentTot)} dos enviados</small></div>
+        <div class="card"><span>Criaram o perfil</span><b>${n('publicado')}</b><br><small class="muted">${pct(n('publicado'), sentTot)} dos enviados</small></div><div class="card"><span>Viraram clientes Mentez</span><b>${st.mentez || 0}</b></div>
+        <div class="card"><span>Não querem receber</span><b>${n('recusado')}</b></div>${n('erro') ? html`<div class="card"><span>Erro no envio</span><b>${n('erro')}</b><form method="post" action="/diretorio/convites/reenviar"><button class="btn ghost btn-sm">Reenviar</button></form></div>` : ''}</section>
+      <form method="post" action="/diretorio/convites" class="card form-grid">
+        <h2 class="span2">Novo convite</h2>
+        <label class="fld span2"><span>Lista: uma pessoa por linha, separando com ponto e vírgula: <b>nome; e-mail; WhatsApp; CRP; cidade; UF</b> (pode colar direto de uma planilha)</span>
+          <textarea name="list" rows="8" required placeholder="Ana Souza; ana@email.com; 62 99999-0000; 09/12345; Goiânia; GO"></textarea></label>
+        <label class="fld"><span>Enviar por</span><select name="channel"><option value="email">E-mail</option><option value="whatsapp">WhatsApp da Mentez</option><option value="ambos">E-mail e WhatsApp</option></select></label>
+        <label class="fld"><span>Origem da lista (só para você)</span><input name="batch" maxlength="60" placeholder="Ex.: Congresso de Psicologia GO 2026"></label>
+        <label class="fld span2"><span>Mensagem ({nome} vira o primeiro nome; o link do perfil e o “não quero receber” entram sozinhos)</span><textarea name="message" rows="4" maxlength="1200">${Inv.DEFAULT_MSG}</textarea></label>
+        <p class="muted small span2">Use só contatos profissionais obtidos de forma legítima (eventos, parcerias, quem pediu informações). Não use listas compradas.</p>
+        <div class="span2 actions"><button class="btn">Adicionar à fila de envio</button></div></form>
+      <section class="card flush">${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pessoa</th><th>Canal</th><th>Situação</th><th>Enviado</th><th>Origem</th></tr></thead><tbody>
+        ${rows.map((r) => html`<tr><td>${r.profile_id ? html`<a href="/diretorio/${r.profile_id}">${r.name}</a>` : r.name}<br><small class="muted">${[r.email, r.phone].filter(Boolean).join(' · ')}</small></td>
+          <td>${{ email: 'E-mail', whatsapp: 'WhatsApp', ambos: 'E-mail e WhatsApp' }[r.channel] || r.channel}</td><td>${Inv.ST[r.status] || r.status}${r.error ? html`<br><small class="muted">${r.error}</small>` : ''}${r.reminded_at ? html`<br><small class="muted">lembrete enviado</small>` : ''}</td>
+          <td>${r.sent_at ? new Date(r.sent_at).toLocaleDateString('pt-BR') : '—'}</td><td>${r.batch || ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">Nenhum convite ainda.</p>`}</section>`));
+  });
+  handle.post('/diretorio/convites/reenviar', need, async (req, res) => { const n = await Inv.retry(); res.flash(`${n} convite(s) de volta à fila.`).redirect('/diretorio/convites'); });
+  handle.post('/diretorio/convites', need, async (req, res) => {
+    try {
+      const list = Inv.parseList(req.body.list);
+      if (!list.length) throw new Error('Cole ao menos uma linha com nome e e-mail ou WhatsApp.');
+      if (list.length > 1000) throw new Error('Envie até 1.000 pessoas por vez.');
+      const r = await Inv.create(list, { channel: String(req.body.channel || 'email'), message: String(req.body.message || ''), batch: String(req.body.batch || ''), by: req.admin?.email || '' });
+      await log(req, 'bem-convites', null, `${r.added} na fila`);
+      res.flash(`${r.added} convite(s) na fila de envio.${r.skipped.length ? ` Ficaram de fora ${r.skipped.length}: ${r.skipped.slice(0, 6).join('; ')}${r.skipped.length > 6 ? '…' : ''}` : ''}`, r.skipped.length ? 'warn' : 'ok');
+    } catch (e) { res.flash(e.message, 'err'); }
+    res.redirect('/diretorio/convites');
   });
   handle.get('/diretorio/:id', need, async (req, res, next) => {
     const p = await Dir.byId(Number(req.params.id)); if (!p) return next();
