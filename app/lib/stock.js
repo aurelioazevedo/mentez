@@ -32,6 +32,8 @@ export async function saveConfig(b) {
 }
 const providers = (c) => [c.pexels && 'pexels', c.pixabay && 'pixabay', c.openverse && 'openverse'].filter(Boolean);
 export async function ready() { return providers(await config()).length > 0; }
+// Escolha automática só com acervos profissionais (Pexels, Pixabay); o Openverse é misto e fica só para a busca manual
+export async function readyAuto() { const c = await config(); return !!(c.auto && (c.pexels || c.pixabay)); }
 
 // ---------- busca ----------
 async function getJson(url, headers = {}) {
@@ -46,37 +48,53 @@ async function searchOne(prov, c, q, per, page = 1) {
   }
   if (prov === 'pixabay') {
     const d = await getJson(`${URLS.pixabay()}/?key=${encodeURIComponent(c.pixabay)}&q=${encodeURIComponent(q)}&lang=pt&image_type=photo&orientation=horizontal&safesearch=true&per_page=${Math.max(3, per)}&page=${page}`);
-    return (d.hits || []).map((x) => ({ provider: 'pixabay', id: String(x.id), thumb: x.webformatURL, full: x.largeImageURL, w: x.imageWidth, h: x.imageHeight, alt: String(x.tags || '').split(',').slice(0, 3).join(', '), author: x.user || '', authorUrl: x.user_id ? `https://pixabay.com/users/${x.user}-${x.user_id}/` : '', page: x.pageURL || '', license: 'Licença Pixabay' }));
+    return (d.hits || []).map((x) => ({ provider: 'pixabay', id: String(x.id), thumb: x.webformatURL, full: x.largeImageURL, w: x.imageWidth, h: x.imageHeight, alt: String(x.tags || '').split(',').slice(0, 3).join(', '), tags: String(x.tags || ''), author: x.user || '', authorUrl: x.user_id ? `https://pixabay.com/users/${x.user}-${x.user_id}/` : '', page: x.pageURL || '', license: 'Licença Pixabay' }));
   }
-  const d = await getJson(`${URLS.openverse()}/images/?q=${encodeURIComponent(q)}&page_size=${per}&license_type=commercial&mature=false&aspect_ratio=wide&size=large&page=${page}`);
-  return (d.results || []).filter((x) => x.url && okUrl(x.url)).map((x) => ({ provider: 'openverse', id: String(x.id), thumb: x.thumbnail || x.url, full: x.url, w: x.width, h: x.height, alt: x.title || '', author: x.creator || '', authorUrl: x.creator_url || '', page: x.foreign_landing_url || '', license: `${String(x.license || '').toUpperCase()} ${x.license_version || ''}`.trim() }));
+  const d = await getJson(`${URLS.openverse()}/images/?q=${encodeURIComponent(q)}&page_size=${per}&license_type=commercial&category=photograph&mature=false&aspect_ratio=wide&size=large&page=${page}`);
+  return (d.results || []).filter((x) => x.url && okUrl(x.url)).map((x) => ({ provider: 'openverse', id: String(x.id), thumb: x.thumbnail || x.url, full: x.url, w: x.width, h: x.height, alt: x.title || '', tags: (x.tags || []).map((g) => g.name).join(' '), author: x.creator || '', authorUrl: x.creator_url || '', page: x.foreign_landing_url || '', license: `${String(x.license || '').toUpperCase()} ${x.license_version || ''}`.trim() }));
 }
 // Busca em todos os bancos ligados (os resultados se intercalam)
-export async function search(q, { per = 12, page = 1 } = {}) {
+export async function search(q, { per = 12, page = 1, auto = false } = {}) {
   const c = await config();
   const query = String(q || '').trim().slice(0, 80);
   if (!query) return [];
-  const lists = await Promise.all(providers(c).map((p) => searchOne(p, c, query, per, page).catch((e) => { console.error(`imagens (${p}):`, e.message); return []; })));
-  const out = []; const max = Math.max(0, ...lists.map((l) => l.length));
-  for (let i = 0; i < max; i++) for (const l of lists) if (l[i] && l[i].full && (l[i].w || 1) >= (l[i].h || 0)) out.push(l[i]);
+  const lists = await Promise.all(providers(c).filter((p) => !auto || p !== 'openverse').map((p) => searchOne(p, c, query, per, page).catch((e) => { console.error(`imagens (${p}):`, e.message); return []; })));
+  const out = [];
+  // Openverse (acervo misto): tira o que não combina e põe fotos com pessoas na frente
+  const clean = lists.map((l) => { const f = l.filter(okFor); return f.length && f[0].provider === 'openverse' ? f.sort((x, y) => peopleScore(y) - peopleScore(x)) : f; });
+  const mx = Math.max(0, ...clean.map((l) => l.length));
+  for (let i = 0; i < mx; i++) for (const l of clean) if (l[i] && l[i].full && (l[i].w || 1) >= (l[i].h || 0)) out.push(l[i]);
   return out.slice(0, per * 2);
 }
 
-// Termos em inglês por tema (o Openverse e os acervos têm mais fotos assim) — imagens calmas, sem sofrimento explícito
-export const THEME_QUERY = {
-  ansiedade: 'calm breathing nature', depressao: 'sunlight window hope', terapia: 'therapy conversation armchair', relacionamentos: 'couple talking coffee',
-  estresse: 'relax workspace plants', luto: 'autumn leaves calm', tdah: 'focus notebook desk', autoestima: 'woman smiling mirror', trauma: 'calm lake morning',
-  panico: 'calm breathing ocean', traumas: 'calm lake morning', fobias: 'calm path forest', toc: 'organized calm desk', autismo: 'child puzzle play', bipolaridade: 'balance stones nature', alimentar: 'healthy breakfast table', dependencia: 'sunrise road hope', sexualidade: 'couple holding hands', lgbtqia: 'rainbow friends together',
-  familia: 'family together home', infancia: 'child playing drawing', sono: 'peaceful bedroom morning', burnout: 'rest hammock nature', geral: 'mindfulness calm nature',
-};
-const PT_EN = [[/ansiedad|ansios|pânico|panico/, 'ansiedade'], [/depress|tristeza/, 'depressao'], [/terapia|psicólog|psicolog|sessão|sessao/, 'terapia'], [/relacion|casal|namor|casament/, 'relacionamentos'],
-  [/estresse|stress|trabalho/, 'estresse'], [/luto|perda/, 'luto'], [/tdah|atenção|atencao|foco/, 'tdah'], [/autoestima|autoconfian/, 'autoestima'], [/trauma/, 'trauma'], [/família|familia|pais|mãe|pai/, 'familia'],
-  [/criança|crianca|infân|infan|filho/, 'infancia'], [/sono|insônia|insonia|dormir/, 'sono'], [/burnout|esgotament/, 'burnout']];
+// Busca automática: QUEM aparece (adolescente, pais, casal…) + o TEMA (triste, ansioso…), em inglês (os acervos têm mais fotos assim).
+// Ex.: “Depressão em adolescentes: sinais que os pais não percebem” → “teenager parent sad”.
+const WHO = [[/adolescen|jovens?\b|juventude/, 'teenager'], [/criança|crianca|infân|infan|filhos?\b|bebê|bebe/, 'child'], [/\bpais\b|mães?\b|maes?\b|\bpai\b|família|familia|parentalidade/, 'parent'],
+  [/casal|casais|relacionament|namor|casament|cônjuge|conjuge|parceir/, 'couple'], [/idos[oa]|envelhec|terceira idade/, 'elderly'], [/grávida|gravida|gestação|gestacao|puerp|pós-parto|pos-parto|maternidade/, 'pregnant woman'],
+  [/trabalho|carreira|emprego|burnout|chefe|escritório|escritorio/, 'office worker'], [/estudante|vestibular|faculdade|escola|prova/, 'student'], [/mulher|mulheres|feminin/, 'woman'], [/homem|homens|masculin/, 'man'],
+  [/amig|social|solidão|solidao/, 'friends'], [/terapia|terapeuta|psicólog|psicolog|sessão|sessao|consulta/, 'therapist']];
+const MOOD = { ansiedade: 'anxious', panico: 'anxious breathing', depressao: 'sad', estresse: 'stressed', burnout: 'tired', luto: 'grief comfort', tdah: 'distracted focus', autoestima: 'confident smiling',
+  traumas: 'comfort support', trauma: 'comfort support', sono: 'insomnia bed', relacionamentos: 'talking', familia: 'together home', infancia: 'playing', terapia: 'therapy session', toc: 'worried', fobias: 'fear',
+  autismo: 'child playing', bipolaridade: 'thoughtful', alimentar: 'healthy meal', dependencia: 'support group', sexualidade: 'couple', lgbtqia: 'friends together', geral: 'calm thoughtful' };
+const TEMA_RE = [[/ansiedad|ansios/, 'ansiedade'], [/pânico|panico/, 'panico'], [/depress|tristeza/, 'depressao'], [/burnout|esgotament/, 'burnout'], [/estresse|stress/, 'estresse'], [/luto|perda|morte/, 'luto'],
+  [/tdah|déficit|deficit|hiperativ/, 'tdah'], [/autoestima|autoconfian|inseguran/, 'autoestima'], [/trauma/, 'traumas'], [/sono|insônia|insonia|dormir/, 'sono'], [/relacion|casal|namor|casament/, 'relacionamentos'],
+  [/terapia|psicoterap|psicólog|psicolog/, 'terapia'], [/autis|tea\b/, 'autismo'], [/bipolar/, 'bipolaridade'], [/alimentar|compuls|anorex|bulim/, 'alimentar'], [/\btoc\b|obsessiv/, 'toc'], [/fobia|medo/, 'fobias']];
 export function queryFor(title, tema = '') {
   const t = String(title || '').toLowerCase();
-  const hit = THEME_QUERY[tema] ? tema : (PT_EN.find(([re]) => re.test(t)) || [])[1];
-  return THEME_QUERY[hit] || THEME_QUERY.geral;
+  const who = []; for (const [re, w] of WHO) if (re.test(t) && !who.includes(w) && who.length < 2) who.push(w);
+  const th = MOOD[tema] ? tema : (TEMA_RE.find(([re]) => re.test(t)) || [])[1] || 'geral';
+  return [...(who.length ? who : ['person']), MOOD[th] || MOOD.geral].join(' ');
 }
+export function queries(title, tema = '') {
+  const full = queryFor(title, tema); const parts = full.split(' ');
+  const mood = parts.slice(-1)[0];
+  return [...new Set([full, parts.length > 2 ? `${parts[0]} ${mood}` : full, `${mood} person`, 'calm thoughtful person'])];
+}
+// fotos que não combinam com um blog de saúde mental (arquitetura, igrejas, monumentos, mapas, cartazes…)
+const BAD = /\b(church|cathedral|chapel|basilica|temple|interior|architecture|building|panoramio|museum|monument|statue|sculpture|map|logo|poster|flyer|screenshot|text|sign|graffiti|protest|weapon|gun|blood|war|military|police|funeral|cemetery|grave|skull|nude|naked|bikini|beer|drunk|cigarette|smoking|drug|syringe|pill|hospital|surgery|stained glass|window|igreja|catedral|capela)\b/i;
+const PEOPLE = /\b(person|people|woman|women|man|men|girl|boy|teen|teenager|child|children|kid|family|mother|father|parent|couple|friends|student|portrait|face|hands?)\b/i;
+export const okFor = (it) => !BAD.test(`${it.alt || ''} ${it.tags || ''}`);
+export const peopleScore = (it) => (PEOPLE.test(`${it.alt || ''} ${it.tags || ''}`) ? 1 : 0);
 
 // ---------- download e compressão ----------
 // Grava pequeno: no máximo 1600 px de largura, WebP qualidade 66 com o maior esforço de compressão
@@ -109,13 +127,14 @@ export async function thumbProxy(req, res) {
   try {
     let hit = thumbCache.get(u);
     if (!hit) {
-      const r = await fetch(u, { headers: { 'User-Agent': 'Mentez/1.0 (blog)' }, signal: AbortSignal.timeout(15000) });
-      if (!r.ok) return res.status(404).end();
-      const buf = Buffer.from(await r.arrayBuffer());
+      const get = async (url) => { const r = await fetch(url, { headers: { 'User-Agent': 'Mentez/1.0 (blog)' }, signal: AbortSignal.timeout(12000), redirect: 'follow' }); if (!r.ok) throw new Error(String(r.status)); return Buffer.from(await r.arrayBuffer()); };
+      const f = String(req.query.f || '');
+      let buf;
+      try { buf = await get(u); } catch (e) { if (!okUrl(f)) throw e; buf = await get(f); } // miniatura indisponível: usa a foto original
       const data = await sharp(buf, { limitInputPixels: 60e6 }).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 60 }).toBuffer();
       hit = data; thumbCache.set(u, data); if (thumbCache.size > 300) thumbCache.delete(thumbCache.keys().next().value);
     }
     res.set({ 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).type('image/webp').send(hit);
   } catch { res.status(404).end(); }
 }
-export const thumbUrl = (base, it) => `${base}?u=${encodeURIComponent(it.thumb || '')}`;
+export const thumbUrl = (base, it) => `${base}?u=${encodeURIComponent(it.thumb || '')}&f=${encodeURIComponent(it.full || '')}`;

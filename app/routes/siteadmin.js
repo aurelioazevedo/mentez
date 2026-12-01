@@ -408,7 +408,7 @@ const postForm = async (req, p) => {
       <label class="fld"><span>Título</span><input name="title" value="${p.title || ''}" maxlength="160" required></label>
       <label class="fld"><span>Resumo <small class="muted">(aparece na lista de artigos e ao compartilhar)</small></span><textarea name="excerpt" rows="2" maxlength="300">${p.excerpt || ''}</textarea></label>
       <div class="fld"><span>Imagem de capa</span>${imgSelect('cover', p.cover, media)}
-        ${p.id ? html`<a class="chip" href="${B}/blog/${p.id}/imagens">🔎 Buscar foto grátis (Pexels, Pixabay, Openverse)</a>` : html`<small class="muted">Salve o rascunho para buscar uma foto grátis; ao publicar sem capa, escolhemos uma automaticamente.</small>`}</div>
+        ${p.id ? html`<a class="chip" href="${B}/blog/${p.id}/imagens">🔎 Buscar foto grátis (Pexels, Pixabay, Openverse)</a>` : html`<small class="muted">Salve o rascunho para buscar uma foto grátis.</small>`}</div>
       <label class="fld"><span>Texto</span><textarea name="body" rows="22" class="site-post__body">${p.body || ''}</textarea></label>
       <p class="muted small">Formatação: linha em branco separa parágrafos · <code>## Subtítulo</code> · <code>- item de lista</code> · <code>**negrito**</code> · <code>*itálico*</code> · <code>&gt; citação</code> · <code>[texto do link](https://…)</code></p>
     </section>
@@ -457,10 +457,10 @@ admin.post('/blog/:id', async (req, res) => {
 });
 // Capa automática: primeira foto do banco de imagens ligada ao tema do título (se os bancos estiverem ligados)
 async function autoCover(p) {
-  if (!p?.id || p.cover || !(await Stock.config()).auto || !(await Stock.ready())) return null;
+  if (!p?.id || p.cover || !(await Stock.readyAuto())) return null;
   const used = new Set((await q("SELECT src_key FROM site_media WHERE src_key IS NOT NULL")).map((m) => m.src_key));
   let it = null; let first = null;
-  for (let page = 1; page <= 3 && !it; page++) { const items = await Stock.search(Stock.queryFor(p.title), { per: 10, page }); if (!items.length) break; first = first || items[0]; it = items.find((x) => !used.has(Stock.keyOf(x))) || null; }
+  for (const qq of Stock.queries(p.title)) { for (let page = 1; page <= 3 && !it; page++) { const items = await Stock.search(qq, { per: 10, page, auto: true }); if (!items.length) break; first = first || items[0]; it = items.find((x) => !used.has(Stock.keyOf(x))) || null; } if (it) break; }
   it = it || first;
   if (!it) return null;
   const mid = await Sites.addStock(it);
@@ -479,7 +479,7 @@ admin.get('/blog/:id/imagens', async (req, res, next) => {
       <form method="get" class="kb-search" role="search"><input name="q" value="${qv}" maxlength="80" aria-label="Buscar fotos" placeholder="Ex.: calma natureza, conversa, café"><button class="btn">Buscar</button></form>
       <p class="muted small">Fotos grátis para uso comercial. Termos em inglês costumam trazer mais resultados. A foto escolhida é reduzida e gravada em formato leve (WebP), com o crédito do autor no artigo.</p>
       ${!on ? html`<p class="flash warn">Os bancos de imagens não estão ligados. Fale com o suporte da Mentez.</p>` : items.length ? html`<div class="stock-grid">${items.map((it) => html`<form method="post" action="${B}/blog/${p.id}/imagens" class="stock-it"><input type="hidden" name="it" value="${Stock.pack(it)}">
-          <button title="Usar esta foto"><img src="${Stock.thumbUrl(`${B}/stock/thumb`, it)}" alt="${it.alt}" loading="lazy"></button><small>${Stock.creditOf(it)}</small></form>`)}</div>` : html`<p class="muted">Nenhuma foto encontrada. Tente outras palavras.</p>`}
+          <button title="Usar esta foto"><img src="${Stock.thumbUrl(`${B}/stock/thumb`, it)}" alt="" title="${it.alt}" loading="lazy"></button><small>${Stock.creditOf(it)}</small></form>`)}</div>` : html`<p class="muted">Nenhuma foto encontrada. Tente outras palavras.</p>`}
       <div class="actions"><a class="btn ghost" href="${B}/blog/${p.id}">Voltar ao artigo</a></div></section>`));
 });
 admin.post('/blog/:id/imagens', async (req, res, next) => {
