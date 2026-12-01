@@ -139,9 +139,23 @@ const ICON = {
   cal: SV('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   equipe: SV('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c2.4.2 4.2 1.9 5 4.8"/>'),
 };
+// Menu com grupos e submenus: [href, rótulo, ícone, contador, filhos?]; filho: [href, rótulo, contador?]
 const MENU = [
-  ['PRINCIPAL', [['/', 'Visão geral', 'geral'], ['/clinicas', 'Clínicas', 'clinicas', 'clinicas'], ['/faturas', 'Assinaturas e faturas', 'faturas'], ['/testes', 'Testes grátis', 'testes', 'testes'], ['/recursos', 'Recursos ativos', 'recursos', 'alertasRec'], ['/chamados', 'Chamados', 'chamados', 'chamados'], ['/conversas', 'Conversas', 'conversas', 'conversas'], ['/diretorio', 'Bem-Estar Mental', 'site']]],
-  ['CONFIGURAÇÃO', [['/planos', 'Planos e preços', 'planos'], ['/cobranca', 'Cobrança', 'cobranca'], ['/assistente', 'Assistente de ajuda', 'ajuda'], ['/comunicacao', 'WhatsApp e e-mail', 'sino'], ['/indicacoes', 'Indicações', 'presente'], ['/google', 'Google', 'site'], ['/equipe', 'Equipe e usuários', 'equipe'], ['/historico', 'Histórico', 'historico']]],
+  ['PRINCIPAL', [['/', 'Visão geral', 'geral']]],
+  ['CLIENTES', [
+    ['/clinicas', 'Clínicas', 'clinicas', 'clinicas', [['/clinicas', 'Todas as clínicas'], ['/clinicas/nova', 'Nova clínica'], ['/testes', 'Testes grátis', 'testes'], ['/recursos', 'Recursos ativos', 'alertasRec']]],
+    ['/faturas', 'Assinaturas e faturas', 'faturas'],
+  ]],
+  ['ATENDIMENTO', [['/conversas', 'Conversas', 'conversas', 'conversas'], ['/chamados', 'Chamados', 'chamados', 'chamados']]],
+  ['BEM-ESTAR MENTAL', [
+    ['/diretorio', 'Portal e perfis', 'site', null, [['/diretorio', 'Perfis de psicólogos'], ['https://bemestarmental.com.br', 'Abrir o portal ↗']]],
+    ['/diretorio/blog', 'Blog', 'cal', null, [['/diretorio/blog', 'Artigos'], ['/diretorio/publicidade', 'Publicidade'], ['/diretorio/blog/configuracoes', 'Configurações']]],
+  ]],
+  ['CONFIGURAÇÃO', [
+    ['/planos', 'Planos e cobrança', 'planos', null, [['/planos', 'Planos e preços'], ['/cobranca', 'Cobrança'], ['/indicacoes', 'Indicações']]],
+    ['/comunicacao', 'Integrações', 'sino', null, [['/comunicacao', 'WhatsApp e e-mail'], ['/assistente', 'Assistente de ajuda (Zelo)'], ['/google', 'Google']]],
+    ['/equipe', 'Equipe e segurança', 'equipe', null, [['/equipe', 'Equipe e usuários'], ['/historico', 'Histórico']]],
+  ]],
 ];
 // Papéis da equipe e o que cada um acessa (o administrador acessa tudo)
 const ROLES = {
@@ -177,8 +191,8 @@ async function menuCounts() {
 }
 function activeOf(path) {
   if (path === '/') return '/';
-  const hit = MENU.flatMap(([, items]) => items).map((x) => x[0]).filter((h) => h !== '/' && path.startsWith(h)).sort((x, y) => y.length - x.length)[0];
-  return hit || '';
+  const all = MENU.flatMap(([, items]) => items.flatMap((x) => [x[0], ...((x[4] || []).map((c) => c[0]))])).filter((h) => h !== '/' && h.startsWith('/'));
+  return all.filter((h) => path === h || path.startsWith(`${h}/`) || path.startsWith(`${h}?`)).sort((x, y) => y.length - x.length)[0] || '';
 }
 function layout(req, title, body) {
   const flash = req.flash ? html`<div class="flash ${req.flash.type || 'ok'}">${req.flash.text}</div>` : '';
@@ -194,11 +208,16 @@ function layout(req, title, body) {
     <aside class="mz2-side" id="mz2-side">
       <label for="mz2-menu" class="mz2-close" aria-label="Fechar menu">×</label>
       <a class="mz2-brand" href="/">${LOGO()}</a>
-      ${MENU.map(([g, items]) => [g, items.filter(([href]) => allowed(req.admin.role, 'GET', href))]).filter(([, items]) => items.length).map(([g, items]) => html`<p class="mz2-grp">${g}</p><nav class="mz2-nav">${items.map(([href, label, ic, cnt]) => html`<a href="${href}" class="${act === href ? 'on' : ''}">${ICON[ic]}<span>${label}</span>${cnt && c[cnt] ? html`<b>${c[cnt]}</b>` : ''}</a>`)}</nav>`)}
+      ${MENU.map(([g, items]) => [g, items.map((x) => [x[0], x[1], x[2], x[3], (x[4] || []).filter(([h]) => !h.startsWith('/') || allowed(req.admin.role, 'GET', h))]).filter((x) => allowed(req.admin.role, 'GET', x[0]) || x[4].length)]).filter(([, items]) => items.length).map(([g, items]) => html`<p class="mz2-grp">${g}</p><nav class="mz2-nav">${items.map(([href, label, ic, cnt, kids]) => {
+        const badge = cnt && c[cnt] ? html`<b>${c[cnt]}</b>` : '';
+        if (!kids.length) return html`<a href="${href}" class="${act === href ? 'on' : ''}">${ICON[ic]}<span>${label}</span>${badge}</a>`;
+        const open = act === href || kids.some(([h]) => h === act);
+        return html`<details class="mz2-sub" ${open ? raw('open') : ''}><summary class="${open ? 'in' : ''}">${ICON[ic]}<span>${label}</span>${badge}<i class="mz2-caret" aria-hidden="true"></i></summary>
+          <div class="mz2-kids">${kids.map(([h, l, kc]) => (h.startsWith('/') ? html`<a href="${h}" class="${act === h ? 'on' : ''}"><span>${l}</span>${kc && c[kc] ? html`<b>${c[kc]}</b>` : ''}</a>` : html`<a href="${h}" target="_blank" rel="noopener"><span>${l}</span></a>`))}</div></details>`;
+      })}</nav>`)}
       <p class="mz2-grp">GERAL</p>
       <nav class="mz2-nav"><a href="https://mentez.com.br" target="_blank" rel="noopener">${ICON.site}<span>Site da Mentez</span></a>
         <form method="post" action="/sair"><button type="submit">${ICON.sair}<span>Sair</span></button></form></nav>
-      ${allowed(req.admin.role, 'GET', '/clinicas/nova') ? html`<div class="mz2-promo"><b>Nova clínica</b><span>Crie uma clínica e envie o convite de primeiro acesso.</span><a href="/clinicas/nova">Criar clínica</a></div>` : ''}
     </aside>
     <div class="mz2-col">
       <header class="mz2-top">

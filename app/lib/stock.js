@@ -1,5 +1,5 @@
 // Bancos de imagens grátis para os blogs (das clínicas e do Bem-Estar Mental): Pexels, Pixabay e Openverse.
-// Pexels e Pixabay pedem chave (grátis, configurada no Painel → Blog Bem-Estar → Imagens); o Openverse funciona sem chave.
+// Pexels e Pixabay pedem chave (grátis, configurada no Painel → Blog → Configurações → Imagens); o Openverse funciona sem chave.
 // A imagem escolhida é baixada uma vez, reduzida e gravada em WebP leve (ocupa pouco disco), com o crédito do autor.
 import sharp from 'sharp';
 import crypto from 'node:crypto';

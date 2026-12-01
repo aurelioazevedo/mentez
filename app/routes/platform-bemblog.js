@@ -31,7 +31,7 @@ export function mount(handle, { need, layout, log }) {
     const audN = { total: totAud, ready: Math.max(0, totAud - pend.length) };
     send(res, layout(req, 'Blog · Bem-Estar Mental', html`${running ? raw('<meta http-equiv="refresh" content="20">') : ''}
       <header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a></p><h1>Blog</h1>
-        <p class="muted">Artigos em <a href="${portal()}/blog" target="_blank" rel="noopener">${portal().replace('https://', '')}/blog</a>, escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.). Cada artigo leva o leitor à busca de psicólogos do tema.</p></div><div class="ph-actions"><a class="btn ghost" href="/diretorio/publicidade">Publicidade</a><a class="btn ghost" href="/diretorio/pronuncia">Pronúncia</a></div></header>
+        <p class="muted">Artigos em <a href="${portal()}/blog" target="_blank" rel="noopener">${portal().replace('https://', '')}/blog</a>, escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.). Cada artigo leva o leitor à busca de psicólogos do tema.</p></div><div class="ph-actions"><a class="btn ghost" href="/diretorio/publicidade">Publicidade</a><a class="btn ghost" href="${P}/configuracoes">⚙ Configurações</a></div></header>
       ${Blog.state.note ? html`<p class="flash err">${Blog.state.note}</p>` : ''}
       ${running ? html`<p class="flash">${Blog.state.pauta ? 'Criando a pauta…' : 'Escrevendo artigos, um de cada vez (cerca de 1 minuto cada)…'} Esta página se atualiza sozinha.</p>` : ''}
       <section class="tk-kpis">
@@ -41,9 +41,9 @@ export function mount(handle, { need, layout, log }) {
         <div class="card"><span>Áudios prontos</span><b>${audN.ready} / ${audN.total}</b><br><small class="muted">${Audio.queue.busy ? `gerando: ${Audio.queue.current.slice(0, 40)}` : Audio.queue.error || 'voz Alex (Kokoro)'}</small></div>
         <div class="card"><span>Tokens no mês</span><b>${num(u.month.inTok + u.month.outTok)}</b><br><small class="muted">${num(u.month.inTok)} enviados · ${num(u.month.outTok)} gerados</small></div>
       </section>
-      <div class="grid2">
+      <div>
         <section class="card stack"><h2>Criar e escrever</h2>
-          ${!c.key ? html`<p class="flash err">Cole a chave da Anthropic na configuração ao lado para começar.</p>` : ''}
+          ${!c.key ? html`<p class="flash err">Cole a chave da Anthropic em <a href="${P}/configuracoes">Configurações</a> para começar.</p>` : ''}
           <form method="post" action="${P}/pauta" class="actions"><label class="fld"><span>Ideias novas para a pauta</span><input name="n" type="number" min="1" max="200" value="${(n.pauta || 0) + (n.revisao || 0) + (n.fila || 0) + (n.publicado || 0) ? 25 : 100}" style="max-width:110px"></label><button class="btn" ${!c.key || running ? raw('disabled') : ''}>Criar pauta com IA</button></form>
           <form method="post" action="${P}/gerar" class="actions"><label class="fld"><span>Escrever agora (da pauta)</span><input name="n" type="number" min="1" max="200" value="10" style="max-width:110px"></label><button class="btn" ${!c.key || running || !(n.pauta || n.erro) ? raw('disabled') : ''}>Escrever artigos</button></form>
           <p class="muted small">Estimativa com ${Agent.MODELS[c.model].label.split(' —')[0]}: <b>${usd(est)}</b> por artigo · 100 artigos ≈ <b>${usd(est * 100)}</b>${u.perPost.n ? ` (média real de ${u.perPost.n} artigos: ${num(Math.round(u.perPost.inTok))} + ${num(Math.round(u.perPost.outTok))} tokens)` : ''}. Total desde o início: ${usd(u.all.cost)}.</p>
@@ -53,6 +53,23 @@ export function mount(handle, { need, layout, log }) {
               <label class="fld"><span>Tema</span>${sel('tema', Blog.TEMAS, 'geral')}</label><label class="fld"><span>Palavra-chave</span><input name="keyword" maxlength="120"></label>
               <label class="fld span2"><span>O que o artigo deve responder (opcional)</span><input name="angle" maxlength="400"></label><div class="span2 actions"><button class="btn ghost">Adicionar à pauta</button></div></form></details>
         </section>
+
+      </div>
+      <nav class="tabs">${tabs.map(([k, l]) => html`<a href="${P}${k ? `?st=${k}` : ''}" class="${f === k ? 'on' : ''}">${l}${k && n[k] ? ` (${n[k]})` : ''}</a>`)}</nav>
+      <section class="card flush">${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
+        ${rows.map((p) => html`<tr data-href="${P}/${p.id}"><td><a href="${P}/${p.id}">${p.title}</a>${p.error ? html`<br><small class="muted">${p.error}</small>` : ''}${p.risks ? html`<br><small class="muted">⚠ ${p.risks}</small>` : ''}</td>
+          <td>${Blog.TEMAS[p.tema] || p.tema}</td><td><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span></td>
+          <td>${p.status === 'publicado' ? when(p.published_at) : p.status === 'fila' ? when(p.publish_at) : ''}</td><td>${Number(p.cost) ? usd(p.cost) : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">${f ? 'Nada aqui.' : 'Nenhum artigo ainda. Crie a pauta para começar.'}</p>`}</section>`));
+  });
+
+  // ---------- Configurações do blog (abas): geral (IA e agenda), imagens e pronúncia ----------
+  const CF = `${P}/configuracoes`;
+  const cfgTabs = (on) => html`<nav class="tabs">${[['', 'Configuração geral'], ['imagens', 'Imagens (APIs)'], ['pronuncia', 'Pronúncia']].map(([k, l]) => html`<a href="${CF}${k ? `/${k}` : ''}" class="${on === k ? 'on' : ''}">${l}</a>`)}</nav>`;
+  const cfgHead = (on) => html`<header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a> · <a href="${P}">Blog</a></p><h1>Configurações do blog</h1>
+    <p class="muted">IA que escreve os artigos e agenda de publicação, bancos de imagens e pronúncia do áudio.</p></div></header>${cfgTabs(on)}`;
+  handle.get(CF, need, async (req, res) => {
+    const c = await Blog.config();
+    send(res, layout(req, 'Configurações · Blog', html`${cfgHead('')}
         <section class="card"><h2>Configuração</h2>
           <form method="post" action="${P}/config" class="form-grid">
             <label class="fld span2"><span>Chave da API da Anthropic ${c.key ? html`<small class="muted">· salva (${c.keyHint})</small>` : ''}</span><input name="key" type="password" autocomplete="off" placeholder="${c.key ? 'Deixe em branco para manter' : 'sk-ant-…'}"></label>
@@ -65,6 +82,10 @@ export function mount(handle, { need, layout, log }) {
             ${c.key ? html`<label class="fld check span2"><input type="checkbox" name="clearKey" value="1"><span>Apagar a chave salva</span></label>` : ''}
             <div class="span2 actions"><button class="btn">Salvar</button></div></form>
           <p class="muted small">A chave fica cifrada no banco e não aparece de novo. Horários: ${c.perWeek} por semana, de segunda a sexta (9h, depois 15h, 12h, 18h…, horário de Brasília).</p></section>
+    `));
+  });
+  handle.get(`${CF}/imagens`, need, async (req, res) => {
+    send(res, layout(req, 'Imagens · Blog', html`${cfgHead('imagens')}
         ${await (async () => { const sc = await Stock.config(); return html`<section class="card"><h2>Imagens dos artigos</h2>
           <p class="muted small">Fotos grátis para uso comercial, escolhidas sozinhas pelo tema (sem repetir) e gravadas leves em WebP (capa de 1200 px e miniatura de 480 px, em geral 60 a 150 KB por artigo). Valem também para os blogs das clínicas.</p>
           <form method="post" action="${P}/imagens" class="form-grid">
@@ -74,14 +95,8 @@ export function mount(handle, { need, layout, log }) {
             <label class="fld check"><input type="checkbox" name="auto" value="1" ${sc.auto ? raw('checked') : ''}><span>Escolher a foto sozinho para cada artigo (precisa da chave do Pexels ou do Pixabay)</span></label>
             ${sc.pexels ? html`<label class="fld check"><input type="checkbox" name="pexels_clear" value="1"><span>Apagar a chave do Pexels</span></label>` : ''}${sc.pixabay ? html`<label class="fld check"><input type="checkbox" name="pixabay_clear" value="1"><span>Apagar a chave do Pixabay</span></label>` : ''}
             <div class="span2 actions"><button class="btn">Salvar</button></div></form></section>`; })()}
-      </div>
-      <nav class="tabs">${tabs.map(([k, l]) => html`<a href="${P}${k ? `?st=${k}` : ''}" class="${f === k ? 'on' : ''}">${l}${k && n[k] ? ` (${n[k]})` : ''}</a>`)}</nav>
-      <section class="card flush">${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
-        ${rows.map((p) => html`<tr data-href="${P}/${p.id}"><td><a href="${P}/${p.id}">${p.title}</a>${p.error ? html`<br><small class="muted">${p.error}</small>` : ''}${p.risks ? html`<br><small class="muted">⚠ ${p.risks}</small>` : ''}</td>
-          <td>${Blog.TEMAS[p.tema] || p.tema}</td><td><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span></td>
-          <td>${p.status === 'publicado' ? when(p.published_at) : p.status === 'fila' ? when(p.publish_at) : ''}</td><td>${Number(p.cost) ? usd(p.cost) : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">${f ? 'Nada aqui.' : 'Nenhum artigo ainda. Crie a pauta para começar.'}</p>`}</section>`));
+    `));
   });
-
   handle.post(`${P}/config`, need, async (req, res) => {
     try {
       const before = (await Blog.config()).perWeek;
@@ -90,11 +105,11 @@ export function mount(handle, { need, layout, log }) {
       await log(req, 'bem-blog-config', null, `${req.body.model} ${req.body.perWeek}/sem ${req.body.key ? 'chave nova' : ''}`);
       res.flash('Configuração salva.');
     } catch (e) { res.flash(e.message, 'err'); }
-    res.redirect(P);
+    res.redirect(`${P}/configuracoes`);
   });
   handle.post(`${P}/imagens`, need, async (req, res) => {
     try { await Stock.saveConfig(req.body); await log(req, 'bem-blog-imagens', null, ''); res.flash('Bancos de imagens salvos. Os artigos sem foto recebem uma nos próximos minutos.'); } catch (e) { res.flash(e.message, 'err'); }
-    res.redirect(P);
+    res.redirect(`${P}/configuracoes/imagens`);
   });
   handle.get(`${P}/stock/thumb`, need, (req, res) => Stock.thumbProxy(req, res));
   handle.get(`${P}/:id/img.webp`, need, async (req, res, next) => { const r = await BI.data(Number(req.params.id), req.query.s ? 'small' : 'big'); if (!r) return next(); res.set('Cache-Control', 'private, max-age=60').type('image/webp').send(r.d); });
@@ -237,11 +252,12 @@ export function mount(handle, { need, layout, log }) {
   });
 
   // ---------- Pronúncia: palavras estrangeiras e siglas "como se fala" ----------
-  const PR = '/diretorio/pronuncia';
+  const PR = '/diretorio/blog/configuracoes/pronuncia';
+  handle.get('/diretorio/pronuncia', need, (req, res) => res.redirect(301, PR));
   handle.get(PR, need, async (req, res) => {
     const list = await Audio.loadPron(true); const t = String(req.query.t || '').slice(0, 400);
-    send(res, layout(req, 'Pronúncia · Bem-Estar Mental', html`<header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a> · <a href="${P}">Blog</a> · <a href="${AD}">Publicidade</a></p><h1>Pronúncia</h1>
-      <p class="muted">A voz ${Audio.VOICE_NAME} lê tudo com as regras do português. Para palavras em inglês e siglas soarem certo, escreva aqui como elas são faladas. Vale só para o áudio: o texto da página não muda. Ao salvar, os áudios que têm essas palavras são refeitos sozinhos.</p></div></header>
+    send(res, layout(req, 'Pronúncia · Blog', html`${cfgHead('pronuncia')}
+      <p class="muted">A voz ${Audio.VOICE_NAME} lê tudo com as regras do português. Para palavras em inglês e siglas soarem certo, escreva aqui como elas são faladas. Vale só para o áudio: o texto da página não muda. Ao salvar, os áudios que têm essas palavras são refeitos sozinhos.</p>
       <section class="card stack"><h2>Testar</h2>
         <form method="get" action="${PR}" class="actions"><label class="fld" style="flex:1"><span>Frase para ouvir (já com o dicionário aplicado)</span><input name="t" value="${t || 'Terapia online para burnout, com mindfulness e feedback pelo WhatsApp.'}" maxlength="400"></label><button class="btn">Ouvir</button></form>
         ${t ? html`<p class="muted small">A voz lê: “${Audio.speak(t)}”</p><audio controls autoplay src="${PR}/ouvir.mp3?t=${encodeURIComponent(t)}" style="width:100%"></audio>` : ''}</section>
