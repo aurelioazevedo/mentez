@@ -114,8 +114,19 @@ export async function unpublish(id) { await T.pq("UPDATE bem_posts SET status = 
 // ---------- posts ----------
 export const byId = (id) => T.pone('SELECT * FROM bem_posts WHERE id = ?', [id]);
 export const counts = async () => Object.fromEntries((await T.pq('SELECT status, COUNT(*) n FROM bem_posts GROUP BY status')).map((r) => [r.status, Number(r.n)]));
-export const listAdmin = (status) => T.pq(`SELECT id, slug, title, tema, audience, status, publish_at, published_at, cost, out_tok, error, risks, updated_at FROM bem_posts ${status ? 'WHERE status = ?' : ''}
-  ORDER BY FIELD(status,'gerando','revisao','erro','fila','pauta','publicado'), COALESCE(publish_at, '2999-01-01'), id LIMIT 500`, status ? [status] : []);
+// por público (pacientes × profissionais): { paciente: {status: n}, profissional: {status: n} }
+export async function countsByAudience() {
+  const out = { paciente: {}, profissional: {} };
+  for (const r of await T.pq('SELECT audience, status, COUNT(*) n FROM bem_posts GROUP BY audience, status')) (out[r.audience] || (out[r.audience] = {}))[r.status] = Number(r.n);
+  return out;
+}
+export const listAdmin = (status, audience = null) => {
+  const w = []; const args = [];
+  if (status) { w.push('status = ?'); args.push(status); }
+  if (audience) { w.push('audience = ?'); args.push(audience); }
+  return T.pq(`SELECT id, slug, title, tema, audience, status, publish_at, published_at, cost, out_tok, error, risks, updated_at FROM bem_posts ${w.length ? `WHERE ${w.join(' AND ')}` : ''}
+  ORDER BY FIELD(status,'gerando','revisao','erro','fila','pauta','publicado'), COALESCE(publish_at, '2999-01-01'), id LIMIT 500`, args);
+};
 const LIVE = "status = 'publicado' OR (status = 'fila' AND publish_at <= NOW())";
 export const published = ({ tema = null, limit = 12, offset = 0, audience = 'paciente' } = {}) => T.pq(`SELECT id, slug, title, tema, audience, excerpt, COALESCE(published_at, publish_at) published_at, CHAR_LENGTH(body) len FROM bem_posts
   WHERE (${LIVE}) AND audience = ? ${tema ? 'AND tema = ?' : ''} ORDER BY COALESCE(published_at, publish_at) DESC, id DESC LIMIT ? OFFSET ?`, tema ? [audience, tema, limit, offset] : [audience, limit, offset]);
@@ -229,8 +240,8 @@ export function generateMany(ids) {
   })();
   return true;
 }
-export async function generateNext(n) {
-  const ids = (await T.pq("SELECT id FROM bem_posts WHERE status IN ('pauta','erro') ORDER BY status = 'erro', id LIMIT ?", [Math.max(1, Math.min(200, n))])).map((r) => r.id);
+export async function generateNext(n, audience = null) {
+  const ids = (await T.pq(`SELECT id FROM bem_posts WHERE status IN ('pauta','erro') ${audience ? 'AND audience = ?' : ''} ORDER BY status = 'erro', id LIMIT ?`, audience ? [audience, Math.max(1, Math.min(200, n))] : [Math.max(1, Math.min(200, n))])).map((r) => r.id);
   return ids.length ? generateMany(ids) : false;
 }
 

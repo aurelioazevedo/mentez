@@ -21,45 +21,60 @@ export function mount(handle, { need, layout, log }) {
   handle.use(/^\/diretorio\/(blog|publicidade|pronuncia)(\/|$)/, (req, res, next) => { Blog.migrate().then(() => Audio.migrate()).then(() => next(), next); });
 
   handle.get(P, need, async (req, res) => {
-    const c = await Blog.config(); const n = await Blog.counts(); const u = await Blog.usage();
+    const c = await Blog.config(); const all = await Blog.counts(); const byA = await Blog.countsByAudience(); const u = await Blog.usage();
+    const A = req.query.a === 'profissional' ? 'profissional' : 'paciente'; const n = byA[A] || {};
     const f = Blog.ST[req.query.st] ? req.query.st : '';
-    const rows = await Blog.listAdmin(f);
-    const running = Blog.state.busy || Blog.state.pauta || (n.gerando || 0) > 0;
+    const rows = await Blog.listAdmin(f, A);
+    const running = Blog.state.busy || Blog.state.pauta || (all.gerando || 0) > 0;
     const est = u.perPost.n ? u.perPost.cost : (Agent.MODELS[c.model].in * 1500 + Agent.MODELS[c.model].out * 3000) / 1e6;
-    const tabs = [['', 'Todos'], ...Object.entries(Blog.ST)];
-    const pend = await Audio.pending(); const totAud = (n.fila || 0) + (n.publicado || 0);
+    const pend = await Audio.pending(); const totAud = (all.fila || 0) + (all.publicado || 0);
     const audN = { total: totAud, ready: Math.max(0, totAud - pend.length) };
+    const q = (o) => `${P}?a=${A}${o.st ? `&st=${o.st}` : ''}`;
+    const temas = A === 'profissional' ? Blog.TEMAS_PRO : Blog.TEMAS_PAC;
+    const AUDS = { paciente: ['Para pacientes', 'Quem procura ajuda: sintomas, terapia, relacionamentos…', '/blog'], profissional: ['Para profissionais', 'Psicólogos: gestão, marketing ético, LGPD… e a Mentez', '/blog/profissionais'] };
+    const steps = [['pauta', 'Na pauta'], ['gerando', 'Escrevendo'], ['revisao', 'Para revisar'], ['fila', 'Agendados'], ['publicado', 'Publicados']];
     send(res, layout(req, 'Blog · Bem-Estar Mental', html`${running ? raw('<meta http-equiv="refresh" content="20">') : ''}
       <header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a></p><h1>Blog</h1>
-        <p class="muted">Artigos em <a href="${portal()}/blog" target="_blank" rel="noopener">${portal().replace('https://', '')}/blog</a>, escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.). Cada artigo leva o leitor à busca de psicólogos do tema.</p></div><div class="ph-actions"><a class="btn ghost" href="/diretorio/publicidade">Publicidade</a><a class="btn ghost" href="${P}/configuracoes">⚙ Configurações</a></div></header>
+        <p class="muted">Escritos com IA, revisados aqui e publicados ${c.perWeek} por semana (seg. a sex.), alternando os dois públicos conforme a fila.</p></div>
+        <div class="ph-actions"><a class="btn ghost" href="/diretorio/publicidade">Publicidade</a><a class="btn ghost" href="${P}/configuracoes">⚙ Configurações</a></div></header>
       ${Blog.state.note ? html`<p class="flash err">${Blog.state.note}</p>` : ''}
       ${running ? html`<p class="flash">${Blog.state.pauta ? 'Criando a pauta…' : 'Escrevendo artigos, um de cada vez (cerca de 1 minuto cada)…'} Esta página se atualiza sozinha.</p>` : ''}
-      <section class="tk-kpis">
-        <div class="card"><span>Publicados</span><b>${n.publicado || 0}</b></div><div class="card"><span>Agendados</span><b>${n.fila || 0}</b></div>
-        <div class="card"><span>Para revisar</span><b>${n.revisao || 0}</b></div><div class="card"><span>Na pauta</span><b>${n.pauta || 0}</b></div>
-        <div class="card"><span>Gasto no mês</span><b>${usd(u.month.cost)}</b><br><small class="muted">${c.budget ? `limite ${usd(c.budget)}` : 'sem limite'}</small></div>
-        <div class="card"><span>Áudios prontos</span><b>${audN.ready} / ${audN.total}</b><br><small class="muted">${Audio.queue.busy ? `gerando: ${Audio.queue.current.slice(0, 40)}` : Audio.queue.error || 'voz Alex (Kokoro)'}</small></div>
-        <div class="card"><span>Tokens no mês</span><b>${num(u.month.inTok + u.month.outTok)}</b><br><small class="muted">${num(u.month.inTok)} enviados · ${num(u.month.outTok)} gerados</small></div>
-      </section>
-      <div>
-        <section class="card stack"><h2>Criar e escrever</h2>
-          ${!c.key ? html`<p class="flash err">Cole a chave da Anthropic em <a href="${P}/configuracoes">Configurações</a> para começar.</p>` : ''}
-          <form method="post" action="${P}/pauta" class="actions"><label class="fld"><span>Ideias novas para a pauta</span><input name="n" type="number" min="1" max="200" value="${(n.pauta || 0) + (n.revisao || 0) + (n.fila || 0) + (n.publicado || 0) ? 25 : 100}" style="max-width:110px"></label><label class="fld"><span>Para</span>${sel('audience', Blog.AUD, 'paciente')}</label><button class="btn" ${!c.key || running ? raw('disabled') : ''}>Criar pauta com IA</button></form>
-          <form method="post" action="${P}/gerar" class="actions"><label class="fld"><span>Escrever agora (da pauta)</span><input name="n" type="number" min="1" max="200" value="10" style="max-width:110px"></label><button class="btn" ${!c.key || running || !(n.pauta || n.erro) ? raw('disabled') : ''}>Escrever artigos</button></form>
-          <p class="muted small">Estimativa com ${Agent.MODELS[c.model].label.split(' —')[0]}: <b>${usd(est)}</b> por artigo · 100 artigos ≈ <b>${usd(est * 100)}</b>${u.perPost.n ? ` (média real de ${u.perPost.n} artigos: ${num(Math.round(u.perPost.inTok))} + ${num(Math.round(u.perPost.outTok))} tokens)` : ''}. Total desde o início: ${usd(u.all.cost)}.</p>
-          ${(n.revisao || 0) > 1 ? html`<form method="post" action="${P}/aprovar-todos" data-confirm="Agendar os ${n.revisao} artigos em revisão sem abrir um por um?"><button class="btn ghost">Aprovar todos os ${n.revisao} em revisão</button></form>` : ''}
-          <details><summary>Adicionar um título à mão</summary>
-            <form method="post" action="${P}/ideia" class="form-grid"><label class="fld span2"><span>Título</span><input name="title" required maxlength="160"></label>
-              <label class="fld"><span>Tema</span>${sel('tema', Blog.TEMAS, 'geral')}</label><label class="fld"><span>Palavra-chave</span><input name="keyword" maxlength="120"></label>
-              <label class="fld span2"><span>O que o artigo deve responder (opcional)</span><input name="angle" maxlength="400"></label><div class="span2 actions"><button class="btn ghost">Adicionar à pauta</button></div></form></details>
-        </section>
+      ${!c.key ? html`<p class="flash err">Cole a chave da Anthropic em <a href="${P}/configuracoes">Configurações</a> para começar.</p>` : ''}
 
-      </div>
-      <nav class="tabs">${tabs.map(([k, l]) => html`<a href="${P}${k ? `?st=${k}` : ''}" class="${f === k ? 'on' : ''}">${l}${k && n[k] ? ` (${n[k]})` : ''}</a>`)}</nav>
-      <section class="card flush">${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
+      <nav class="bb-aud" aria-label="Público dos artigos">${Object.entries(AUDS).map(([k, [t, d, url]]) => { const m = byA[k] || {}; return html`<a class="bb-audc${k === A ? ' on' : ''}" href="${P}?a=${k}" aria-current="${k === A ? 'page' : 'false'}">
+        <span class="bb-audc-h"><b>${t}</b><small>${d}</small></span>
+        <span class="bb-audc-n"><span><b>${m.publicado || 0}</b><small>publicados</small></span><span><b>${m.fila || 0}</b><small>agendados</small></span><span><b>${m.revisao || 0}</b><small>para revisar</small></span><span><b>${m.pauta || 0}</b><small>na pauta</small></span></span>
+        <small class="bb-audc-url">${portal().replace('https://', '')}${url}</small></a>`; })}</nav>
+
+      <ol class="bb-pipe" aria-label="Andamento">${steps.map(([k, l]) => html`<li class="${f === k ? 'on' : ''}"><a href="${q({ st: k })}"><b>${n[k] || 0}</b><span>${l}</span></a></li>`)}</ol>
+
+      <section class="card bb-create"><header><h2>Criar e escrever · ${AUDS[A][0].toLowerCase()}</h2><small class="muted">Estimativa: <b>${usd(est)}</b> por artigo (${Agent.MODELS[c.model].label.split(' —')[0]}) · 30 artigos ≈ <b>${usd(est * 30)}</b></small></header>
+        <div class="bb-steps">
+          <form method="post" action="${P}/pauta" class="bb-step"><input type="hidden" name="audience" value="${A}">
+            <span class="bb-num">1</span><h3>Ideias para a pauta</h3><p class="muted small">A IA sugere títulos ${A === 'profissional' ? 'como os psicólogos pesquisam no Google' : 'como as pessoas pesquisam no Google'}, sem repetir os que já existem.</p>
+            <div class="bb-row"><label class="fld"><span>Quantas</span><input name="n" type="number" min="1" max="200" value="${(n.pauta || 0) + (n.publicado || 0) ? 25 : 30}"></label><button class="btn" ${!c.key || running ? raw('disabled') : ''}>Criar pauta</button></div></form>
+          <form method="post" action="${P}/gerar" class="bb-step"><input type="hidden" name="audience" value="${A}">
+            <span class="bb-num">2</span><h3>Escrever os artigos</h3><p class="muted small">${n.pauta ? `${n.pauta} título(s) na pauta. Um de cada vez, cerca de 1 minuto cada.` : 'A pauta está vazia: crie ideias no passo 1.'}${c.auto ? ' A escrita automática também mantém artigos prontos à frente.' : ''}</p>
+            <div class="bb-row"><label class="fld"><span>Quantos</span><input name="n" type="number" min="1" max="200" value="${Math.min(10, n.pauta || 10)}"></label><button class="btn" ${!c.key || running || !(n.pauta || n.erro) ? raw('disabled') : ''}>Escrever agora</button></div></form>
+          <div class="bb-step"><span class="bb-num">3</span><h3>Revisar e agendar</h3><p class="muted small">${n.revisao ? `${n.revisao} artigo(s) esperando revisão. Ao aprovar, entram na agenda e ganham áudio e foto.` : 'Nada para revisar agora.'}</p>
+            <div class="bb-row">${n.revisao ? html`<a class="btn" href="${q({ st: 'revisao' })}">Revisar</a>` : ''}${(n.revisao || 0) > 1 ? html`<form method="post" action="${P}/aprovar-todos" data-confirm="Agendar os ${n.revisao} artigos em revisão sem abrir um por um?"><input type="hidden" name="audience" value="${A}"><button class="btn ghost">Aprovar todos</button></form>` : ''}</div></div>
+        </div>
+        <details class="bb-manual"><summary>Adicionar um título à mão</summary>
+          <form method="post" action="${P}/ideia" class="form-grid"><input type="hidden" name="audience" value="${A}"><label class="fld span2"><span>Título</span><input name="title" required maxlength="160"></label>
+            <label class="fld"><span>Tema</span>${sel('tema', temas, Object.keys(temas)[0])}</label><label class="fld"><span>Palavra-chave</span><input name="keyword" maxlength="120"></label>
+            <label class="fld span2"><span>O que o artigo deve responder (opcional)</span><input name="angle" maxlength="400"></label><div class="span2 actions"><button class="btn ghost">Adicionar à pauta</button></div></form></details>
+      </section>
+
+      <section class="card flush"><header class="bb-listh"><h2>Artigos · ${AUDS[A][0].toLowerCase()}</h2>
+        <nav class="tabs">${[['', 'Todos'], ...Object.entries(Blog.ST)].map(([k, l]) => html`<a href="${q({ st: k })}" class="${f === k ? 'on' : ''}">${l}${k && n[k] ? ` (${n[k]})` : ''}</a>`)}</nav></header>
+        ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
         ${rows.map((p) => html`<tr data-href="${P}/${p.id}"><td><a href="${P}/${p.id}">${p.title}</a>${p.error ? html`<br><small class="muted">${p.error}</small>` : ''}${p.risks ? html`<br><small class="muted">⚠ ${p.risks}</small>` : ''}</td>
-          <td>${Blog.TEMAS[p.tema] || p.tema}${p.audience === 'profissional' ? html`<br><span class="badge b-confirmada">Profissionais</span>` : ''}</td><td><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span></td>
-          <td>${p.status === 'publicado' ? when(p.published_at) : p.status === 'fila' ? when(p.publish_at) : ''}</td><td>${Number(p.cost) ? usd(p.cost) : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">${f ? 'Nada aqui.' : 'Nenhum artigo ainda. Crie a pauta para começar.'}</p>`}</section>`));
+          <td>${Blog.TEMAS[p.tema] || p.tema}</td><td><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span></td>
+          <td>${p.status === 'publicado' ? when(p.published_at) : p.status === 'fila' ? when(p.publish_at) : ''}</td><td>${Number(p.cost) ? usd(p.cost) : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">${f ? 'Nada aqui.' : 'Nenhum artigo ainda. Crie a pauta no passo 1.'}</p>`}</section>
+
+      <section class="bb-usage"><div class="card"><span>Gasto no mês</span><b>${usd(u.month.cost)}</b><small class="muted">${c.budget ? `limite ${usd(c.budget)}` : 'sem limite'} · desde o início ${usd(u.all.cost)}</small></div>
+        <div class="card"><span>Tokens no mês</span><b>${num(u.month.inTok + u.month.outTok)}</b><small class="muted">${num(u.month.inTok)} enviados · ${num(u.month.outTok)} gerados</small></div>
+        <div class="card"><span>Áudios prontos</span><b>${audN.ready} / ${audN.total}</b><small class="muted">${Audio.queue.busy ? `gerando: ${Audio.queue.current.slice(0, 40)}` : Audio.queue.error || `voz ${Audio.VOICE_NAME}`}</small></div></section>`));
   });
 
   // ---------- Configurações do blog (abas): geral (IA e agenda), imagens e pronúncia ----------
@@ -137,23 +152,25 @@ export function mount(handle, { need, layout, log }) {
   handle.post(`${P}/pauta`, need, async (req, res) => {
     const ok = Blog.generatePauta(Number(req.body.n) || 100, req.body.audience === 'profissional' ? 'profissional' : 'paciente');
     await log(req, 'bem-blog-pauta', null, String(req.body.n));
-    res.flash(ok ? 'Criando a pauta. Leva alguns minutos; a lista aparece aqui.' : 'Já há uma pauta sendo criada.', ok ? 'ok' : 'err').redirect(P);
+    res.flash(ok ? 'Criando a pauta. Leva alguns minutos; a lista aparece aqui.' : 'Já há uma pauta sendo criada.', ok ? 'ok' : 'err').redirect(`${P}?a=${req.body.audience === 'profissional' ? 'profissional' : 'paciente'}&st=pauta`);
   });
   handle.post(`${P}/gerar`, need, async (req, res) => {
-    const ok = await Blog.generateNext(Number(req.body.n) || 10);
+    const aud = req.body.audience === 'profissional' ? 'profissional' : 'paciente';
+    const ok = await Blog.generateNext(Number(req.body.n) || 10, aud);
     await log(req, 'bem-blog-gerar', null, String(req.body.n));
-    res.flash(ok ? 'Escrevendo os artigos. Eles aparecem em “Para revisar”.' : 'Já há artigos sendo escritos (ou a pauta está vazia).', ok ? 'ok' : 'err').redirect(P);
+    res.flash(ok ? 'Escrevendo os artigos. Eles aparecem em “Para revisar”.' : 'Já há artigos sendo escritos (ou a pauta está vazia).', ok ? 'ok' : 'err').redirect(`${P}?a=${aud}`);
   });
   handle.post(`${P}/aprovar-todos`, need, async (req, res) => {
-    const ids = (await Blog.listAdmin('revisao')).map((p) => p.id);
+    const aud = req.body.audience === 'profissional' ? 'profissional' : 'paciente';
+    const ids = (await Blog.listAdmin('revisao', aud)).map((p) => p.id);
     for (const id of ids) await Blog.approve(id);
     Audio.kick();
     await log(req, 'bem-blog-aprovar', null, `${ids.length}`);
-    res.flash(`${ids.length} artigos agendados.`).redirect(`${P}?st=fila`);
+    res.flash(`${ids.length} artigos agendados.`).redirect(`${P}?a=${aud}&st=fila`);
   });
   handle.post(`${P}/ideia`, need, async (req, res) => {
     try { await Blog.addIdea(req.body); res.flash('Título adicionado à pauta.'); } catch (e) { res.flash(e.message, 'err'); }
-    res.redirect(`${P}?st=pauta`);
+    res.redirect(`${P}?a=${req.body.audience === 'profissional' ? 'profissional' : 'paciente'}&st=pauta`);
   });
 
   handle.get(`${P}/:id`, need, async (req, res, next) => {
