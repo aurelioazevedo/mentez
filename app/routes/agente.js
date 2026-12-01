@@ -286,7 +286,7 @@ team.get('/painel', async (req, res) => {
   const isAdmin = req.user.role === 'admin';
   send(res, page(req, { title: `Painel do ${nome}`, active: 'agenda', body: html`
     <header class="ph"><div><p class="eyebrow"><a href="/atendimento">Atendimento</a></p><h1>Painel do ${nome}</h1>
-      <p class="muted">O que o atendente virtual fez no WhatsApp nos últimos ${dias} dias.</p></div>
+      <p class="muted">O que o atendente virtual fez no WhatsApp nos últimos ${dias} dias. <a href="/conta#seu-dia">Receber o resumo do dia pelo WhatsApp</a></p></div>
       <div class="ph-actions"><nav class="seg">${[7, 30, 90].map((d) => html`<a class="${d === dias ? 'on' : ''}" href="/atendimento/painel?dias=${d}">${d} dias</a>`)}</nav></div></header>
     <section class="kpis">
       <div class="kpi"><span>Conversas atendidas</span><b>${conv.n}</b><small class="muted">${novos.n} contatos novos</small></div>

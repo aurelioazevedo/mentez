@@ -17,6 +17,13 @@ import { raw } from '../lib/html.js';
 async function seuDiaCard(u) {
   const d = await Briefing.dayOf(u);
   const c = Briefing.cfgOf(u);
+  const z = await Briefing.zeloOf(u, d).catch(() => null);
+  const zl = z ? [
+    z.waiting.length ? html`<li class="sd-warn"><a href="/atendimento">${z.waiting.length} conversa(s) do Zelo esperando a equipe${z.urgent ? ` · ${z.urgent} urgente(s)` : ''}</a> <small class="muted">${z.waiting.slice(0, 3).map((x) => x.social_name || x.name || x.contact_name || 'contato').join(', ')}${z.waiting.length > 3 ? '…' : ''}</small></li>` : '',
+    z.booked ? html`<li>📅 ${z.booked} sessão(ões) marcada(s) pelo Zelo para você nas últimas 24h</li>` : '',
+    ...z.answered.slice(0, 5).map((x) => html`<li class="${Number(x.alert) ? 'sd-warn' : ''}"><a href="/pre-anamnese/${x.id}">${x.social_name || x.name} respondeu a pré-anamnese</a>${Number(x.alert) ? html` <small class="muted">ponto de atenção</small>` : ''}</li>`),
+    z.prePending ? html`<li><small class="muted">${z.prePending} paciente(s) de hoje ainda sem pré-anamnese respondida</small></li>` : '',
+  ].filter(Boolean) : [];
   const li = (a, extra = '') => html`<li><a href="/agenda/${a.id}">${d.hm(a.starts_at)} · ${d.nm(a)}</a>${extra ? html` <small class="muted">${extra}</small>` : ''}</li>`;
   const pend = [
     d.evo.length ? html`<li class="sd-warn"><a href="/agenda/${d.evo[0].id}">${d.evo.length > 20 ? 'Mais de 20' : d.evo.length} evolução(ões) de sessões anteriores ainda sem registro</a> <small class="muted">${d.evo.slice(0, 3).map((a) => `${d.nm(a)} (${String(a.starts_at).slice(8, 10)}/${String(a.starts_at).slice(5, 7)})`).join(', ')}${d.evo.length > 3 ? '…' : ''}</small></li>` : '',
@@ -41,8 +48,9 @@ async function seuDiaCard(u) {
         ${d.gaps.length && d.waitlist ? html`<li><a href="/agenda/lista-espera">${d.waitlist} pessoa(s) na lista de espera</a> <small class="muted">— ofereça o horário vago</small></li>` : ''}
       </ul></div>
       <div class="sd-col"><h3>Pendências</h3><ul class="plain sd-list">${pend.length ? pend : html`<li class="muted">Nada pendente. ✨</li>`}</ul>
-        ${human.length ? html`<h3>Lembretes</h3><ul class="plain sd-list">${human}</ul>` : ''}</div>
-    </div>` : d.evo.length ? html`<ul class="plain sd-list">${pend}</ul>` : html`<p class="muted">Aproveite o dia. ✨</p>`}
+        ${human.length ? html`<h3>Lembretes</h3><ul class="plain sd-list">${human}</ul>` : ''}
+        ${zl.length ? html`<h3>Zelo e pré-anamnese</h3><ul class="plain sd-list">${zl}</ul>` : ''}</div>
+    </div>` : d.evo.length || zl.length ? html`<ul class="plain sd-list">${pend}${zl}</ul>` : html`<p class="muted">Aproveite o dia. ✨</p>`}
   </section>`;
 }
 

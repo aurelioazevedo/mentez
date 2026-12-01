@@ -66,9 +66,72 @@ export async function dayOf(u, day = todayLocal()) {
   };
 }
 
+// Zelo e pré-anamnese nas últimas 24 horas (o que chegou enquanto a pessoa não estava olhando)
+export async function zeloOf(u, d) {
+  const z = { on: false, conv: 0, booked: 0, waiting: [], urgent: 0, answered: [], alerts: 0, prePending: 0 };
+  try { const A = await import('./agent.js'); z.on = A.ready(await A.config()); } catch { z.on = false; }
+  // quem vê a fila do Zelo: administrador(a) ou o(a) único(a) profissional da clínica
+  const solo = Number((await one("SELECT COUNT(*) n FROM users WHERE active = 1 AND attends = 1 AND role IN ('admin','psicologo')").catch(() => ({ n: 2 })))?.n) <= 1;
+  z.team = u.role === 'admin' || solo;
+  {
+    const [cv, bk, wt, ur] = await Promise.all([
+      z.team ? one('SELECT COUNT(*) n FROM agent_conversations WHERE last_inbound_at >= NOW() - INTERVAL 1 DAY').catch(() => ({ n: 0 })) : { n: 0 },
+      one("SELECT COUNT(*) n FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE p.owner_id = ? AND a.created_via = 'agente' AND a.created_at >= NOW() - INTERVAL 1 DAY AND a.status <> 'cancelada'", [u.id]).catch(() => ({ n: 0 })),
+      z.team ? q("SELECT c.id, c.contact_name, c.human_reason, p.name, p.social_name FROM agent_conversations c LEFT JOIN patients p ON p.id = c.patient_id WHERE c.status = 'humano' AND (c.human_until IS NULL OR c.human_until > NOW()) AND (c.human_reason IS NULL OR (c.human_reason NOT LIKE 'Respondido manualmente%' AND c.human_reason NOT LIKE 'Assumida por%')) ORDER BY c.last_inbound_at DESC LIMIT 20").catch(() => []) : [],
+      z.team ? one('SELECT COUNT(*) n FROM agent_handoffs WHERE urgent = 1 AND created_at >= NOW() - INTERVAL 1 DAY').catch(() => ({ n: 0 })) : { n: 0 },
+    ]);
+    z.conv = Number(cv?.n || 0); z.booked = Number(bk?.n || 0); z.waiting = wt; z.urgent = Number(ur?.n || 0);
+  }
+  z.answered = await q(`SELECT l.id, l.alert, l.title, p.id patient_id, p.name, p.social_name FROM intake_links l JOIN patients p ON p.id = l.patient_id
+    WHERE p.owner_id = ? AND l.status = 'respondido' AND l.answered_at >= NOW() - INTERVAL 1 DAY ORDER BY l.answered_at DESC LIMIT 20`, [u.id]).catch(() => []);
+  z.alerts = z.answered.filter((x) => Number(x.alert)).length;
+  const ids = [...new Set(d.open.map((a) => a.patient_id))];
+  z.prePending = ids.length ? Number((await one("SELECT COUNT(DISTINCT patient_id) n FROM intake_links WHERE patient_id IN (?) AND status IN ('pendente','rascunho') AND expires_at > NOW()", [ids]).catch(() => ({ n: 0 })))?.n || 0) : 0;
+  z.any = !!(z.booked || z.waiting.length || z.urgent || z.answered.length || z.prePending || (z.team && z.conv));
+  return z;
+}
+
+// Mensagem de WhatsApp, em tópicos curtos e sem nomes de pacientes
+const P = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const hh = (t) => (t ? t.replace(/^0/, '').replace(':00', 'h').replace(':', 'h') : t);
+export function waText(d, z, firstName, url) {
+  const L = [`Bom dia${firstName ? `, ${firstName}` : ''}! ☀️ Aqui vai o resumo do seu dia.`, ''];
+  const n = d.appts.length;
+  if (n) {
+    L.push(`*Agenda:* ${P(n, 'sessão', 'sessões')}, ${n > 1 ? `das ${hh(d.first)} às ${hh(d.last)}` : `às ${hh(d.first)}`}${d.online && d.presencial ? ` (${d.online} on-line e ${d.presencial} presencial)` : d.online ? ', on-line' : ', presencial'}`);
+    const conf = [d.confirmed.length && P(d.confirmed.length, 'confirmada', 'confirmadas'), d.noReply.length && `${P(d.noReply.length, 'ainda sem', 'ainda sem')} resposta ao lembrete`, d.reschedule.length && `${P(d.reschedule.length, 'pediu', 'pediram')} para remarcar`].filter(Boolean);
+    if (conf.length) L.push(`- ${conf.join(', ')}`);
+    if (d.firsts.length) L.push(`- ${d.firsts.length === 1 ? '1 primeira sessão' : `${d.firsts.length} primeiras sessões`}`);
+    if (d.gaps.length) L.push(`- ${P(d.gaps.length, 'horário vago', 'horários vagos')} entre as sessões${d.waitlist ? ` e ${P(d.waitlist, 'pessoa', 'pessoas')} na lista de espera` : ''}`);
+  } else L.push('*Agenda:* sem sessões hoje.');
+  if (z) {
+    const zl = [];
+    if (z.team && z.conv) zl.push(`- ${P(z.conv, 'conversa atendida', 'conversas atendidas')} nas últimas 24h`);
+    if (z.booked) zl.push(`- ${P(z.booked, 'sessão marcada', 'sessões marcadas')} para você`);
+    if (z.waiting.length) zl.push(`- ${P(z.waiting.length, 'conversa esperando', 'conversas esperando')} a equipe${z.urgent ? ` (${P(z.urgent, 'urgente', 'urgentes')} ⚠️)` : ''}`);
+    if (zl.length) L.push('', '*Zelo:*', ...zl);
+    const pl = [];
+    if (z.answered.length) pl.push(`- ${P(z.answered.length, 'respondida', 'respondidas')}${z.alerts ? `, ${P(z.alerts, 'com ponto de atenção', 'com ponto de atenção')} ⚠️` : ''}`);
+    if (z.prePending) pl.push(`- ${z.prePending === 1 ? '1 paciente de hoje ainda não respondeu' : `${z.prePending} pacientes de hoje ainda não responderam`}`);
+    if (pl.length) L.push('', '*Pré-anamnese:*', ...pl);
+  }
+  const pend = [];
+  if (d.evo.length) pend.push(`- ${d.evo.length > 20 ? 'mais de 20 evoluções' : P(d.evo.length, 'evolução', 'evoluções')} para registrar`);
+  if (d.noConsent.length) pend.push(`- ${P(d.noConsent.length, 'termo', 'termos')} a assinar`);
+  if (d.withDebt.length) pend.push(`- ${P(d.withDebt.length, 'paciente', 'pacientes')} com pagamento em aberto`);
+  if (d.noLink.length) pend.push(`- ${P(d.noLink.length, 'sessão on-line', 'sessões on-line')} sem link`);
+  if (pend.length) L.push('', '*Pendências:*', ...pend);
+  L.push('', `Detalhes no sistema: ${url}`);
+  return L.join('\n');
+}
+
 // Texto curto, sem nomes de pacientes (para notificação, e-mail e WhatsApp)
-export function summaryText(d, firstName) {
-  if (!d.appts.length) return { title: 'Seu dia', body: 'Sem sessões hoje.' };
+export function summaryText(d, firstName, z = null) {
+  const zp = [];
+  if (z?.waiting?.length) zp.push(`${z.waiting.length} conversa(s) do Zelo esperando a equipe${z.urgent ? ` (${z.urgent} urgente)` : ''}`);
+  if (z?.booked) zp.push(`${z.booked} sessão(ões) marcada(s) pelo Zelo`);
+  if (z?.answered?.length) zp.push(`${z.answered.length} pré-anamnese(s) respondida(s)`);
+  if (!d.appts.length) return { title: 'Seu dia', body: ['Sem sessões hoje.', ...zp].join(' · ') };
   const n = d.appts.length;
   const parts = [`${n} ${n === 1 ? 'sessão' : 'sessões'} hoje (${d.first}${n > 1 ? `–${d.last}` : ''})`];
   if (d.confirmed.length) parts.push(`${d.confirmed.length} confirmada(s)`);
@@ -79,7 +142,7 @@ export function summaryText(d, firstName) {
   if (d.noConsent.length) pend.push(`${d.noConsent.length} termo(s) a assinar`);
   if (d.withDebt.length) pend.push(`${d.withDebt.length} paciente(s) com pagamento em aberto`);
   if (d.noLink.length) pend.push(`${d.noLink.length} sessão(ões) on-line sem link`);
-  return { title: `Bom dia${firstName ? `, ${firstName}` : ''}! Seu dia na clínica`, body: parts.join(' · ') + (pend.length ? `\nPendências: ${pend.join(' · ')}` : '') };
+  return { title: `Bom dia${firstName ? `, ${firstName}` : ''}! Seu dia na clínica`, body: [...parts, ...zp].join(' · ') + (pend.length ? `\nPendências: ${pend.join(' · ')}` : '') };
 }
 
 // ---------- envio no horário escolhido (cada clínica, cada profissional) ----------
@@ -96,9 +159,10 @@ export async function tick() {
   }
 }
 export async function deliver(u, c, d, { force = false } = {}) {
-  if (!d.appts.length && !force) return { skipped: 'sem sessões' };
+  const z = await zeloOf(u, d).catch(() => null);
+  if (!d.appts.length && !z?.any && !force) return { skipped: 'sem sessões' };
   const first = String(u.name || '').split(' ')[0];
-  const s = summaryText(d, first);
+  const s = summaryText(d, first, z);
   const url = `${String(Tenancy.env('PUBLIC_URL') || '').replace(/\/+$/, '')}/`;
   const out = [];
   if (c.push) { try { const Push = await import('./push.js'); const n = await Push.sendToUser(u.id, { title: s.title, body: s.body.replace(/\n/g, ' · '), url: '/', tag: 'seu-dia' }); if (n) out.push('notificação'); } catch (e) { console.error('seu dia (push):', e.message); } }
@@ -106,7 +170,7 @@ export async function deliver(u, c, d, { force = false } = {}) {
     try { const N = await import('./notify.js'); const nc = await N.config(); if (N.emailReady(nc)) { await N.sendEmail(nc, { to: u.email, subject: s.title, text: `${s.body}\n\nVeja os detalhes no sistema: ${url}` }); out.push('e-mail'); } } catch (e) { console.error('seu dia (e-mail):', e.message); }
   }
   if (c.wa && u.phone) {
-    try { const W = await import('./whatsapp.js'); const wc = await W.config(); if (W.ready(wc)) { const r = await W.send({ phone: u.phone, text: `*${s.title}*\n${s.body}\n\nDetalhes: ${url}`, kind: 'aviso', user_id: u.id }, wc); if (r?.ok !== false) out.push('WhatsApp'); } } catch (e) { console.error('seu dia (WhatsApp):', e.message); }
+    try { const W = await import('./whatsapp.js'); const wc = await W.config(); if (W.ready(wc)) { const r = await W.send({ phone: u.phone, text: waText(d, z, first, url), kind: 'aviso', user_id: u.id }, wc); if (r?.ok !== false) out.push('WhatsApp'); } } catch (e) { console.error('seu dia (WhatsApp):', e.message); }
   }
   return { sent: out };
 }

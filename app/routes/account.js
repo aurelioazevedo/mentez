@@ -34,7 +34,7 @@ async function seuDiaCfg(req) {
   const ck = (on) => (on ? raw('checked') : '');
   return html`<form method="post" action="/conta/seu-dia" class="card form-grid" id="seu-dia">
     <h2 class="span2">Seu dia (resumo da manhã)</h2>
-    <p class="span2 small muted">Antes do primeiro atendimento: sessões do dia, confirmações, horários vagos e pendências. No sistema, aparece no Início; fora dele, vão só números e o link — nenhum nome de paciente.</p>
+    <p class="span2 small muted">Antes do primeiro atendimento: sessões do dia, confirmações, horários vagos, o que o Zelo fez nas últimas 24h, pré-anamneses respondidas e pendências. No sistema, aparece no Início; fora dele, vão só números e o link — nenhum nome de paciente.</p>
     <label class="check span2"><input type="checkbox" name="on" value="1" ${ck(c.on)}> Enviar o resumo do dia</label>
     <label class="fld"><span>Horário</span><input type="time" name="hour" value="${c.hour}" step="300"></label>
     <fieldset class="fld"><legend>Dias</legend><span class="sd-days">${Briefing.DAY_NAMES.map((n, i) => html`<label class="check"><input type="checkbox" name="d${i}" value="1" ${ck(c.days.includes(i))}> ${n}</label>`)}</span></fieldset>
@@ -52,7 +52,7 @@ r.post('/seu-dia', async (req, res) => {
 });
 r.post('/seu-dia/teste', async (req, res) => {
   await Briefing.saveCfg(req.user.id, req.body);
-  const u = await one('SELECT id, name, email, phone, brief_cfg FROM users WHERE id = ?', [req.user.id]);
+  const u = await one('SELECT id, name, email, phone, role, brief_cfg FROM users WHERE id = ?', [req.user.id]);
   const out = await Briefing.deliver(u, Briefing.cfgOf(u), await Briefing.dayOf(u), { force: true });
   res.flash(out.sent?.length ? `Resumo enviado por ${out.sent.join(', ')}.` : 'Nenhum canal externo enviou (confira se as notificações deste aparelho estão ativas, e o e-mail/WhatsApp da clínica configurados).', out.sent?.length ? 'ok' : 'warn').redirect('/conta#seu-dia');
 });
