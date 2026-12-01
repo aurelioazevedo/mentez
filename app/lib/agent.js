@@ -356,8 +356,8 @@ const TOOLS = [
     strict: true,
     input_schema: {
       type: 'object', additionalProperties: false,
-      properties: { motivo: STR, urgente: { type: 'boolean' } },
-      required: ['motivo', 'urgente'],
+      properties: { motivo: STR, urgente: { type: 'boolean' }, categoria: { type: 'string', enum: ['risco', 'pedido', 'clinico', 'financeiro', 'documentos', 'reclamacao', 'escopo', 'menor', 'outro'], description: 'Tipo do motivo (para o painel da clínica).' } },
+      required: ['motivo', 'urgente', 'categoria'],
     },
   },
 ];
@@ -457,6 +457,10 @@ async function durOf(c, ownerId) { return SC.gridOf(await SC.getSchedule(ownerId
 
 // ---------- ferramentas ----------
 const ASSIST_TAG = (c) => c.assistantName || 'Zelo';
+// ---------- números do Painel do Zelo ----------
+export async function metric(kind) { try { await q('INSERT INTO agent_events (day, kind, n) VALUES (CURDATE(), ?, 1) ON DUPLICATE KEY UPDATE n = n + 1', [String(kind).slice(0, 16)]); } catch { /* sem painel */ } }
+export const HANDOFF = { risco: 'Sinal de risco', pedido: 'A pessoa pediu para falar com alguém', clinico: 'Assunto clínico', financeiro: 'Financeiro', documentos: 'Documentos e relatórios', reclamacao: 'Reclamação', escopo: 'Fora do que o Zelo faz', menor: 'Atendimento de menor de idade', falha: 'Falha do provedor de IA', manual: 'A equipe respondeu pelo celular', outro: 'Outro' };
+export async function logHandoff(convId, category, urgent = false) { try { await q('INSERT INTO agent_handoffs (conversation_id, category, urgent) VALUES (?,?,?)', [convId || null, HANDOFF[category] ? category : 'outro', urgent ? 1 : 0]); } catch { /* sem painel */ } }
 // Depois de cada ferramenta: marca quando o Zelo ofereceu horários e quando agendou (para a retomada gentil)
 // e, no 1º agendamento de um paciente novo, envia os termos (TCLE e contrato) logo depois da confirmação.
 async function runTool(name, input, ctx) {
@@ -486,6 +490,8 @@ async function termsPlan(c, apptId) {
   return kinds.length || form ? { patient: p, kinds, form, apptId, titles: names.join(', ').replace(/, ([^,]*)$/, ' e $1') } : null;
 }
 async function sendTerms({ patient, kinds, form, apptId }) {
+  if (kinds.length) metric('termos');
+  if (form) metric('formulario');
   if (kinds.length) { const C = await import('./consent.js'); await C.sendLink(patient, kinds, null, { base: Tenancy.env('PUBLIC_URL') || '', email: true }); }
   if (form) { const I = await import('./intake.js'); await new Promise((ok) => setTimeout(ok, kinds.length ? 8000 : 0)); await I.sendLink(patient, form.id, null, { apptId }); }
 }
@@ -707,6 +713,7 @@ async function runTool0(name, input, ctx) {
       const x = conv.patient_id && await one('SELECT id FROM payments WHERE id = ? AND patient_id = ? AND paid_at IS NULL', [Number(input.pendencia_id), conv.patient_id]);
       if (!x) return { ok: false, erro: 'Valor não encontrado para este contato (ou já pago).' };
       const r = await WA.sendCharge(x.id, null);
+      if (r.ok) metric('pix');
       return r.ok ? { ok: true, observacao: 'Cobrança enviada em mensagens separadas (texto, Pix copia e cola e QR code). Não repita o código; só confirme em uma frase.' } : { ok: false, erro: r.error };
     }
     case 'transferir_para_humano': {
@@ -717,6 +724,7 @@ async function runTool0(name, input, ctx) {
       if (conv.patient_id) { const p = await one('SELECT owner_id FROM patients WHERE id = ?', [conv.patient_id]); if (p?.owner_id) targets.add(p.owner_id); }
       notify([...targets], { title: input.urgente ? '🚨 URGENTE — atendimento humano no WhatsApp' : '🙋 Atendimento humano solicitado', body: `${conv.contact_name || conv.phone}: ${String(input.motivo || '').slice(0, 120)}`, url: '/configuracoes/agente#conversas', tag: `conv-${conv.id}` });
       conv.status = 'humano';
+      logHandoff(conv.id, input.categoria || (input.urgente ? 'risco' : 'outro'), !!input.urgente);
       CRM.onHuman({ phone: conv.phone, reason: String(input.motivo || '').slice(0, 80) });
       import('./relay.js').then((R) => R.startHandoff(conv.id, input.motivo, !!input.urgente)).catch((e) => console.error('encaminhar ao atendimento:', e.message));
       return { ok: true, observacao: 'Conversa encaminhada. Diga à pessoa que a equipe vai responder por aqui assim que possível.' };
@@ -826,6 +834,7 @@ export async function followUpTick() {
     await q('UPDATE agent_conversations SET followup_at = NOW() WHERE id = ?', [conv.id]); // antes de enviar: nunca manda duas vezes
     const r = await WA.send({ phone: conv.phone, text, kind: 'agente', patient_id: conv.patient_id, delay: typingMs(text) });
     if (!r.ok) continue;
+    metric('retomada');
     let history = []; try { history = conv.messages_enc ? JSON.parse(decrypt(conv.messages_enc)) : []; } catch { history = []; }
     const last = history[history.length - 1]; // a API alterna usuário/atendente: junta à última fala do atendente
     if (last?.role === 'assistant') last.content = Array.isArray(last.content) ? [...last.content, { type: 'text', text }] : `${last.content || ''}\n\n${text}`;
@@ -909,6 +918,7 @@ export async function process_(convId) {
       if (account) await suspendClaude(reason); // problema da conta: suspende o Claude para todos os contatos
       const conv = await one('SELECT * FROM agent_conversations WHERE id = ?', [convId]);
       await q("UPDATE agent_conversations SET status = 'humano', human_reason = ?, human_until = DATE_ADD(NOW(), INTERVAL 2 HOUR) WHERE id = ?", [reason, convId]);
+      logHandoff(convId, 'falha');
       import('./relay.js').then((R) => R.startHandoff(convId, `Falha do atendente virtual: ${reason}`)).catch(() => {});
       await WA.send({ phone: conv.phone, text: 'Recebi sua mensagem! Alguém da equipe vai te responder por aqui em breve. 🙏', kind: 'agente', patient_id: conv.patient_id });
       const admins = (await q("SELECT id FROM users WHERE active = 1 AND role IN ('admin','secretaria')")).map((u) => u.id);
@@ -1079,6 +1089,8 @@ async function smartConverse(c, conv, history, dryRun, forceSecondary = false) {
 export async function humanTookOver(phone) {
   const c = await config();
   const key = WA.phoneKey(phone);
+  const cv = await one("SELECT id FROM agent_conversations WHERE phone_key = ? AND status = 'ativo'", [key]);
+  if (cv) logHandoff(cv.id, 'manual');
   await q("UPDATE agent_conversations SET status = 'humano', human_reason = 'Respondido manualmente pelo WhatsApp', human_until = DATE_ADD(NOW(), INTERVAL ? HOUR) WHERE phone_key = ?", [Number(c.pauseHours) || 12, key]);
 }
 

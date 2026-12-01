@@ -522,7 +522,7 @@ export async function handleWebhook(body) {
     // mensagem de voz: o Zelo transcreve e responde como se fosse texto
     if (!text && d.message?.audioMessage && agentOn && ag.voiceOn !== false) {
       const t = await transcribeVoice(c, ag, d).catch((e) => { console.error('áudio do WhatsApp:', e.message); return ''; });
-      if (t) text = `[Mensagem de voz] ${t}`;
+      if (t) { text = `[Mensagem de voz] ${t}`; Agent.metric('voz'); }
     }
     if (!text) {
       const kind = Object.keys(d.message || {}).find((k) => MEDIA[k]);

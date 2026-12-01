@@ -256,6 +256,16 @@ const SCHEMA = [
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX (card_id, id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Painel do Zelo: contadores do dia (mensagens de voz, Pix, termos, formulários, retomadas) e transferências para a equipe
+  `CREATE TABLE IF NOT EXISTS agent_events (day DATE NOT NULL, kind VARCHAR(16) NOT NULL, n INT NOT NULL DEFAULT 0, PRIMARY KEY (day, kind)) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS agent_handoffs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    conversation_id INT NULL,
+    category VARCHAR(20) NOT NULL DEFAULT 'outro',
+    urgent TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX (created_at)
+  ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS agent_usage (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     conversation_id INT NULL,

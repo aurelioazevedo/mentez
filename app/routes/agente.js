@@ -255,12 +255,76 @@ admin.post('/simular', express.json({ limit: '20kb' }), async (req, res) => {
 // =====================================================================
 export const team = router();
 
+// ---------- Painel do Zelo: o que o atendente fez no período ----------
+team.get('/painel', async (req, res) => {
+  const dias = [7, 30, 90].includes(int(req.query.dias)) ? int(req.query.dias) : 30;
+  const c = await Agent.config(); const nome = c.assistantName || 'Zelo';
+  const P = [dias];
+  const [conv, novos, booked, firsts, offered, conv2, hand, ev, fu, fuOk, cost, inbox, fora, seriesConv, seriesBook] = await Promise.all([
+    one('SELECT COUNT(*) n FROM agent_conversations WHERE last_inbound_at >= DATE_SUB(NOW(), INTERVAL ? DAY)', P),
+    one('SELECT COUNT(*) n FROM agent_conversations WHERE started_at >= DATE_SUB(NOW(), INTERVAL ? DAY)', P),
+    one("SELECT COUNT(*) n FROM appointments WHERE created_via = 'agente' AND created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)", P),
+    one("SELECT COUNT(*) n FROM appointments a WHERE a.created_via = 'agente' AND a.created_at >= DATE_SUB(NOW(), INTERVAL ? DAY) AND NOT EXISTS (SELECT 1 FROM appointments b WHERE b.patient_id = a.patient_id AND b.id < a.id)", P),
+    one('SELECT COUNT(*) n FROM agent_conversations WHERE offered_at >= DATE_SUB(NOW(), INTERVAL ? DAY)', P),
+    one('SELECT COUNT(*) n FROM agent_conversations WHERE offered_at >= DATE_SUB(NOW(), INTERVAL ? DAY) AND booked_at >= offered_at', P),
+    q('SELECT category, COUNT(*) n, SUM(urgent) u FROM agent_handoffs WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY) GROUP BY category ORDER BY n DESC', P),
+    q('SELECT kind, SUM(n) n FROM agent_events WHERE day >= DATE_SUB(CURDATE(), INTERVAL ? DAY) GROUP BY kind', P),
+    one('SELECT COUNT(*) n FROM agent_conversations WHERE followup_at >= DATE_SUB(NOW(), INTERVAL ? DAY)', P),
+    one('SELECT COUNT(*) n FROM agent_conversations WHERE followup_at >= DATE_SUB(NOW(), INTERVAL ? DAY) AND booked_at > followup_at', P),
+    one('SELECT COALESCE(SUM(cost_usd),0) usd, COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens),0) tok FROM agent_usage WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)', P),
+    one('SELECT COUNT(*) n FROM agent_inbox WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)', P),
+    one('SELECT COUNT(*) n FROM agent_inbox WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY) AND (HOUR(created_at) < 8 OR HOUR(created_at) >= 19 OR DAYOFWEEK(created_at) IN (1, 7))', P),
+    q(`SELECT ${dias > 30 ? 'YEARWEEK(last_inbound_at, 3)' : 'DATE(last_inbound_at)'} k, MIN(DATE(last_inbound_at)) d, COUNT(*) n FROM agent_conversations WHERE last_inbound_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY) GROUP BY k ORDER BY k`, P),
+    q(`SELECT ${dias > 30 ? 'YEARWEEK(created_at, 3)' : 'DATE(created_at)'} k, COUNT(*) n FROM appointments WHERE created_via = 'agente' AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY) GROUP BY k`, P),
+  ]);
+  const E = Object.fromEntries(ev.map((r) => [r.kind, Number(r.n)]));
+  const handTotal = hand.reduce((a, r) => a + Number(r.n), 0);
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+  const bookBy = Object.fromEntries(seriesBook.map((r) => [String(r.k), Number(r.n)]));
+  const series = seriesConv.map((r) => ({ d: r.d, conv: Number(r.n), book: bookBy[String(r.k)] || 0 }));
+  const max = Math.max(1, ...series.map((x) => x.conv));
+  const isAdmin = req.user.role === 'admin';
+  send(res, page(req, { title: `Painel do ${nome}`, active: 'agenda', body: html`
+    <header class="ph"><div><p class="eyebrow"><a href="/atendimento">Atendimento</a></p><h1>Painel do ${nome}</h1>
+      <p class="muted">O que o atendente virtual fez no WhatsApp nos últimos ${dias} dias.</p></div>
+      <div class="ph-actions"><nav class="seg">${[7, 30, 90].map((d) => html`<a class="${d === dias ? 'on' : ''}" href="/atendimento/painel?dias=${d}">${d} dias</a>`)}</nav></div></header>
+    <section class="kpis">
+      <div class="kpi"><span>Conversas atendidas</span><b>${conv.n}</b><small class="muted">${novos.n} contatos novos</small></div>
+      <div class="kpi"><span>Sessões marcadas pelo ${nome}</span><b>${booked.n}</b><small class="muted">${firsts.n} primeira(s) sessão(ões)</small></div>
+      <div class="kpi"><span>Conversão</span><b>${pct(conv2.n, offered.n)}</b><small class="muted">de quem viu horários, marcou</small></div>
+      <div class="kpi"><span>Fora do horário comercial</span><b>${pct(fora.n, inbox.n)}</b><small class="muted">das mensagens (noite e fim de semana)</small></div>
+    </section>
+    <div class="grid2">
+      <section class="card"><h2>Dia a dia</h2>
+        ${series.length ? html`<div class="zbars" role="img" aria-label="Conversas e sessões marcadas por ${dias > 30 ? 'semana' : 'dia'}">${series.map((x) => html`<div class="zbar" title="${new Date(x.d).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}: ${x.conv} conversa(s), ${x.book} sessão(ões)"><i style="height:${Math.round((x.conv / max) * 100)}%"></i><b style="height:${Math.round((x.book / max) * 100)}%"></b></div>`)}</div>
+          <p class="muted small"><span class="zleg zl1"></span> conversas · <span class="zleg zl2"></span> sessões marcadas ${dias > 30 ? '(por semana)' : '(por dia)'}</p>` : html`<p class="muted">Ainda sem conversas no período.</p>`}
+      </section>
+      <section class="card"><h2>O que mais o ${nome} fez</h2>
+        <ul class="zlist">
+          <li><span>Mensagens de voz entendidas</span><b>${E.voz || 0}</b></li>
+          <li><span>Pix e cobranças enviados</span><b>${E.pix || 0}</b></li>
+          <li><span>Termos enviados após o 1º agendamento</span><b>${E.termos || 0}</b></li>
+          <li><span>Formulários da 1ª consulta enviados</span><b>${E.formulario || 0}</b></li>
+          <li><span>Retomadas gentis</span><b>${fu.n}</b><small class="muted">${fuOk.n} viraram sessão</small></li>
+        </ul>
+        <p class="muted small">Voz, Pix, termos e formulários são contados desde a ativação do painel.</p>
+      </section>
+      <section class="card"><h2>Transferências para a equipe</h2>
+        ${handTotal ? html`<ul class="zlist">${hand.map((r) => html`<li><span>${Agent.HANDOFF[r.category] || r.category}${Number(r.u) ? html` <span class="badge b-falta">${r.u} urgente(s)</span>` : ''}</span><b>${r.n}</b></li>`)}</ul>
+          <p class="muted small">${handTotal} transferência(s) para a equipe no período. Transferir é o certo em risco, assunto clínico, reclamações e quando a pessoa pede.</p>` : html`<p class="muted">Nenhuma transferência registrada no período.</p>`}
+      </section>
+      ${isAdmin ? html`<section class="card"><h2>Custo de IA</h2>
+        <p class="zbig">US$ ${Number(cost.usd).toFixed(2)}</p><p class="muted small">${Number(cost.tok).toLocaleString('pt-BR')} tokens no Claude no período${booked.n ? ` · US$ ${(Number(cost.usd) / booked.n).toFixed(2)} por sessão marcada` : ''}. Provedores gratuitos (como a Groq no plano gratuito) não geram custo.</p>
+        <p><a class="link small" href="/configuracoes/agente">Configurar o atendente</a></p></section>` : ''}
+    </div>` }));
+});
+
 team.get('/', async (req, res) => {
   const rows = await q(`SELECT cv.*, p.name patient_name FROM agent_conversations cv LEFT JOIN patients p ON p.id = cv.patient_id
     WHERE cv.last_inbound_at IS NOT NULL ORDER BY cv.status = 'humano' DESC, cv.last_inbound_at DESC LIMIT 100`);
   send(res, page(req, {
     title: 'Atendimento', active: 'agenda',
-    body: html`<header class="ph"><div><p class="eyebrow">WhatsApp</p><h1>Conversas do atendente virtual</h1></div><div class="ph-actions"><a class="btn ghost" href="/agenda">Agenda</a></div></header>
+    body: html`<header class="ph"><div><p class="eyebrow">WhatsApp</p><h1>Conversas do atendente virtual</h1></div><div class="ph-actions"><a class="btn" href="/atendimento/painel">Painel do ${(await Agent.config()).assistantName || 'Zelo'}</a><a class="btn ghost" href="/agenda">Agenda</a></div></header>
     <section class="card flush" id="conversas">${rows.length ? html`<div class="tbl-wrap"><table class="tbl hover"><thead><tr><th>Contato</th><th>Situação</th><th>Última mensagem</th><th>Respostas</th></tr></thead>
       <tbody>${rows.map((cv) => html`<tr data-href="/atendimento/${cv.id}"><td><a href="/atendimento/${cv.id}"><b>${contactLabel(cv)}</b></a><small class="muted block">${cv.patient_id ? 'paciente' : 'novo contato'} · ${cv.phone}</small></td>
         <td>${cv.status === 'humano' ? html`<span class="badge b-falta">Aguardando humano</span><small class="muted block">${cv.human_reason || ''}</small>` : html`<span class="badge b-realizada">Atendente virtual</span>`}</td>
