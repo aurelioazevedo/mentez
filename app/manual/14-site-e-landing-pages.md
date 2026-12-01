@@ -1,0 +1,35 @@
+---
+titulo: Site, blog e landing pages
+resumo: Criar o site da clínica com modelos prontos, blog com IA, landing pages com formulário, domínio próprio e resultados.
+icone: globe
+ordem: 14
+publico: equipe
+atualizado: 2026-12-01
+palavras: site, página, layout, modelo, blog, artigo, landing page, formulário, domínio, seo, google, publicar, visitas, teste a/b, material gratuito, evento
+---
+# Site, blog e landing pages
+
+## Criar o site
+1. **Marketing → Site** ([abrir](/marketing/site)).
+2. Escolha um layout e um estilo; as cores e a identidade da clínica entram automaticamente (com contraste ajustado).
+3. Edite as seções: apresentação, sobre, como ajudo, abordagem, como funciona, atendimento, dúvidas, agendamento e contato.
+4. Envie fotos (são otimizadas sozinhas) e escreva o SEO (título e descrição para o Google).
+5. Clique em **Publicar**. O site fica em nome.bemestarmental.com.br ou no seu domínio.
+
+## Blog
+- Escreva ou peça um rascunho à IA; revise antes de publicar.
+- Cada artigo ganha página própria e entra no mapa do site para o Google.
+
+## Landing pages
+1. Em Marketing → Site → **Landing pages**, escolha um modelo (atendimento, material gratuito em PDF, evento com inscrição por Pix).
+2. O formulário cria um card no CRM e, se houver material, envia o PDF pelo WhatsApp.
+3. Use o **teste A/B de títulos** para descobrir o que converte mais.
+
+## Resultados
+Visitas, origem (Instagram, Google, WhatsApp), cliques em agendar e WhatsApp e versões publicadas ficam na aba **Resultados**.
+
+## Zelo no site
+Com o Zelo ligado e a opção do chat do site ativada, aparece o botão **Fale com Zelo** no canto da página.
+
+## Domínio próprio
+[Configurações → Domínio próprio](/configuracoes/dominio): cadastre o domínio e crie no DNS o registro indicado (A ou CNAME). Com Cloudflare, deixe o proxy desligado (nuvem cinza).

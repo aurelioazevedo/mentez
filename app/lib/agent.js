@@ -381,6 +381,12 @@ TOOLS.push(
     },
   },
   {
+    name: 'consultar_ajuda',
+    description: 'Consulta o guia do paciente da clínica (como entrar no app, confirmar/remarcar, pagar com Pix, recibos, termos, formulário de primeira consulta, teleconsulta). Use quando a pessoa tiver dúvida de como fazer algo; responda com suas palavras, curto.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, properties: { pergunta: { type: 'string' } }, required: ['pergunta'] },
+  },
+  {
     name: 'informar_whatsapp',
     description: 'Só no chat do site/portal: registra o número de WhatsApp (com DDD) que a pessoa digitou, para lembretes, termos e para a equipe falar com ela. Use antes de agendar, de entrar na lista de espera ou de transferir para a equipe.',
     strict: true,
@@ -524,6 +530,7 @@ async function runTool0(name, input, ctx) {
     return { ok: false, erro: 'Antes, peça que a pessoa digite o número de WhatsApp com DDD (para lembretes e termos) e use informar_whatsapp.' };
   }
   if (name === 'informar_whatsapp') return webPhone(input, ctx);
+  if (name === 'consultar_ajuda') { const Manual = await import('./manual.js'); const t = Manual.context(String(input.pergunta || ''), { audience: 'paciente', max: 1500, limit: 3 }); return t ? { ok: true, guia: t.replace(/\(\/ajuda\/[^)]*\)/g, '') } : { ok: false, erro: 'Nada no guia sobre isso. Se for algo da clínica, use as informações da clínica ou transfira.' }; }
   const { c, conv } = ctx;
   switch (name) {
     case 'consultar_horarios': {

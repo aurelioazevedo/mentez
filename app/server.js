@@ -11,6 +11,7 @@ import * as Modules from './lib/modules.js';
 import { FEATURES, HELPBOT } from './lib/html.js';
 import * as Billing from './lib/billing.js';
 import * as HelpBot from './lib/helpbot.js';
+import { ajuda } from './routes/ajuda.js';
 import { ROLES } from './lib/perm.js';
 import { referralSettings } from './routes/referral.js';
 import { support } from './routes/support.js';
@@ -299,6 +300,7 @@ app.use('/configuracoes/identidade', requirePerm('usuarios'), brandSettings);
 app.use('/configuracoes/assinatura', subscriptionSettings);
 app.use('/configuracoes/indicacao', referralSettings);
 app.use('/suporte', support);
+app.use('/ajuda', ajuda); // base de conhecimento (manual) com busca e primeiros passos
 app.use('/configuracoes/dominio', requirePerm('usuarios'), domainSettings);
 app.use('/configuracoes/google', requirePerm('usuarios'), googleAdmin);
 app.use('/configuracoes/whatsapp', requirePerm('usuarios'), waAdmin);

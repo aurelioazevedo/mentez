@@ -10,6 +10,7 @@ import { forUser as notesFor } from '../lib/notes.js';
 import * as W from '../lib/whatsapp.js';
 import * as Evolution from '../lib/evolution.js';
 import * as Briefing from '../lib/briefing.js';
+import { homeCard as stepsCard } from './ajuda.js';
 import { isClinician } from '../lib/perm.js';
 import { raw } from '../lib/html.js';
 
@@ -187,6 +188,7 @@ r.get('/', async (req, res) => {
     <header class="ph dash-h"><div><h1>Dashboard</h1><p class="muted">Bem-vind${u.title === 'Dr.' ? 'o' : 'a'} de volta, ${u.name.split(' ')[0]}! Veja o que acontece hoje.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/agenda/nova">${icon('agenda')} Nova sessão</a>${can(u, 'cadastro') ? html`<a class="btn" href="/pacientes/novo">${icon('pacientes')} Cadastrar paciente</a>` : ''}</div></header>
 
+    ${await stepsCard(req).catch((e) => { console.error('primeiros passos:', e.message); return ''; })}
     ${seuDia}
     ${waCard}
     <div class="dash">

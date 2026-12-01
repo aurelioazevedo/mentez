@@ -1,0 +1,28 @@
+---
+titulo: Guia do paciente
+resumo: Respostas para pacientes: entrar no app, confirmar ou remarcar, pagar com Pix, termos, pré-anamnese e teleconsulta.
+icone: user
+ordem: 30
+publico: paciente
+atualizado: 2026-12-01
+palavras: paciente, app, entrar, código, confirmar sessão, remarcar, cancelar, pix, pagar, recibo, termo, formulário, pré-anamnese, teleconsulta, link, câmera, microfone, sala de espera
+---
+# Guia do paciente
+
+## Entrar no app da clínica
+Acesse o endereço da clínica seguido de /paciente e informe o WhatsApp cadastrado: chega um código por WhatsApp. Também dá para entrar pelo link que a clínica envia. No celular, dá para instalar como aplicativo em "Adicionar à tela inicial".
+
+## Confirmar, remarcar ou cancelar
+Responda ao lembrete do WhatsApp (confirmar, remarcar ou cancelar) ou use o app. Remarcações e cancelamentos seguem o prazo combinado com a clínica.
+
+## Pagar com Pix
+A cobrança chega pelo WhatsApp com o Pix copia e cola e o QR code. No app, os pagamentos em aberto ficam em "Pagamentos". O recibo fica disponível depois da confirmação.
+
+## Termos e formulário de primeira consulta
+Os links chegam pelo WhatsApp. O termo é lido e aceito no celular. O formulário de primeira consulta pode ser salvo como rascunho e enviado depois; as respostas são sigilosas e só o profissional vê.
+
+## Teleconsulta
+O link da sessão on-line chega no lembrete e aparece no app. Entre alguns minutos antes, permita câmera e microfone e, de preferência, use fones. Na sala própria da clínica, você fica na sala de espera até o profissional liberar.
+
+## Em crise
+Em caso de crise ou emergência, ligue 188 (CVV, 24 horas, gratuito) ou 192 (SAMU).

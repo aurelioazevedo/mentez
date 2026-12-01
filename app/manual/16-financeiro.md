@@ -1,0 +1,43 @@
+---
+titulo: Financeiro
+resumo: Recebimentos dos pacientes, contas, pacotes, cobrança online com Pix e boleto, conciliação, acertos com profissionais, recibos e nota fiscal.
+icone: wallet
+ordem: 16
+publico: equipe
+atualizado: 2026-12-01
+palavras: financeiro, pagamento, receber, pix, boleto, cartão, cobrança, recibo, receita saúde, nota fiscal, nfs-e, pacote, conciliação, extrato, repasse, acerto, despesa, conta a pagar, fluxo de caixa, inadimplência
+---
+# Financeiro
+
+## Abas
+**Visão geral** (resultado dos últimos 6 meses, fluxo de caixa previsto, contas vencendo e pacientes em atraso) · **Pacientes** (recebimentos) · **Contas** (a pagar e a receber, contas fixas) · **Conciliação** · **Pacotes** · **Acertos** · **Relatórios** · **Notas fiscais** · **Convênios** · **Configurar**.
+O psicólogo vê **Minhas finanças**; a administração vê a clínica toda.
+
+## Receber de um paciente
+1. Ao finalizar a sessão, registre o pagamento (Pix, dinheiro, cartão, transferência) ou deixe em aberto.
+2. Para dar baixa depois: **Financeiro → Pacientes** ([abrir](/financeiro/receber)) → o lançamento → **Receber**.
+
+## Emitir recibo
+1. **Financeiro → Pacientes** → o pagamento recebido → **Recibo**.
+2. O recibo sai com a identidade da clínica, CPF do paciente e do profissional, pronto para o **Receita Saúde**.
+3. Envie pelo WhatsApp ou baixe o PDF. O paciente também encontra os recibos no app.
+
+## Cobrança com Pix
+- Chave Pix da clínica em **Financeiro → Configurar**: a cobrança sai com Pix copia e cola e QR code.
+- Cobrança online (Asaas ou Mercado Pago) em [Configurações → Cobrança online](/configuracoes/cobranca): Pix, boleto e cartão com **baixa automática** quando o paciente paga.
+- Lembrete de pagamento pendente pelo WhatsApp em [Recepção e atendimento](/configuracoes/atendimento).
+
+## Pacotes
+**Financeiro → Pacotes**: venda de pacotes de sessões com saldo que baixa a cada sessão realizada.
+
+## Contas e despesas
+**Financeiro → Contas**: contas a pagar e a receber, contas fixas mensais, anexos (comprovantes).
+
+## Conciliação bancária
+**Financeiro → Conciliação**: importe o extrato do banco (OFX/CSV) e confira os lançamentos.
+
+## Acertos com profissionais
+**Financeiro → Acertos**: repasse por percentual ou valor fixo por profissional, com o fechamento do período.
+
+## Nota fiscal (NFS-e)
+[Configurações → Nota fiscal](/configuracoes/nfse): emissão pelo Asaas, automática ao receber, em lote ou uma a uma, com envio ao paciente. Precisa do CNPJ da clínica. Profissional autônomo configura a sua em [Minha conta → Nota fiscal](/conta/fiscal/nfse).

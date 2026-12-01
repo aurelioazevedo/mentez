@@ -2268,3 +2268,9 @@ document.querySelectorAll('select[data-patient-combo]').forEach((sel) => {
   sel.form?.addEventListener('submit', (e) => { if (!sel.value) { e.preventDefault(); e.stopImmediatePropagation(); inp.setCustomValidity('Escolha o paciente na lista (ou cadastre um novo).'); inp.reportValidity(); } }, true);
   if (sel.value) inp.value = sel.selectedOptions[0]?.textContent.trim() || '';
 });
+
+// Primeiros passos no Início: dispensar o cartão (lembra neste navegador por 1 ano)
+document.querySelectorAll('[data-pp-off]').forEach((b) => b.addEventListener('click', () => {
+  document.cookie = 'pp_off=1; path=/; max-age=31536000; SameSite=Lax';
+  b.closest('.pp-card')?.remove();
+}));

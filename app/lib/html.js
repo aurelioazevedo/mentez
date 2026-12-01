@@ -173,7 +173,7 @@ export function page(req, { title, active = '', body, flash = '', live = null })
     <div class="tactions">
       <button type="button" class="tinstall" data-install hidden title="Instalar o sistema como aplicativo neste aparelho">${icon('baixar')}<span class="ti-long">Instalar aplicativo</span><span class="ti-short">Instalar</span></button>
       <button type="button" class="ticon" data-theme-toggle title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro"><span class="theme-ico-moon">${icon('lua')}</span><span class="theme-ico-sun">${icon('sol')}</span></button>
-      ${Tenancy.multi() && HELPBOT.on ? html`<button type="button" class="ticon" data-hb-open title="Ajuda — Assistente Mentez" aria-label="Abrir a ajuda (Assistente Mentez)">${icon('ajuda')}</button>` : ''}
+      ${Tenancy.multi() && HELPBOT.on ? html`<button type="button" class="ticon" data-hb-open title="Ajuda — Zelo e base de conhecimento" aria-label="Abrir a ajuda (Zelo)">${icon('ajuda')}</button>` : u ? html`<a class="ticon" href="/ajuda" title="Ajuda — base de conhecimento" aria-label="Ajuda">${icon('ajuda')}</a>` : ''}
       ${can(u, 'usuarios') ? html`<a class="ticon ${active === 'config' ? 'on' : ''}" href="/configuracoes" title="Configurações" aria-label="Configurações">${icon('config')}</a>` : ''}
       <details class="tnotes">
         <summary class="ticon" title="Notificações" aria-label="Notificações${notes.count ? ` (${notes.count})` : ''}">${icon('sino')}${notes.count ? html`<i class="tbadge">${notes.count > 9 ? '9+' : notes.count}</i>` : ''}</summary>
@@ -211,14 +211,14 @@ ${u ? html`<div class="inst-banner" data-install-banner hidden role="region" ari
 </form></dialog>` : ''}
 ${u && Tenancy.multi() && HELPBOT.on ? html`<div class="hb${/(?:^|;\s*)hb_seen=1/.test(req?.headers?.cookie || '') ? ' mini' : ''}" data-helpbot>
   <button type="button" class="hb-fab" data-hb-open aria-label="Abrir o assistente de ajuda" aria-expanded="false"><img src="/static/img/mentez/assistente.png" alt="" width="64" height="64"><img class="hb-q" src="/static/img/mentez/assistente-mini.png" alt="" width="36" height="36"><span class="hb-tip">Precisa de ajuda?</span></button>
-  <section class="hb-panel" role="dialog" aria-label="Assistente Mentez" hidden>
-    <header><img class="hb-av" src="/static/img/mentez/assistente-rosto.png" alt="" width="40" height="40"><div><b>Assistente Mentez</b><small>Tire dúvidas e aprenda a usar o sistema</small></div><button type="button" class="hb-x" data-hb-close aria-label="Fechar">×</button></header>
+  <section class="hb-panel" role="dialog" aria-label="Zelo, ajuda da Mentez" hidden>
+    <header><img class="hb-av" src="/static/img/mentez/assistente-rosto.png" alt="" width="40" height="40"><div><b>Zelo · Ajuda</b><small>Tire dúvidas e aprenda a usar o sistema</small></div><button type="button" class="hb-x" data-hb-close aria-label="Fechar">×</button></header>
     <div class="hb-log" data-hb-log aria-live="polite">
-      <div class="hb-msg bot">Olá, ${(u.name || '').split(' ')[0]}! Sou o assistente da Mentez. Posso explicar qualquer parte do sistema e mostrar o caminho. O que você quer fazer?</div>
+      <div class="hb-msg bot">Olá, ${(u.name || '').split(' ')[0]}! Sou o Zelo, da Mentez. Explico qualquer parte do sistema com base no manual e mostro o caminho. O que você quer fazer?</div>
       <div class="hb-sugs" data-hb-sugs>${['Como agendar uma sessão recorrente?', 'Como conectar o WhatsApp?', 'Como enviar um exercício?', 'Como emitir um recibo?', 'Como ligar o app do paciente?'].map((q) => html`<button type="button" data-hb-q>${q}</button>`)}</div>
     </div>
     <form class="hb-form" data-hb-form><textarea name="q" rows="1" maxlength="1500" placeholder="Escreva sua dúvida…" aria-label="Sua dúvida" required></textarea><button class="hb-send" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
-    <p class="hb-note">Respostas geradas por IA. Não escreva dados de pacientes. Precisa da equipe? <a href="/suporte/novo">Abrir chamado</a></p>
+    <p class="hb-note"><a href="/ajuda">Base de conhecimento</a> · Respostas geradas por IA. Não escreva dados de pacientes. Precisa da equipe? <a href="/suporte/novo">Abrir chamado</a></p>
   </section>
 </div>` : ''}
 ${ui !== 'lateral' ? raw('<div class="glass-tip" aria-hidden="true"></div>') : ''}
