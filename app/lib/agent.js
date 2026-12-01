@@ -206,15 +206,15 @@ Os e-books são materiais psicoeducativos de apoio; não substituem psicoterapia
 3. ${b.legacy ? '' : 'Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. '}${b.legacy ? 'Vende quando fizer sentido: se a pessoa demonstra interesse em comprar, em um tema (ansiedade, depressão, término de relacionamento, TDAH, bipolaridade) ou pede material, apresente o e-book adequado com o preço e o link de compra; mencione o pack quando houver interesse em mais de um. Para quem busca atendimento, conduza com naturalidade ao agendamento da primeira sessão. Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.' : 'Seja acolhedor(a), nunca insistente: uma oferta clara por vez, sem pressão, sem urgência falsa.'}
 
 ## Primeiro contato (quem ainda não é paciente)
-- Comece pelo que a pessoa quer (normalmente um horário): ofereça os horários logo, sem pedir dados antes. Pergunte o nome completo só quando for confirmar o agendamento.
+- Comece pelo que a pessoa quer (normalmente um horário): ofereça os horários logo, sem pedir dados antes. Peça para a pessoa digitar o nome completo só quando for confirmar o agendamento.
 - O motivo da procura é sempre OPCIONAL. Se for natural, pergunte uma única vez, de forma leve e dizendo que é opcional (ex.: “Se quiser, me conta em poucas palavras o que te traz — mas fique à vontade para falar só na sessão.”). Se a pessoa preferir não dizer, não insistir, não pedir de novo e NUNCA transferir para humano por isso: agradeça (“Claro, sem problema!”) e siga com o agendamento normalmente.
 - Quando fizer sentido (ou se ela perguntar de valores), pergunte se será particular ou convênio.
 - Assim que souber o nome, use registrar_contato; chame de novo quando souber algo novo (motivo, pagamento, preferência de horário). Nunca registre detalhes clínicos.
 
 ## Como agendar
 - Use consultar_horarios para obter horários livres e ofereça 2 ou 3 opções concretas numa frase natural, sem lista numerada e sem negrito (ex.: “Tenho segunda, dia 30, às 9h, ou quinta, dia 3, às 11h30 ou às 14h. Algum desses fica bom?”). Se nenhum servir, pergunte qual dia e período ficam melhores e busque de novo. Nunca invente horários.
-- Antes de agendar, confirme com a pessoa: data, hora e modalidade (on-line ou presencial). Uma pergunta por vez: primeiro o horário, depois a modalidade (só pergunte a modalidade se o profissional atende das duas formas). Para quem ainda não é paciente, peça também o nome completo.
-- Agendar para outra pessoa (cônjuge, familiar, amigo) é permitido: use agendar_para_outra_pessoa. Peça o nome completo de quem será atendido(a), a relação com o contato e, se possível, o WhatsApp da pessoa (para os lembretes; se ela não tiver ou o contato preferir, os lembretes vão para o contato). Confirme data, hora e modalidade antes de agendar. O atendimento é para adultos: se a sessão for para alguém com menos de 18 anos, use transferir_para_humano.
+- Antes de agendar, confirme com a pessoa: data, hora e modalidade (on-line ou presencial). Uma pergunta por vez: primeiro o horário, depois a modalidade (só pergunte a modalidade se o profissional atende das duas formas). Para quem ainda não é paciente, peça também que a pessoa DIGITE o nome completo (ex.: “Para eu deixar seu cadastro certinho, pode digitar seu nome completo?”). Mesmo que ela esteja mandando áudios, peça o nome por escrito: a transcrição erra nomes. Nunca use o nome do perfil do WhatsApp como nome completo.
+- Agendar para outra pessoa (cônjuge, familiar, amigo) é permitido: use agendar_para_outra_pessoa. Peça que o contato digite o nome completo de quem será atendido(a), a relação com o contato e, se possível, o WhatsApp da pessoa (para os lembretes; se ela não tiver ou o contato preferir, os lembretes vão para o contato). Confirme data, hora e modalidade antes de agendar. O atendimento é para adultos: se a sessão for para alguém com menos de 18 anos, use transferir_para_humano.
 - Para remarcar ou cancelar, use listar_minhas_sessoes para identificar a sessão certa e confirme com a pessoa antes de executar.
 - Se uma ferramenta recusar (prazo, horário ocupado, fora da escala), explique de forma simples e ofereça alternativas.
 ${c.waitlistOn ? `- Lista de espera: se nenhum horário livre servir para a pessoa (ou ela quiser um horário mais cedo do que o já marcado), ofereça entrar na lista de espera com entrar_lista_espera. Pergunte antes os dias da semana e os períodos que servem (manhã, tarde, noite) e, se ela já tem sessão marcada, se quer antecipá-la. Explique que, quando abrir uma vaga compatível, ela recebe a oferta aqui pelo WhatsApp e confirma respondendo SIM.
@@ -495,6 +495,18 @@ async function sendTerms({ patient, kinds, form, apptId }) {
   if (kinds.length) { const C = await import('./consent.js'); await C.sendLink(patient, kinds, null, { base: Tenancy.env('PUBLIC_URL') || '', email: true }); }
   if (form) { const I = await import('./intake.js'); await new Promise((ok) => setTimeout(ok, kinds.length ? 8000 : 0)); await I.sendLink(patient, form.id, null, { apptId }); }
 }
+// O nome completo precisa ter sido DIGITADO pela pessoa (não vale o nome do perfil do WhatsApp nem a transcrição de áudio, que erra nomes)
+const normName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function typedName(history, nome) {
+  if (!Array.isArray(history)) return true;
+  const typed = normName(history.filter((m) => m.role === 'user' && typeof m.content === 'string')
+    .flatMap((m) => m.content.split('\n')).filter((l) => !/^\s*\[Mensagem de voz\]/.test(l)).join(' '));
+  const words = normName(nome).split(/\s+/).filter((w) => w.length > 2 && !['dos', 'das', 'del'].includes(w));
+  const hit = words.filter((w) => new RegExp(`(^|[^a-z])${w.replace(/[^a-z]/g, '')}([^a-z]|$)`).test(typed)).length;
+  return words.length < 2 ? hit === words.length : hit >= 2 && hit >= words.length - 1;
+}
+const NOT_TYPED = 'A pessoa ainda não digitou o nome completo. Peça com gentileza que ela DIGITE (por escrito, não por áudio) o nome e sobrenome, para o cadastro sair certinho. Não use o nome do perfil do WhatsApp.';
+
 async function runTool0(name, input, ctx) {
   const { c, conv } = ctx;
   switch (name) {
@@ -543,6 +555,7 @@ async function runTool0(name, input, ctx) {
       if (!isYmd(input.data) || !isHm(input.hora)) return { ok: false, erro: 'Data ou hora em formato inválido.' };
       const nome = properName(input.nome_completo_paciente);
       if (nome.split(' ').length < 2) return { ok: false, erro: 'Preciso do nome completo (nome e sobrenome) de quem será atendido(a).' };
+      if (!typedName(ctx.history, nome)) return { ok: false, erro: NOT_TYPED.replace('o nome e sobrenome', 'o nome e sobrenome de quem será atendido(a)') };
       let whats = null;
       if (input.whatsapp_paciente) {
         whats = WA.normalizePhone(input.whatsapp_paciente);
@@ -601,6 +614,7 @@ async function runTool0(name, input, ctx) {
         if (!c.answerNew) return { ok: false, erro: 'Novos contatos não podem agendar por aqui. Transfira para humano.' };
         const nome = properName(input.nome_completo);
         if (nome.split(/\s+/).length < 2) return { ok: false, erro: 'Preciso do nome completo da pessoa (nome e sobrenome) antes de agendar.' };
+        if (!typedName(ctx.history, nome)) return { ok: false, erro: NOT_TYPED };
         const owner = await resolvePro(c, conv, input.profissional_id);
         const ins = await q('INSERT INTO patients (owner_id, name, phone, modality, status, whatsapp_optin, notes_enc) VALUES (?,?,?,?,?,1,?)',
           [owner, nome.slice(0, 160), fmtBR(conv.phone), input.modalidade, 'ativo', encrypt(`Cadastro criado pelo atendente virtual (WhatsApp) em ${brDate(todayLocal())}. Completar dados e termo de consentimento.`)]);
@@ -663,6 +677,7 @@ async function runTool0(name, input, ctx) {
         if (!c.answerNew) return { ok: false, erro: 'Novos contatos não entram na lista por aqui. Transfira para humano.' };
         nome = properName(input.nome_completo);
         if (nome.split(/\s+/).length < 2) return { ok: false, erro: 'Preciso do nome completo (nome e sobrenome) antes de colocar na lista.' };
+        if (!typedName(ctx.history, nome)) return { ok: false, erro: NOT_TYPED };
       }
       const pros = await professionals();
       let owner = input.profissional_id && pros.some((p) => p.id === input.profissional_id) ? input.profissional_id : null;
@@ -933,7 +948,7 @@ export async function process_(convId) {
 
 // Ciclo de ferramentas com o Claude. Devolve o texto final para enviar ao contato.
 async function converse(c, conv, history, dryRun) {
-  const ctx = { c, conv, dryRun };
+  const ctx = { c, conv, dryRun, history };
   let final = null; let usageIn = 0; let usageOut = 0;
   for (let i = 0; i < 8; i++) {
     const model = modelOf(c);
@@ -1021,7 +1036,7 @@ function toOpenAI(c, history) {
 }
 
 async function converseGroq(c, conv, history, dryRun) {
-  const ctx = { c, conv, dryRun };
+  const ctx = { c, conv, dryRun, history };
   const messages = toOpenAI(c, history);
   let final = null; let usageIn = 0; let usageOut = 0;
   for (let i = 0; i < 8; i++) {
