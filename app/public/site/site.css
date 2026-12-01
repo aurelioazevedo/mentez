@@ -536,6 +536,7 @@ body:not(.is-dark) .header--ondark:not(.is-scrolled) .nav a, body:not(.is-dark) 
 .article__title { margin: .3rem 0 1rem; font-size: clamp(2rem, 1.3rem + 2.8vw, 3.4rem); }
 .article__lead { font-size: 1.25rem; color: var(--muted); }
 .article__cover { margin: 1.5rem 0 2rem; } .article__cover img { width: 100%; border-radius: 18px; }
+.article__credit { margin-top: .5rem; font-size: .8rem; color: var(--muted); text-align: right; } .article__credit a { color: inherit; }
 .article__body { font-size: 1.12rem; line-height: 1.8; }
 .article__body h2 { font-family: var(--serif); font-size: 1.7rem; margin: 2.2rem 0 .8rem; line-height: 1.2; }
 .article__body h3, .article__body h4 { font-size: 1.25rem; margin: 1.8rem 0 .6rem; }

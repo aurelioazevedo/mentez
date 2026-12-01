@@ -9,6 +9,7 @@ import * as Blog from '../lib/bemblog.js';
 import * as Audio from '../lib/bemaudio.js';
 import * as ZW from '../lib/zeloweb.js';
 import * as BB from '../lib/bembilling.js';
+import * as BI from '../lib/bemimages.js';
 import { md, readingMinutes } from '../lib/siteblog.js';
 import { html, raw, esc, VERSION } from '../lib/html.js';
 
@@ -36,13 +37,13 @@ const initials = (n) => String(n || '').replace(/^(dra?\.?|psic\.?)\s+/i, '').sp
 const avatar = (p, cls = 'av') => (p.photo_v ? html`<img class="${cls}" src="${photoUrl(p)}" alt="Foto de ${p.name}" width="320" height="320" loading="lazy" decoding="async">` : html`<span class="${cls} av--ph" aria-hidden="true">${initials(p.name)}</span>`);
 const where = (p) => [p.presencial && p.city ? `${p.city} - ${p.uf}` : '', p.online ? 'On-line' : ''].filter(Boolean).join(' · ');
 
-function shell(req, { title, desc = '', body, canonical = null, noindex = false, ld = null, active = '', zelo = '' }) {
+function shell(req, { title, desc = '', body, canonical = null, noindex = false, ld = null, active = '', zelo = '', image = '' }) {
   const host = `https://${String(req.hostname || '').replace(/:\d+$/, '')}`;
   const me = Dir.sessionOf(req);
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>${desc ? `<meta name="description" content="${esc(desc)}">` : ''}
 ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(host + (canonical ?? req.path))}">`}
-<meta property="og:title" content="${esc(title)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${B}">${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
+<meta property="og:title" content="${esc(title)}">${image ? `<meta property="og:image" content="${esc(host + image)}"><meta name="twitter:card" content="summary_large_image">` : ''}<meta property="og:type" content="website"><meta property="og:site_name" content="${B}">${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
 <meta name="theme-color" content="#071936"><link rel="icon" href="/static/bem/icone.svg" type="image/svg+xml">
 <link rel="preload" href="/static/bem/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/bem/fonts/fraunces-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -259,7 +260,7 @@ router.get('/', async (req, res, next) => {
       <li><b>2</b><h3>Compare</h3><p>Veja a abordagem, os temas, os valores e os horários livres.</p></li>
       <li><b>3</b><h3>Agende</h3><p>Marque direto com o profissional, pelo site dele ou pelo WhatsApp.</p></li></ol></div></section>
     ${cities.length ? html`<section class="sec sec--alt"><div class="wrap"><h2>Cidades</h2><p class="chips">${cities.slice(0, 30).map((c) => html`<a href="/psicologos/${c.city_slug}">${c.city} - ${c.uf}</a>`)}<a href="/psicologos/online">On-line (todo o Brasil)</a></p></div></section>` : ''}
-    ${posts.length ? html`<section class="sec"><div class="wrap"><div class="sec__head"><h2>Do blog</h2><a href="/blog">Ver todos os artigos</a></div><div class="posts">${posts.map(postCard)}</div></div></section>` : ''}
+    ${posts.length && (await withImgs(posts)) ? html`<section class="sec"><div class="wrap"><div class="sec__head"><h2>Do blog</h2><a href="/blog">Ver todos os artigos</a></div><div class="posts">${posts.map(postCard)}</div></div></section>` : ''}
     <section class="band"><div class="wrap band__in"><div><p class="eyebrow">Para profissionais</p><h2>Você é psicóloga ou psicólogo?</h2><p>Crie seu perfil grátis, receba pacientes e, se quiser, tenha agenda on-line, teleconsulta e prontuário com a Mentez.</p></div>
       <p><a class="btn btn--lg btn--light" href="/para-profissionais">Conheça os planos</a></p></div></section>
     <section class="sec"><div class="wrap crisis"><b>Precisa de ajuda agora?</b> Em crise ou emergência, ligue <a href="tel:188">188</a> (CVV, 24 horas, gratuito) ou <a href="tel:192">192</a> (SAMU).</div></section>`;
@@ -272,14 +273,17 @@ router.get('/', async (req, res, next) => {
 const COVERS = ['#03756F,#047A74', '#5B3FCF,#7356E0', '#1E3663,#3A5A99', '#9E3A60,#B54B72', '#8A4F0E,#A35E15', '#1F6E45,#2A8452']; // texto branco com contraste ≥ 4,5:1
 const coverOf = (tema) => COVERS[[...String(tema)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COVERS.length];
 const dateBR = (d) => new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
-const postCard = (p) => html`<article class="post"><a class="post__cover" href="/blog/${p.slug}" style="--g:${coverOf(p.tema)}" tabindex="-1" aria-hidden="true"><span>${Blog.TEMAS[p.tema] || ''}</span></a>
+const postCard = (p) => html`<article class="post"><a class="post__cover${p.img ? ' post__cover--img' : ''}" href="/blog/${p.slug}" style="--g:${coverOf(p.tema)}" tabindex="-1" aria-hidden="true">${p.img ? html`<img class="post__img" src="/blog/img/${p.id}-s.webp?v=${p.img.v}" alt="" width="480" height="${Math.round(480 * p.img.h / p.img.w)}" loading="lazy" decoding="async">` : ''}<span>${Blog.TEMAS[p.tema] || ''}</span></a>
   <div class="post__body"><p class="post__meta"><a href="/blog/tema/${p.tema}">${Blog.TEMAS[p.tema] || ''}</a>${p.len ? ` · ${Math.max(1, Math.round(p.len / 1150))} min de leitura` : ''}</p>
   <h3><a href="/blog/${p.slug}">${p.title}</a></h3>${p.excerpt ? html`<p>${p.excerpt}</p>` : ''}</div></article>`;
+// junta a foto (se houver) a cada artigo da lista
+async function withImgs(posts) { const m = await BI.infoMany(posts.map((p) => p.id).filter(Boolean)).catch(() => new Map()); for (const p of posts) p.img = m.get(p.id) || null; return posts; }
 const PER_PAGE = 12;
 async function blogList(req, res, tema) {
   const page = Math.max(1, Math.min(500, Number(req.query.pagina) || 1));
   const [posts, total, temas] = await Promise.all([Blog.published({ tema, limit: PER_PAGE, offset: (page - 1) * PER_PAGE }), Blog.countPublished(tema), Blog.temasLive()]);
   if (page > 1 && !posts.length) return null;
+  await withImgs(posts);
   const pages = Math.ceil(total / PER_PAGE); const base = tema ? `/blog/tema/${tema}` : '/blog';
   const label = tema ? Blog.TEMAS[tema] : '';
   const body = html`<section class="phero"><div class="wrap"><p class="eyebrow">Blog</p><h1>${tema ? label : 'Saúde mental, sem complicação'}</h1>
@@ -302,6 +306,9 @@ function faqOf(body) {
   }
   return out.filter((x) => x.q && x.a).slice(0, 6);
 }
+router.get(/^\/blog\/img\/(\d+)-(s|b)\.webp$/, async (req, res, next) => {
+  try { const r = await BI.data(Number(req.params[0]), req.params[1] === 's' ? 'small' : 'big'); if (!r) return next(); res.set({ 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }).type('image/webp').send(r.d); } catch (e) { next(e); }
+});
 router.get('/blog/:slug/audio.mp3', async (req, res, next) => {
   try { const p = await Blog.bySlug(req.params.slug); const a = p && await Audio.audioData(p.id); if (!a) return next(); Audio.sendMp3(req, res, a.mp3, a.hash); } catch (e) { next(e); }
 });
@@ -319,7 +326,8 @@ router.get('/blog/:slug', async (req, res, next) => {
   try {
     const p = await Blog.bySlug(req.params.slug); if (!p) return next();
     const temaDir = Dir.TEMAS[p.tema] ? p.tema : '';
-    const [rel, found] = await Promise.all([Blog.related(p, 3), Dir.search({ tema: temaDir, online: true }, { limit: 3 })]);
+    const [rel, found, img] = await Promise.all([Blog.related(p, 3).then(withImgs), Dir.search({ tema: temaDir, online: true }, { limit: 3 }), BI.infoOf(p.id).catch(() => null)]);
+    const credit = BI.creditOf(img);
     const pros = [...found.sponsored, ...found.organic].slice(0, 3);
     const temaTxt = temaDir ? Dir.TEMAS[temaDir].toLowerCase() : '';
     const find = temaDir ? `/psicologos/online/${temaDir}` : '/psicologos';
@@ -347,11 +355,13 @@ router.get('/blog/:slug', async (req, res, next) => {
         <p class="post__meta">Equipe ${B} · ${dateBR(p.pub)} · ${readingMinutes(p.body)} min de leitura</p>
         ${player ? html`<div class="listen"><button class="listen__btn" type="button" data-listen>${ico('play')}<span>Ouvir este artigo</span><small>${minutes} min</small></button><small class="listen__ai">Narração gerada por IA · voz ${Audio.VOICE_NAME}</small></div>
           <script src="/static/bem/player.js?v=${VERSION}" defer></script><script type="application/json" id="audio-data">${raw(JSON.stringify(player).replace(/</g, '\\u003c'))}</script>` : ''}</div></header>
+      ${img ? html`<figure class="wrap article__hero"><img src="/blog/img/${p.id}-b.webp?v=${img.v}" srcset="/blog/img/${p.id}-s.webp?v=${img.v} 480w, /blog/img/${p.id}-b.webp?v=${img.v} ${img.w}w" sizes="(min-width: 1100px) 1040px, 94vw" alt="${img.alt || ''}" width="${img.w}" height="${img.h}" fetchpriority="high" decoding="async">
+        ${credit?.text ? html`<figcaption>${credit.url && /^https:\/\//.test(credit.url) ? html`<a href="${credit.url}" target="_blank" rel="noopener nofollow">${credit.text}</a>` : credit.text}</figcaption>` : ''}</figure>` : ''}
       <div class="wrap article__grid"><div class="article__body prose" data-read>${raw(artHtml)}
           <p class="note" data-skip-read><b>Conteúdo informativo.</b> Este artigo não substitui a avaliação de um profissional de saúde mental. Em crise ou emergência, ligue <a href="tel:188">188</a> (CVV, 24 horas, gratuito) ou <a href="tel:192">192</a> (SAMU).</p></div>
         <div class="article__side">${cta}</div></div></article>
       ${rel.length ? html`<section class="sec sec--alt"><div class="wrap"><h2>Leia também</h2><div class="posts">${rel.map(postCard)}</div></div></section>` : ''}`;
-    return send(res, shell(req, { title: `${p.title} | ${B}`, desc: p.seo || p.excerpt || '', body, active: 'blog', canonical: `/blog/${p.slug}`, ld }));
+    return send(res, shell(req, { title: `${p.title} | ${B}`, desc: p.seo || p.excerpt || '', body, active: 'blog', canonical: `/blog/${p.slug}`, image: img ? `/blog/img/${p.id}-b.webp?v=${img.v}` : '', ld }));
   } catch (e) { next(e); }
 });
 

@@ -335,7 +335,21 @@ export async function upload(buf, name = '') {
   const short = Math.min(info.width, info.height);
   return { id: r.insertId, kind: 'img', w: info.width, h: info.height, warn: short < 700 ? 'A imagem é pequena e pode ficar desfocada em telas grandes. Se tiver, envie uma versão maior (de preferência com 1600 px ou mais).' : '' };
 }
-export const mediaList = () => q('SELECT id, kind, name, alt, w, h, fx, fy, v, bytes, orig_bytes, created_at FROM site_media ORDER BY id DESC');
+export const mediaList = () => q('SELECT id, kind, name, alt, credit, w, h, fx, fy, v, bytes, orig_bytes, created_at FROM site_media ORDER BY id DESC');
+// Foto de banco de imagens grátis (Pexels, Pixabay, Openverse): baixa uma vez, grava leve (WebP) e guarda o crédito
+export async function addStock(item) {
+  const Stock = await import('./stock.js');
+  const key = Stock.keyOf(item).slice(0, 60);
+  const has = await one('SELECT id FROM site_media WHERE src_key = ?', [key]);
+  if (has) return has.id;
+  const n = (await one('SELECT COUNT(*) n FROM site_media'))?.n || 0;
+  if (n >= MAX_MEDIA) throw new Error(`A biblioteca tem o limite de ${MAX_MEDIA} imagens. Apague as que não usa para trazer outras.`);
+  const img = await Stock.fetchImage(item);
+  const r = await q("INSERT INTO site_media (kind, name, alt, mime, w, h, bytes, orig_bytes, data, credit, src_key) VALUES ('img', ?, ?, 'image/webp', ?, ?, ?, ?, ?, ?, ?)",
+    [String(item.alt || 'Foto do banco de imagens').slice(0, 160), String(item.alt || '').slice(0, 300), img.w, img.h, img.bytes, img.orig, img.data, Stock.creditJson(item), key]);
+  cache.clear();
+  return r.insertId;
+}
 export const mediaInfo = (id) => one('SELECT id, kind, name, alt, w, h, fx, fy, v, bytes FROM site_media WHERE id = ?', [id]);
 export async function mediaUpdate(id, { alt, fx, fy }) {
   const cur = await mediaInfo(id); if (!cur) return;

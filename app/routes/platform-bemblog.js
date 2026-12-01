@@ -3,6 +3,8 @@ import * as Blog from '../lib/bemblog.js';
 import * as Audio from '../lib/bemaudio.js';
 import * as Dir from '../lib/directory.js';
 import * as Agent from '../lib/agent.js';
+import * as Stock from '../lib/stock.js';
+import * as BI from '../lib/bemimages.js';
 import { md } from '../lib/siteblog.js';
 import { html, raw } from '../lib/html.js';
 import { send } from '../lib/router.js';
@@ -63,6 +65,15 @@ export function mount(handle, { need, layout, log }) {
             ${c.key ? html`<label class="fld check span2"><input type="checkbox" name="clearKey" value="1"><span>Apagar a chave salva</span></label>` : ''}
             <div class="span2 actions"><button class="btn">Salvar</button></div></form>
           <p class="muted small">A chave fica cifrada no banco e não aparece de novo. Horários: ${c.perWeek} por semana, de segunda a sexta (9h, depois 15h, 12h, 18h…, horário de Brasília).</p></section>
+        ${await (async () => { const sc = await Stock.config(); return html`<section class="card"><h2>Imagens dos artigos</h2>
+          <p class="muted small">Fotos grátis para uso comercial, escolhidas sozinhas pelo tema (sem repetir) e gravadas leves em WebP (capa de 1200 px e miniatura de 480 px, em geral 60 a 150 KB por artigo). Valem também para os blogs das clínicas.</p>
+          <form method="post" action="${P}/imagens" class="form-grid">
+            <label class="fld"><span>Chave do Pexels ${sc.pexels ? html`<small class="muted">· salva</small>` : ''}</span><input name="pexels" type="password" autocomplete="off" placeholder="${sc.pexels ? 'Deixe em branco para manter' : 'pexels.com/api (grátis)'}"></label>
+            <label class="fld"><span>Chave do Pixabay ${sc.pixabay ? html`<small class="muted">· salva</small>` : ''}</span><input name="pixabay" type="password" autocomplete="off" placeholder="${sc.pixabay ? 'Deixe em branco para manter' : 'pixabay.com/api/docs (grátis)'}"></label>
+            <label class="fld check"><input type="checkbox" name="openverse" value="1" ${sc.openverse ? raw('checked') : ''}><span>Usar também o Openverse (não precisa de chave; mostra o crédito e a licença)</span></label>
+            <label class="fld check"><input type="checkbox" name="auto" value="1" ${sc.auto ? raw('checked') : ''}><span>Escolher a foto sozinho para cada artigo</span></label>
+            ${sc.pexels ? html`<label class="fld check"><input type="checkbox" name="pexels_clear" value="1"><span>Apagar a chave do Pexels</span></label>` : ''}${sc.pixabay ? html`<label class="fld check"><input type="checkbox" name="pixabay_clear" value="1"><span>Apagar a chave do Pixabay</span></label>` : ''}
+            <div class="span2 actions"><button class="btn">Salvar</button></div></form></section>`; })()}
       </div>
       <nav class="tabs">${tabs.map(([k, l]) => html`<a href="${P}${k ? `?st=${k}` : ''}" class="${f === k ? 'on' : ''}">${l}${k && n[k] ? ` (${n[k]})` : ''}</a>`)}</nav>
       <section class="card flush">${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
@@ -80,6 +91,33 @@ export function mount(handle, { need, layout, log }) {
       res.flash('Configuração salva.');
     } catch (e) { res.flash(e.message, 'err'); }
     res.redirect(P);
+  });
+  handle.post(`${P}/imagens`, need, async (req, res) => {
+    try { await Stock.saveConfig(req.body); await log(req, 'bem-blog-imagens', null, ''); res.flash('Bancos de imagens salvos. Os artigos sem foto recebem uma nos próximos minutos.'); } catch (e) { res.flash(e.message, 'err'); }
+    res.redirect(P);
+  });
+  handle.get(`${P}/stock/thumb`, need, (req, res) => Stock.thumbProxy(req, res));
+  handle.get(`${P}/:id/img.webp`, need, async (req, res, next) => { const r = await BI.data(Number(req.params.id), req.query.s ? 'small' : 'big'); if (!r) return next(); res.set('Cache-Control', 'private, max-age=60').type('image/webp').send(r.d); });
+  handle.get(`${P}/:id/imagens`, need, async (req, res, next) => {
+    const p = await Blog.byId(Number(req.params.id)); if (!p) return next();
+    const on = await Stock.ready(); const qv = String(req.query.q || '').trim().slice(0, 80) || Stock.queryFor(p.title, p.tema);
+    const items = on ? await Stock.search(qv, { per: 10 }) : [];
+    send(res, layout(req, 'Foto do artigo', html`<header class="ph"><div><p class="eyebrow"><a href="${P}/${p.id}">${p.title}</a></p><h1>Escolher a foto</h1></div></header>
+      <section class="card stack"><form method="get" class="kb-search" role="search"><input name="q" value="${qv}" maxlength="80" aria-label="Buscar fotos"><button class="btn">Buscar</button></form>
+        <p class="muted small">Termos em inglês trazem mais resultados. Evite fotos de sofrimento explícito; prefira imagens calmas e acolhedoras.</p>
+        ${!on ? html`<p class="flash warn">Ligue ao menos um banco de imagens na página do Blog.</p>` : items.length ? html`<div class="stock-grid">${items.map((it) => html`<form method="post" action="${P}/${p.id}/imagens" class="stock-it"><input type="hidden" name="it" value="${Stock.pack(it)}">
+          <button title="Usar esta foto"><img src="${Stock.thumbUrl(`${P}/stock/thumb`, it)}" alt="${it.alt}" loading="lazy"></button><small>${Stock.creditOf(it)}</small></form>`)}</div>` : html`<p class="muted">Nada encontrado. Tente outras palavras.</p>`}
+        <div class="actions"><a class="btn ghost" href="${P}/${p.id}">Voltar</a></div></section>`));
+  });
+  handle.post(`${P}/:id/imagens`, need, async (req, res, next) => {
+    const id = Number(req.params.id); const p = await Blog.byId(id); if (!p) return next();
+    try {
+      if (req.body.acao === 'remover') { await BI.remove(id); res.flash('Foto removida.'); }
+      else if (req.body.acao === 'auto') { const it = await BI.auto(p); res.flash(it ? 'Foto escolhida automaticamente.' : 'Nenhuma foto encontrada.', it ? 'ok' : 'warn'); }
+      else { const it = Stock.unpack(req.body.it); if (!it) throw new Error('Foto inválida.'); await BI.setFromItem(id, it); res.flash('Foto escolhida.'); }
+      await log(req, 'bem-blog-foto', null, String(id));
+    } catch (e) { res.flash(e.message, 'err'); }
+    res.redirect(`${P}/${id}`);
   });
   handle.post(`${P}/pauta`, need, async (req, res) => {
     const ok = Blog.generatePauta(Number(req.body.n) || 100);
@@ -120,6 +158,11 @@ export function mount(handle, { need, layout, log }) {
         ${p.status !== 'gerando' ? html`<form method="post" action="${P}/${p.id}/escrever" ${p.body ? raw('data-confirm="Escrever de novo? O texto atual será substituído."') : ''}><button class="btn ghost">${p.body ? 'Escrever de novo com IA' : 'Escrever com IA'}</button></form>` : ''}
         <form method="post" action="${P}/${p.id}/apagar" data-confirm="Apagar este artigo?"><button class="btn ghost danger">Apagar</button></form>
       </div>
+      ${await (async () => { const im = await BI.infoOf(p.id).catch(() => null); const cr = BI.creditOf(im);
+        return html`<section class="card bb-img"><h2>Foto do artigo</h2>${im ? html`<img src="${P}/${p.id}/img.webp?v=${im.v}" alt="${im.alt || ''}" width="${im.w}" height="${im.h}"><p class="muted small">${cr?.text || ''} · ${Math.round(im.bytes / 1024)} KB (capa + miniatura, WebP)</p>` : html`<p class="muted small">Sem foto ainda. ${(await Stock.ready()) ? 'Os artigos prontos recebem uma sozinhos em alguns minutos, ou escolha abaixo.' : 'Ligue um banco de imagens na página do Blog.'}</p>`}
+          <div class="actions"><a class="btn btn-sm" href="${P}/${p.id}/imagens">${im ? 'Trocar a foto' : 'Escolher a foto'}</a>
+            <form method="post" action="${P}/${p.id}/imagens"><button class="btn ghost btn-sm" name="acao" value="auto">Escolher sozinho</button></form>
+            ${im ? html`<form method="post" action="${P}/${p.id}/imagens"><button class="btn ghost btn-sm" name="acao" value="remover">Remover</button></form>` : ''}</div></section>`; })()}
       ${await (async () => { const a = await Audio.audioOf(p.id); const fresh = a && (await Audio.audioFresh(p));
         return html`<section class="card"><h2>Áudio do artigo</h2>${fresh ? html`<p class="muted small">Voz ${Audio.VOICE_NAME} · ${Math.round(Number(a.duration) / 60)} min ${Math.round(Number(a.duration) % 60)} s · gerado em ${new Date(a.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p><audio controls preload="none" src="${P}/${p.id}/audio.mp3?v=${a.hash.slice(0, 8)}" style="width:100%"></audio>`
           : html`<p class="muted small">${['fila', 'publicado'].includes(p.status) ? (a ? 'O texto mudou: o áudio novo entra na fila e é gerado sozinho (alguns minutos).' : 'Na fila: o áudio é gerado sozinho em alguns minutos (cerca de 1 minuto de processamento por minuto de áudio).') : 'O áudio é gerado quando o artigo for aprovado.'}${Audio.queue.busy ? ` Gerando agora: ${Audio.queue.current}.` : ''}${Audio.queue.error ? ` ${Audio.queue.error}` : ''}</p>`}

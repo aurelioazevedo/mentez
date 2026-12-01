@@ -25,6 +25,7 @@ export async function save(id, b, userId) {
   Sites.cache.clear();
   return byId(id);
 }
+export async function setCover(id, mediaId) { await q('UPDATE site_posts SET cover = ? WHERE id = ?', [mediaId || null, id]); Sites.cache.clear(); }
 export async function remove(id) { await q('DELETE FROM site_posts WHERE id = ?', [id]); Sites.cache.clear(); }
 
 // Markdown básico e seguro: parágrafos, ## subtítulos, listas (- e 1.), > citação, **negrito**, *itálico*, [link](https://…)

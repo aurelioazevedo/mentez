@@ -6,11 +6,12 @@ import * as D from '../lib/domains.js';
 import * as Sites from '../lib/sites.js';
 import * as R from '../lib/siterender.js';
 import { context, siteHeaders, sendMedia, clinicBase } from './sitepub.js';
-import { audit } from '../lib/db.js';
+import { audit, q } from '../lib/db.js';
 import * as Lead from '../lib/sitelead.js';
 import * as Blog from '../lib/siteblog.js';
 import * as SAI from '../lib/siteai.js';
 import * as Import from '../lib/siteimport.js';
+import * as Stock from '../lib/stock.js';
 import { page, html, raw, brDateTime, VERSION } from '../lib/html.js';
 import { router, send, str } from '../lib/router.js';
 
@@ -406,7 +407,8 @@ const postForm = async (req, p) => {
     <section class="card stack">
       <label class="fld"><span>Título</span><input name="title" value="${p.title || ''}" maxlength="160" required></label>
       <label class="fld"><span>Resumo <small class="muted">(aparece na lista de artigos e ao compartilhar)</small></span><textarea name="excerpt" rows="2" maxlength="300">${p.excerpt || ''}</textarea></label>
-      <div class="fld"><span>Imagem de capa</span>${imgSelect('cover', p.cover, media)}</div>
+      <div class="fld"><span>Imagem de capa</span>${imgSelect('cover', p.cover, media)}
+        ${p.id ? html`<a class="chip" href="${B}/blog/${p.id}/imagens">🔎 Buscar foto grátis (Pexels, Pixabay, Openverse)</a>` : html`<small class="muted">Salve o rascunho para buscar uma foto grátis; ao publicar sem capa, escolhemos uma automaticamente.</small>`}</div>
       <label class="fld"><span>Texto</span><textarea name="body" rows="22" class="site-post__body">${p.body || ''}</textarea></label>
       <p class="muted small">Formatação: linha em branco separa parágrafos · <code>## Subtítulo</code> · <code>- item de lista</code> · <code>**negrito**</code> · <code>*itálico*</code> · <code>&gt; citação</code> · <code>[texto do link](https://…)</code></p>
     </section>
@@ -441,6 +443,7 @@ admin.post('/blog/ia', async (req, res) => {
   if (!r.ok) return res.flash(r.error || 'Não foi possível escrever agora.', 'err').redirect(`${B}/blog`);
   const p = await Blog.save(null, { title: r.title, excerpt: r.excerpt, seo: r.seo, body: r.body, status: 'rascunho' }, req.user.id);
   await audit(req, 'site-blog-ia', String(p.id));
+  await autoCover(p).catch((e) => console.error('capa automática:', e.message));
   res.flash(`Rascunho escrito pela IA. Revise com atenção antes de publicar${r.risks?.length ? ` (atenção: ${r.risks.join(', ')})` : ''}.`, r.risks?.length ? 'warn' : 'ok').redirect(`${B}/blog/${p.id}`);
 });
 admin.get('/blog/novo', async (req, res) => send(res, await shell(req, 'blog', 'Novo artigo', await postForm(req, { status: 'rascunho' }))));
@@ -450,7 +453,41 @@ admin.get('/blog/:id', async (req, res, next) => {
 });
 admin.post('/blog/:id', async (req, res) => {
   const id = req.params.id === 'novo' ? null : Number(req.params.id);
-  try { const p = await Blog.save(id, req.body, req.user.id); await audit(req, 'site-blog-salvar', String(p.id)); res.flash(p.status === 'publicado' ? 'Artigo publicado.' : 'Rascunho salvo.').redirect(`${B}/blog/${p.id}`); } catch (e) { res.flash(e.message, 'err').redirect(id ? `${B}/blog/${id}` : `${B}/blog/novo`); }
+  try { const p = await Blog.save(id, req.body, req.user.id); await audit(req, 'site-blog-salvar', String(p.id)); if (p.status === 'publicado' && !p.cover) await autoCover(p).catch((e) => console.error('capa automática:', e.message)); res.flash(p.status === 'publicado' ? 'Artigo publicado.' : 'Rascunho salvo.').redirect(`${B}/blog/${p.id}`); } catch (e) { res.flash(e.message, 'err').redirect(id ? `${B}/blog/${id}` : `${B}/blog/novo`); }
+});
+// Capa automática: primeira foto do banco de imagens ligada ao tema do título (se os bancos estiverem ligados)
+async function autoCover(p) {
+  if (!p?.id || p.cover || !(await Stock.config()).auto || !(await Stock.ready())) return null;
+  const used = new Set((await q("SELECT src_key FROM site_media WHERE src_key IS NOT NULL")).map((m) => m.src_key));
+  let it = null; let first = null;
+  for (let page = 1; page <= 3 && !it; page++) { const items = await Stock.search(Stock.queryFor(p.title), { per: 10, page }); if (!items.length) break; first = first || items[0]; it = items.find((x) => !used.has(Stock.keyOf(x))) || null; }
+  it = it || first;
+  if (!it) return null;
+  const mid = await Sites.addStock(it);
+  await Blog.setCover(p.id, mid);
+  return mid;
+}
+admin.get('/stock/thumb', (req, res) => Stock.thumbProxy(req, res));
+// Escolher a foto: busca nos bancos grátis e importa a escolhida para a biblioteca do site
+admin.get('/blog/:id/imagens', async (req, res, next) => {
+  const p = await Blog.byId(Number(req.params.id)); if (!p) return next();
+  const on = await Stock.ready();
+  const qv = str(req.query.q, 80) || Stock.queryFor(p.title);
+  const items = on ? await Stock.search(qv, { per: 10 }) : [];
+  send(res, await shell(req, 'blog', 'Foto de capa', html`
+    <section class="card stack"><p class="muted">Artigo: <b>${p.title}</b></p>
+      <form method="get" class="kb-search" role="search"><input name="q" value="${qv}" maxlength="80" aria-label="Buscar fotos" placeholder="Ex.: calma natureza, conversa, café"><button class="btn">Buscar</button></form>
+      <p class="muted small">Fotos grátis para uso comercial. Termos em inglês costumam trazer mais resultados. A foto escolhida é reduzida e gravada em formato leve (WebP), com o crédito do autor no artigo.</p>
+      ${!on ? html`<p class="flash warn">Os bancos de imagens não estão ligados. Fale com o suporte da Mentez.</p>` : items.length ? html`<div class="stock-grid">${items.map((it) => html`<form method="post" action="${B}/blog/${p.id}/imagens" class="stock-it"><input type="hidden" name="it" value="${Stock.pack(it)}">
+          <button title="Usar esta foto"><img src="${Stock.thumbUrl(`${B}/stock/thumb`, it)}" alt="${it.alt}" loading="lazy"></button><small>${Stock.creditOf(it)}</small></form>`)}</div>` : html`<p class="muted">Nenhuma foto encontrada. Tente outras palavras.</p>`}
+      <div class="actions"><a class="btn ghost" href="${B}/blog/${p.id}">Voltar ao artigo</a></div></section>`));
+});
+admin.post('/blog/:id/imagens', async (req, res, next) => {
+  const p = await Blog.byId(Number(req.params.id)); if (!p) return next();
+  const it = Stock.unpack(req.body.it);
+  if (!it) return res.flash('Foto inválida.', 'err').redirect(`${B}/blog/${p.id}/imagens`);
+  try { const mid = await Sites.addStock(it); await Blog.setCover(p.id, mid); await audit(req, 'site-blog-foto', String(p.id)); res.flash('Foto de capa escolhida.').redirect(`${B}/blog/${p.id}`); }
+  catch (e) { res.flash(e.message, 'err').redirect(`${B}/blog/${p.id}/imagens`); }
 });
 admin.post('/blog/:id/apagar', async (req, res) => { await Blog.remove(Number(req.params.id)); await audit(req, 'site-blog-apagar', req.params.id); res.flash('Artigo apagado.').redirect(`${B}/blog`); });
 admin.get('/blog/:id/previa', async (req, res, next) => {

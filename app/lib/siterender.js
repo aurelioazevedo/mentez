@@ -20,6 +20,12 @@ const ico = (k, cls = 'i') => raw(`<svg class="${cls}" viewBox="0 0 32 32" aria-
 const ASPECT_WH = { '16x9': [1600, 900], '3x2': [1500, 1000], '4x5': [1200, 1500], '1x1': [1200, 1200] };
 
 // ctx: { b (marca), base (endereço do sistema da clínica), wa, media(id, v, aspect, w), mediaMap, siteUrl, preview, t }
+// crédito da foto de banco de imagens (autor e banco, com link)
+function creditHtml(c) {
+  let o = null; try { o = c ? JSON.parse(c) : null; } catch { o = null; }
+  if (!o?.text) return '';
+  return `<figcaption class="article__credit">${o.url && /^https:\/\//.test(o.url) ? `<a href="${esc(o.url)}" target="_blank" rel="noopener nofollow">${esc(o.text)}</a>` : esc(o.text)}</figcaption>`;
+}
 export function render(site, ctx) {
   const { b } = ctx;
   const L = Sites.LAYOUTS[site.layout] || Sites.LAYOUTS.editorial;
@@ -309,7 +315,7 @@ export function blogPost(p, related, ctx, md, extra = '') {
       <p class="eyebrow">${dateBR(p.published_at)} · ${Math.max(1, Math.round(String(p.body || '').split(/\s+/).length / 200))} min de leitura</p>
       <h1 class="h1 article__title">${p.title}</h1>
       ${p.excerpt ? html`<p class="article__lead">${p.excerpt}</p>` : ''}
-      ${m ? raw(`<figure class="article__cover"><img src="${ctx.media(m.id, m.v, '16x9', 1080)}" srcset="${[768, 1080, 1600].map((w) => `${ctx.media(m.id, m.v, '16x9', w)} ${w}w`).join(', ')}" sizes="(min-width: 900px) 760px, 92vw" alt="${esc(m.alt || '')}" width="1600" height="900" fetchpriority="high"></figure>`) : ''}
+      ${m ? raw(`<figure class="article__cover"><img src="${ctx.media(m.id, m.v, '16x9', 1080)}" srcset="${[768, 1080, 1600].map((w) => `${ctx.media(m.id, m.v, '16x9', w)} ${w}w`).join(', ')}" sizes="(min-width: 900px) 760px, 92vw" alt="${esc(m.alt || '')}" width="1600" height="900" fetchpriority="high">${creditHtml(m.credit)}</figure>`) : ''}
       <div class="article__body">${raw(md(p.body))}</div>
       <aside class="article__cta"><p><b>Precisa conversar sobre isso?</b> O acompanhamento psicológico ajuda a entender o que você sente e a encontrar caminhos.</p>
         <p class="article__btns">${ctx.bookingOn ? html`<a class="btn" href="/#agendamento">Agendar consulta${ico('arrow', 'i btn__i')}</a>` : ''}${waUrl ? html`<a class="btn btn--ghost" href="${waUrl}" target="_blank" rel="noopener">${ico('wa', 'i btn__i')}Falar no WhatsApp</a>` : ''}</p></aside>

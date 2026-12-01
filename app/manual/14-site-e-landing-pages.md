@@ -20,6 +20,12 @@ palavras: site, página, layout, modelo, blog, artigo, landing page, formulário
 - Escreva ou peça um rascunho à IA; revise antes de publicar.
 - Cada artigo ganha página própria e entra no mapa do site para o Google.
 
+## Foto de capa grátis
+- O rascunho escrito pela IA e o artigo publicado sem capa recebem uma foto automaticamente, ligada ao tema do título (sem repetir fotos já usadas).
+- Para escolher: no artigo, clique em **🔎 Buscar foto grátis**, pesquise (termos em inglês trazem mais resultados) e clique na foto. Ela entra na biblioteca do site e vira a capa.
+- As fotos vêm de bancos grátis para uso comercial (Pexels, Pixabay e Openverse). O crédito do autor aparece embaixo da capa.
+- A foto é gravada em formato leve (WebP, até 1600 px): em geral 40 a 80 KB, menos da metade de um JPG comum.
+
 ## Landing pages
 1. Em Marketing → Site → **Landing pages**, escolha um modelo (atendimento, material gratuito em PDF, evento com inscrição por Pix).
 2. O formulário cria um card no CRM e, se houver material, envia o PDF pelo WhatsApp.

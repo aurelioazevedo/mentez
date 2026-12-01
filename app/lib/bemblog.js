@@ -113,7 +113,7 @@ export const published = ({ tema = null, limit = 12, offset = 0 } = {}) => T.pq(
   WHERE (${LIVE}) ${tema ? 'AND tema = ?' : ''} ORDER BY COALESCE(published_at, publish_at) DESC, id DESC LIMIT ? OFFSET ?`, tema ? [tema, limit, offset] : [limit, offset]);
 export const countPublished = async (tema = null) => Number((await T.pone(`SELECT COUNT(*) n FROM bem_posts WHERE (${LIVE}) ${tema ? 'AND tema = ?' : ''}`, tema ? [tema] : []))?.n || 0);
 export const bySlug = (slug) => T.pone(`SELECT *, COALESCE(published_at, publish_at) pub FROM bem_posts WHERE slug = ? AND (${LIVE})`, [slug]);
-export const related = (p, n = 3) => T.pq(`SELECT slug, title, tema, excerpt FROM bem_posts WHERE (${LIVE}) AND id <> ? ORDER BY tema = ? DESC, COALESCE(published_at, publish_at) DESC LIMIT ?`, [p.id, p.tema, n]);
+export const related = (p, n = 3) => T.pq(`SELECT id, slug, title, tema, excerpt FROM bem_posts WHERE (${LIVE}) AND id <> ? ORDER BY tema = ? DESC, COALESCE(published_at, publish_at) DESC LIMIT ?`, [p.id, p.tema, n]);
 export const temasLive = async () => (await T.pq(`SELECT tema, COUNT(*) n FROM bem_posts WHERE (${LIVE}) GROUP BY tema ORDER BY n DESC`)).filter((r) => TEMAS[r.tema]);
 
 async function freeSlug(title, id = 0) {

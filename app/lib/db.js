@@ -1514,6 +1514,8 @@ const COLUMNS = [
   ['agent_conversations', 'offered_at', 'DATETIME NULL'], // Zelo: última vez que ofereceu horários
   ['agent_conversations', 'booked_at', 'DATETIME NULL'], // Zelo: último agendamento feito na conversa
   ['agent_conversations', 'followup_at', 'DATETIME NULL'], // Zelo: retomada enviada a quem não fechou
+  ['site_media', 'credit', 'TEXT NULL'], // crédito da foto de banco de imagens (autor, banco e link)
+  ['site_media', 'src_key', 'VARCHAR(60) NULL'], // origem no banco de imagens (evita baixar a mesma foto duas vezes)
   ['agent_conversations', 'channel', "VARCHAR(8) NOT NULL DEFAULT 'wa'"], // Zelo: wa (WhatsApp) ou web (chat do site/portal)
   ['agent_conversations', 'web_key', 'CHAR(16) NULL UNIQUE'], // chave do navegador no chat da web
   ['agent_conversations', 'pro_hint', 'INT NULL'], // profissional do perfil de onde a pessoa veio
