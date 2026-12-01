@@ -17,9 +17,18 @@ O [bemestarmental.com.br](https://bemestarmental.com.br) é o portal da Mentez o
 3. Escolha se o botão de agendar abre seu agendamento on-line e se mostra o WhatsApp.
 4. Publique. Os próximos horários livres aparecem no perfil, direto da sua escala.
 
-## CRP verificado e destaque
-- O selo **CRP verificado** aparece depois da conferência do registro.
-- Planos de destaque (Bronze, Prata) colocam o perfil mais acima nas buscas; alguns planos da Mentez já incluem.
+## CRP verificado
+O selo **CRP verificado** aparece depois da conferência do registro pela equipe.
+
+## Planos de destaque e cobrança automática
+- **Bronze** (R$ 29/mês), **Prata** (R$ 59/mês) e **Ouro** (R$ 99/mês) dão mais peso na busca, selo no perfil e, a partir do Prata, vitrine na página inicial e cidades/temas extras. O Ouro aparece no topo como “Patrocinado”, em rodízio.
+- Os planos Profissional e Clínica da Mentez já incluem Bronze e Prata.
+1. Em **Meu perfil** (bemestarmental.com.br/meu-perfil), no cartão **Destaque**, escolha o plano.
+2. Confira os dados de cobrança e clique em **Ir para o pagamento**: abre o ambiente seguro do Mercado Pago (cartão ou saldo) ou do Asaas (Pix, boleto ou cartão).
+3. O destaque liga sozinho quando o pagamento é confirmado e renova todo mês.
+4. Para trocar de plano, escolha outro: a assinatura anterior é encerrada.
+5. **Cancelar assinatura** no mesmo cartão encerra a cobrança; o destaque fica até o fim do período pago.
+Pagamento recusado ou em atraso aparece no cartão com o botão **Pagar agora**; sem pagamento, o destaque vence sozinho.
 
 ## Zelo no perfil
 Com o Zelo ligado (e o chat da web ativado), visitantes conversam com ele no seu perfil, veem seus horários e marcam a primeira sessão.

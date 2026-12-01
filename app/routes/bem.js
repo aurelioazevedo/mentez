@@ -8,6 +8,7 @@ import * as Lead from '../lib/sitelead.js';
 import * as Blog from '../lib/bemblog.js';
 import * as Audio from '../lib/bemaudio.js';
 import * as ZW from '../lib/zeloweb.js';
+import * as BB from '../lib/bembilling.js';
 import { md, readingMinutes } from '../lib/siteblog.js';
 import { html, raw, esc, VERSION } from '../lib/html.js';
 
@@ -388,7 +389,7 @@ router.get('/para-profissionais', (req, res) => {
       <details><summary>O ${B} cobra comissão das sessões?</summary><p>Não. O paciente agenda e paga direto com você. Os planos de destaque têm valor fixo por mês, sem fidelidade.</p></details>
       <details><summary>Quanto tempo leva para o perfil aparecer?</summary><p>A equipe confere o CRP no cadastro do Conselho em até 2 dias úteis. Depois disso, o perfil aparece na busca com o selo de verificado.</p></details>
       <details><summary>Atendo on-line. Preciso de algo a mais?</summary><p>Sim: para atender on-line, o Conselho Federal de Psicologia exige o cadastro e-Psi. Marque no seu perfil que você tem o cadastro.</p></details>
-      <details><summary>Como o destaque é cobrado?</summary><p>Depois que você escolhe o plano, a equipe envia a cobrança por Pix. Clientes da Mentez nos planos Profissional e Clínica já têm Bronze ou Prata incluídos.</p></details>
+      <details><summary>Como o destaque é cobrado?</summary><p>Por assinatura mensal automática: você escolhe o plano em Meu perfil, paga no ambiente seguro do provedor e o destaque é ligado assim que o pagamento é confirmado. Cancele quando quiser; o destaque fica até o fim do período pago. Clientes da Mentez nos planos Profissional e Clínica já têm Bronze ou Prata incluídos.</p></details>
       <details><summary>Os destaques passam na frente de todo mundo?</summary><p>Não. O destaque dá mais peso, mas a relevância do perfil continua contando. O topo da busca tem no máximo 3 perfis Ouro, em rodízio e marcados como “Patrocinado”.</p></details>
     </div></section>`;
   return send(res, shell(req, { title: `Para psicólogos: perfil grátis e planos de destaque | ${B}`, desc: 'Crie seu perfil grátis, seja encontrado por novos pacientes e tenha agenda on-line com a Mentez. Destaques Bronze, Prata e Ouro, sem comissão.', body, active: 'pro', canonical: '/para-profissionais' }));
@@ -473,12 +474,12 @@ const chk = (name, dict, sel) => html`<div class="pick">${Object.entries(dict).m
 router.get('/meu-perfil', async (req, res, next) => {
   try {
     const p = await mine(req); if (!p) return res.redirect(302, '/entrar');
-    const tier = await Dir.tierOf(p); const st = await Dir.statsOf(p.id);
+    await BB.migrate(); const tier = await Dir.tierOf(p); const st = await Dir.statsOf(p.id); const billOn = !!(await BB.available().catch(() => null));
     const status = { pendente: 'Aguardando a conferência do CRP: ainda não aparece na busca.', ativo: 'No ar: aparece na busca.', oculto: 'Oculto: não aparece na busca.', suspenso: 'Suspenso pela equipe.' }[p.status] || p.status;
     const body = html`<section class="sec"><div class="wrap me">
       <header class="me__head"><div><p class="eyebrow">Meu perfil</p><h1>${p.name}</h1><p class="me__status me__status--${p.status}">${status}</p></div>
         <div class="me__acts">${p.status === 'ativo' ? html`<a class="btn btn--line" href="/p/${p.slug}" target="_blank" rel="noopener">Ver meu perfil público</a>` : ''}<form method="post" action="/sair"><button class="btn btn--line">Sair</button></form></div></header>
-      ${req.query.ok ? html`<p class="ok-box">${req.query.ok === 'foto' ? 'Foto atualizada.' : req.query.ok === 'plano' ? 'Pedido recebido! A equipe envia a cobrança por Pix em breve.' : 'Perfil salvo.'}</p>` : ''}
+      ${req.query.ok ? html`<p class="ok-box">${req.query.ok === 'foto' ? 'Foto atualizada.' : req.query.ok === 'plano' ? 'Pedido recebido! A equipe envia a cobrança por Pix em breve.' : req.query.ok === 'pagamento' ? 'Obrigado! O destaque é ligado sozinho assim que o pagamento for confirmado (Pix e cartão: em minutos; boleto: até 3 dias úteis).' : req.query.ok === 'cancelado' ? 'Assinatura cancelada. O destaque continua até o fim do período já pago.' : 'Perfil salvo.'}</p>` : ''}
       ${req.query.erro ? html`<p class="err">${String(req.query.erro).slice(0, 200)}</p>` : ''}
       <div class="me__grid">
         <form method="post" action="/meu-perfil" class="formcard stack">
@@ -503,7 +504,11 @@ router.get('/meu-perfil', async (req, res, next) => {
           <div class="formcard center"><h2>Foto</h2>${avatar(p, 'av av--xl')}<label class="btn btn--line">Trocar foto<input type="file" accept="image/*" data-photo="/meu-perfil/foto" hidden></label><p class="muted small">Foto de rosto, bem iluminada. Ajustamos o tamanho sozinhos.</p></div>
           <div class="formcard"><h2>Últimos 30 dias</h2><dl class="kp"><div><dt>Visitas</dt><dd>${st.view}</dd></div><div><dt>WhatsApp</dt><dd>${st.wa}</dd></div><div><dt>Agendar</dt><dd>${st.book}</dd></div><div><dt>Site</dt><dd>${st.site}</dd></div></dl></div>
           <div class="formcard"><h2>Destaque</h2><p>Plano atual: ${tierBadge(tier) || html`<b>Grátis</b>`}${p.tier_until ? html` <small class="muted">até ${new Date(p.tier_until).toLocaleDateString('pt-BR')}</small>` : ''}</p>
-            <form method="post" action="/meu-perfil/destaque" class="tiers">${['bronze', 'prata', 'ouro'].filter((k) => Dir.TIERS[k].boost > Dir.TIERS[tier].boost).map((k) => html`<button class="btn btn--line" name="tier" value="${k}">${Dir.TIERS[k].name} · R$ ${Dir.TIERS[k].price}/mês</button>`)}</form>
+            ${p.bill_sub && p.bill_status !== 'cancelada' ? html`<p class="small">Assinatura <b>${Dir.TIERS[p.bill_tier]?.name}</b> · R$ ${Dir.TIERS[p.bill_tier]?.price}/mês<br><span class="muted">${BB.STATUS[p.bill_status] || p.bill_status}</span></p>
+              ${p.bill_url && p.bill_status !== 'ativa' ? html`<a class="btn btn--block" href="${p.bill_url}" target="_blank" rel="noopener">Pagar agora</a>` : ''}
+              <form method="post" action="/meu-perfil/destaque/cancelar" data-confirm="Cancelar a assinatura? O destaque continua até o fim do período já pago."><button class="btn btn--line btn--block">Cancelar assinatura</button></form>` : ''}
+            ${billOn ? html`<div class="tiers">${['bronze', 'prata', 'ouro'].filter((k) => k !== (p.bill_status !== 'cancelada' && p.bill_sub ? p.bill_tier : '') && Dir.TIERS[k].boost > Dir.TIERS[p.kind === 'mentez' ? tier : 'gratis'].boost).map((k) => html`<a class="btn btn--line" href="/meu-perfil/destaque/${k}">${Dir.TIERS[k].name} · R$ ${Dir.TIERS[k].price}/mês</a>`)}</div>`
+              : html`<form method="post" action="/meu-perfil/destaque" class="tiers">${['bronze', 'prata', 'ouro'].filter((k) => Dir.TIERS[k].boost > Dir.TIERS[tier].boost).map((k) => html`<button class="btn btn--line" name="tier" value="${k}">${Dir.TIERS[k].name} · R$ ${Dir.TIERS[k].price}/mês</button>`)}</form>`}
             <p class="muted small"><a href="/para-profissionais#planos">Compare os planos</a>. Com a Mentez, o Bronze ou o Prata já vêm incluídos.</p></div>
           <div class="formcard mentez-cta"><h2>Agenda on-line?</h2><p>Com a Mentez, seu perfil mostra os horários livres e o paciente agenda sozinho.</p><a class="btn" href="https://mentez.com.br/criar-conta" target="_blank" rel="noopener">Testar a Mentez grátis</a></div>
         </aside>
@@ -519,6 +524,47 @@ router.post('/meu-perfil', parse, async (req, res) => {
 router.post('/meu-perfil/foto', express.raw({ type: () => true, limit: '15mb' }), async (req, res) => {
   const p = await mine(req); if (!p) return res.status(401).json({ ok: false, error: 'Entre de novo.' });
   try { await Dir.setPhoto(p.id, Buffer.isBuffer(req.body) ? req.body : null); res.json({ ok: true }); } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+// Assinatura automática do destaque: confirmação dos dados e ida ao pagamento (Mercado Pago ou Asaas)
+router.get(/^\/meu-perfil\/destaque\/(bronze|prata|ouro)$/, async (req, res, next) => {
+  try {
+    const p = await mine(req); if (!p) return res.redirect(302, '/entrar');
+    const k = req.params[0]; const t = Dir.TIERS[k]; const prov = await BB.available().catch(() => null);
+    if (!prov) return res.redirect(302, '/meu-perfil');
+    const perks = { bronze: ['Selo Bronze no perfil', 'Mais peso na busca'], prata: ['Selo Prata no perfil', 'Mais peso na busca', 'Vitrine na página inicial', '1 cidade e 3 temas extras'], ouro: ['Selo Ouro no perfil', 'Topo da busca (Patrocinado, em rodízio)', 'Vitrine na página inicial', '3 cidades e 10 temas extras'] }[k];
+    const body = html`<section class="sec"><div class="wrap narrow">
+      <p class="eyebrow"><a href="/meu-perfil">Meu perfil</a></p><h1>Destaque ${t.name}</h1>
+      ${req.query.erro ? html`<p class="err">${String(req.query.erro).slice(0, 200)}</p>` : ''}
+      <div class="formcard"><p class="book__price"><small>Assinatura mensal</small><b>R$ ${t.price}/mês</b></p><ul class="ticks">${perks.map((x) => html`<li>${x}</li>`)}</ul>
+        <p class="muted small">Renova sozinha todo mês. Cancele quando quiser em Meu perfil: o destaque fica até o fim do período pago. Sem fidelidade e sem comissão.</p></div>
+      <form method="post" action="/meu-perfil/destaque/${k}" class="formcard stack">
+        <h2>Dados para a cobrança</h2>
+        ${field('name', 'Nome de quem paga', p.name, 'required maxlength="120"')}
+        ${field('email', prov === 'mercadopago' ? 'E-mail da conta do Mercado Pago' : 'E-mail', p.email || '', 'type="email" required maxlength="160"')}
+        ${prov === 'asaas' ? field('doc', 'CPF ou CNPJ', '', 'required inputmode="numeric" maxlength="18"') : ''}
+        <button class="btn btn--lg">Ir para o pagamento</button>
+        <p class="muted small">${prov === 'mercadopago' ? 'Pagamento no cartão de crédito ou saldo do Mercado Pago, em ambiente seguro do Mercado Pago.' : 'Pagamento por Pix, boleto ou cartão, em ambiente seguro do Asaas.'} O destaque é ligado assim que o pagamento é confirmado.</p>
+      </form></div></section>`;
+    send(res, shell(req, { title: `Destaque ${t.name} | ${B}`, body, noindex: true }), NO_STORE);
+  } catch (e) { next(e); }
+});
+router.post(/^\/meu-perfil\/destaque\/(bronze|prata|ouro)$/, parse, async (req, res) => {
+  const p = await mine(req); if (!p) return res.redirect(303, '/entrar');
+  const k = req.params[0];
+  if (!Lead.allow(ipOf(req), 'bem-assinar', 10, 3600e3)) return res.redirect(303, `/meu-perfil/destaque/${k}?erro=${encodeURIComponent('Muitas tentativas. Tente de novo mais tarde.')}`);
+  try {
+    await BB.migrate(); const fresh = await Dir.byId(p.id);
+    const r = await BB.start(fresh, k, { name: req.body.name, email: req.body.email, doc: req.body.doc });
+    if (!r.url) return res.redirect(303, '/meu-perfil?ok=pagamento');
+    // o formulário não pode redirecionar para outro site (CSP form-action): página intermediária com o link
+    const go = html`<section class="sec"><div class="wrap narrow center"><h1>Abrindo o pagamento…</h1><p class="lead">Você vai para o ambiente seguro do ${r.provider === 'mercadopago' ? 'Mercado Pago' : 'Asaas'}. Depois de pagar, o destaque é ligado sozinho.</p>
+      <p><a class="btn btn--lg" href="${r.url}" rel="noopener">Ir para o pagamento</a></p><p class="muted small"><a href="/meu-perfil">Voltar para Meu perfil</a></p></div></section>`;
+    return send(res, shell(req, { title: `Pagamento | ${B}`, body: go, noindex: true }).replace('</head>', `<meta http-equiv="refresh" content="1;url=${esc(r.url)}"></head>`), NO_STORE);
+  } catch (e) { console.error('destaque: assinar', e.message); return res.redirect(303, `/meu-perfil/destaque/${k}?erro=${encodeURIComponent(e.message.replace(/^(Asaas|Mercado Pago) \d+: /, ''))}`); }
+});
+router.post('/meu-perfil/destaque/cancelar', parse, async (req, res) => {
+  const p = await mine(req); if (!p) return res.redirect(303, '/entrar');
+  try { await BB.migrate(); await BB.cancel(await Dir.byId(p.id)); res.redirect(303, '/meu-perfil?ok=cancelado'); } catch (e) { res.redirect(303, `/meu-perfil?erro=${encodeURIComponent(e.message)}`); }
 });
 router.post('/meu-perfil/destaque', parse, async (req, res) => {
   const p = await mine(req); if (!p) return res.redirect(303, '/entrar');

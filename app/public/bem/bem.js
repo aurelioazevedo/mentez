@@ -60,3 +60,6 @@
     });
   });
 })();
+
+// Confirmação antes de enviar (ex.: cancelar a assinatura do destaque)
+document.addEventListener('submit', function (e) { var f = e.target; var m = f.getAttribute && f.getAttribute('data-confirm'); if (m && !window.confirm(m)) e.preventDefault(); });

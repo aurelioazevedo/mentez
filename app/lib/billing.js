@@ -218,6 +218,9 @@ async function mp(c, method, path, body) {
   if (!r.ok) { const e = new Error(`Mercado Pago ${r.status}: ${d?.cause?.[0]?.description || d?.message || d?.error || 'erro'}`); e.status = r.status; throw e; }
   return d;
 }
+// usados também pela cobrança dos destaques do Bem-Estar Mental (lib/bembilling.js)
+export const asaasApi = (c, m, p, b) => api(c, m, p, b);
+export const mpApi = (c, m, p, b) => mp(c, m, p, b);
 // De qual provedor é a assinatura desta clínica (a que já existe manda; senão, o escolhido no painel)
 const providerOf = (row, c) => (row?.asaas_subscription ? 'asaas' : row?.mp_preapproval ? 'mercadopago' : c.provider);
 // Webhook da plataforma (cobranças das clínicas): app.mentez.com.br/webhooks/asaas, autenticado pelo token
@@ -325,7 +328,7 @@ export async function handleEvent(ev) {
   const hash = crypto.createHash('sha256').update(JSON.stringify([ev.event, p.id, p.status, s.id, ev.dateCreated || ''])).digest('hex');
   try { await T.pq('INSERT INTO billing_events (tenant_id, event, payment_id, status, value, due_date, raw_hash) VALUES (?,?,?,?,?,?,?)', [t?.id || null, ev.event, p.id || null, p.status || s.status || null, p.value || null, p.dueDate || null, hash]); }
   catch (e) { if (/Duplicate/.test(e.message)) return { duplicate: true }; throw e; }
-  if (!t) return { ignored: true };
+  if (!t) { const B = await import('./bembilling.js'); return (await B.onAsaas(ev).catch((e) => { console.error('destaque (Asaas):', e.message); return null; })) || { ignored: true }; }
   if (['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'].includes(ev.event) || PAID.includes(p.status)) {
     if (!String(ev.dateCreated || '').startsWith('conferencia')) PlatPush.notify('pagamentos', { title: '💰 Mensalidade paga', body: `${t.name}${p.value ? ` · R$ ${Number(p.value).toFixed(2).replace('.', ',')}` : ''}`, url: `/clinicas/${t.id}` });
     const until = addMonth(p.dueDate || today());
@@ -370,6 +373,7 @@ export async function handleMercadoPago(type, id) {
     const t = await tenantOfPre(pre, ap.external_reference);
     who = t;
     const due = String(ap.debit_date || ap.date_created || today()).slice(0, 10);
+    if (!t) { if (!(await log(null, 'MP_AUTHORIZED_PAYMENT', st, ap.transaction_amount, due))) return { duplicate: true }; const B = await import('./bembilling.js'); return (await B.onMpPayment(ap).catch((e) => { console.error('destaque (MP):', e.message); return null; })) || { ignored: true }; }
     if (!(await log(t, 'MP_AUTHORIZED_PAYMENT', st, ap.transaction_amount, due)) || !t) return { ignored: !t };
     if (st === 'approved') PlatPush.notify('pagamentos', { title: '💰 Mensalidade paga (Mercado Pago)', body: `${t.slug}${ap.transaction_amount ? ` · R$ ${Number(ap.transaction_amount).toFixed(2).replace('.', ',')}` : ''}`, url: `/clinicas/${t.id}` });
     if (st === 'approved') await T.pq("UPDATE tenants SET billing_status = 'ativa', overdue_since = NULL, paid_until = GREATEST(COALESCE(paid_until, '1970-01-01'), ?) WHERE id = ?", [addMonth(due), t.id]);
@@ -378,6 +382,7 @@ export async function handleMercadoPago(type, id) {
     const pa = await mp(c, 'GET', `/preapproval/${id}`);
     const t = await tenantOfPre(pa.id, pa.external_reference);
     who = t;
+    if (!t) { if (!(await log(null, 'MP_PREAPPROVAL', pa.status, pa.auto_recurring?.transaction_amount, null))) return { duplicate: true }; const B = await import('./bembilling.js'); return (await B.onMpPreapproval(pa).catch((e) => { console.error('destaque (MP):', e.message); return null; })) || { ignored: true }; }
     if (!(await log(t, 'MP_PREAPPROVAL', pa.status, pa.auto_recurring?.transaction_amount, null)) || !t) return { ignored: !t };
     if (pa.status === 'authorized') await T.pq("UPDATE tenants SET mp_preapproval = ?, billing_provider = 'mercadopago' WHERE id = ?", [pa.id, t.id]);
     else if (pa.status === 'cancelled') await T.pq("UPDATE tenants SET billing_status = IF(billing_status = 'cortesia', billing_status, 'cancelada'), mp_preapproval = NULL WHERE id = ?", [t.id]);
