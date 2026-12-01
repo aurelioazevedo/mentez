@@ -10,6 +10,7 @@ import { esc } from '../lib/html.js';
 import * as Lead from '../lib/sitelead.js';
 import * as Blog from '../lib/siteblog.js';
 import * as WA from '../lib/whatsapp.js';
+import * as ZW from '../lib/zeloweb.js';
 
 const formParser = express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 40 });
 const textParser = express.text({ type: () => true, limit: '2kb' });
@@ -25,7 +26,7 @@ export async function context(site, { preview = false, mediaBase = '/m', path = 
   const bk = await BK.config().catch(() => ({ enabled: false }));
   const { wa } = await BK.siteWhatsApp(bk).catch(() => ({ wa: b.wa }));
   return {
-    b, preview, path, form, wa: wa || b.wa, base: clinicBase(), bookingOn: !!bk.enabled, blogCount: await Blog.count().catch(() => 0),
+    b, preview, path, form, wa: wa || b.wa, base: clinicBase(), bookingOn: !!bk.enabled, blogCount: await Blog.count().catch(() => 0), zelo: preview ? false : (await ZW.info().catch(() => ({ on: false }))).on,
     siteUrl: preview ? '' : await Sites.siteUrl(), mediaMap: new Map(list.map((m) => [m.id, m])),
     media: (id, v, aspect, w) => `${mediaBase}/${id}/${v}/${aspect}/${w}.${list.find((m) => m.id === Number(id))?.kind === 'svg' ? 'svg' : 'webp'}`,
   };
@@ -96,6 +97,11 @@ export async function handle(req, res, next) {
         }
         return back(`enviado=1${extraQ}`);
       } catch (e) { return back(`erro=${encodeURIComponent(e.message.slice(0, 120))}`); }
+    }
+    // Zelo no site: conversa com o atendente virtual (mesmo domínio do site)
+    if (p === '/_zelo') {
+      if (req.method === 'POST') { await new Promise((ok) => express.text({ type: () => true, limit: '4kb' })(req, res, ok)); return ZW.message(req, res, { source: 'site' }); }
+      return ZW.boot(req, res);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).end();
     const m = /^\/m\/(\d+)\/\d+\/(16x9|3x2|4x5|1x1|o)\/(\d+)\.(webp|svg)$/.exec(p);

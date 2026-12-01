@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Atendente virtual do consultório no WhatsApp (Claude via API oficial da Anthropic).
 // O agente conversa, informa, vende os e-books e — somente pelas ferramentas abaixo,
 // validadas no banco — consulta horários, agenda, remarca e cancela sessões, ou
@@ -39,7 +40,7 @@ const DEFAULTS = {
   assistantName: 'Zelo', defaultProfessional: null,
   duration: 40, slotStep: 60, minLeadHours: 3, cancelMinHours: 24, horizonDays: 30, pauseHours: 12,
   notifyProWhatsApp: true, clinicInfo: '', primary: 'claude', altProvider: 'groq', altBaseUrl: '',
-  relayOn: false, relayOps: [],
+  relayOn: false, relayOps: [], webOn: true,
 };
 const S = Tenancy.scoped({ cache: null }); // caches com um valor por clínica
 export async function config() {
@@ -380,6 +381,12 @@ TOOLS.push(
     },
   },
   {
+    name: 'informar_whatsapp',
+    description: 'Só no chat do site/portal: registra o número de WhatsApp (com DDD) que a pessoa digitou, para lembretes, termos e para a equipe falar com ela. Use antes de agendar, de entrar na lista de espera ou de transferir para a equipe.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, properties: { whatsapp: { type: 'string', description: 'Número com DDD, como a pessoa digitou.' } }, required: ['whatsapp'] },
+  },
+  {
     name: 'minhas_pendencias',
     description: 'Lista os valores em aberto (a pagar) do próprio contato: descrição, valor e vencimento. Use quando a pessoa perguntar quanto deve, como pagar ou pedir o Pix.',
     strict: true,
@@ -394,7 +401,11 @@ TOOLS.push(
 );
 const WL_TOOLS = ['entrar_lista_espera', 'responder_oferta_vaga'];
 const PAY_TOOLS = ['minhas_pendencias', 'enviar_cobranca'];
-const toolsFor = (c) => TOOLS.filter((t) => (c.waitlistOn || !WL_TOOLS.includes(t.name)) && (c.canCharge || !PAY_TOOLS.includes(t.name)));
+const WEB_ONLY = ['informar_whatsapp'];
+const toolsFor = (c, conv = null) => {
+  const web = conv?.channel === 'web';
+  return TOOLS.filter((t) => (c.waitlistOn || !WL_TOOLS.includes(t.name)) && (c.canCharge && !web || !PAY_TOOLS.includes(t.name)) && (web || !WEB_ONLY.includes(t.name)));
+};
 
 // ---------- utilidades de agenda ----------
 const firstName = (s) => String(s || '').trim().split(/\s+/)[0];
@@ -429,6 +440,7 @@ async function resolvePro(c, conv, requested) {
     const p = await one('SELECT owner_id FROM patients WHERE id = ?', [conv.patient_id]);
     if (p?.owner_id) return p.owner_id;
   }
+  if (conv.pro_hint && pros.some((p) => p.id === Number(conv.pro_hint))) return Number(conv.pro_hint);
   if (c.defaultProfessional && pros.some((p) => p.id === Number(c.defaultProfessional))) return Number(c.defaultProfessional);
   return pros[0]?.id || null;
 }
@@ -508,6 +520,10 @@ function typedName(history, nome) {
 const NOT_TYPED = 'A pessoa ainda não digitou o nome completo. Peça com gentileza que ela DIGITE (por escrito, não por áudio) o nome e sobrenome, para o cadastro sair certinho. Não use o nome do perfil do WhatsApp.';
 
 async function runTool0(name, input, ctx) {
+  if (ctx.conv?.channel === 'web' && !ctx.conv.phone && ['agendar_sessao', 'agendar_para_outra_pessoa', 'entrar_lista_espera'].includes(name)) {
+    return { ok: false, erro: 'Antes, peça que a pessoa digite o número de WhatsApp com DDD (para lembretes e termos) e use informar_whatsapp.' };
+  }
+  if (name === 'informar_whatsapp') return webPhone(input, ctx);
   const { c, conv } = ctx;
   switch (name) {
     case 'consultar_horarios': {
@@ -587,7 +603,7 @@ async function runTool0(name, input, ctx) {
       if (!p) {
         const ins = await q('INSERT INTO patients (owner_id, name, phone, modality, status, whatsapp_optin, responsible_name, responsible_phone, notes_enc) VALUES (?,?,?,?,?,1,?,?,?)',
           [owner, nome.slice(0, 160), fmtBR(whats || conv.phone), input.modalidade, 'ativo', requesterName, fmtBR(conv.phone),
-            encrypt(`Cadastro criado pelo atendente virtual (WhatsApp) em ${brDate(todayLocal())}, a pedido de ${requesterName || 'contato'} — ${fmtBR(conv.phone)}${relacao ? ` (${relacao})` : ''}. ${whats ? '' : 'Telefone do cadastro é o de quem agendou. '}Completar dados e termo de consentimento com a própria pessoa atendida.`)]);
+            encrypt(`Cadastro criado pelo atendente virtual (${conv.channel === 'web' ? 'chat do site' : 'WhatsApp'}) em ${brDate(todayLocal())}, a pedido de ${requesterName || 'contato'} — ${fmtBR(conv.phone)}${relacao ? ` (${relacao})` : ''}. ${whats ? '' : 'Telefone do cadastro é o de quem agendou. '}Completar dados e termo de consentimento com a própria pessoa atendida.`)]);
         p = { id: ins.insertId, name: nome, social_name: null, owner_id: owner };
       } else if (!ids.includes(p.id)) {
         await q('UPDATE patients SET responsible_name = COALESCE(responsible_name, ?), responsible_phone = COALESCE(responsible_phone, ?) WHERE id = ?', [requesterName, fmtBR(conv.phone), p.id]);
@@ -704,7 +720,8 @@ async function runTool0(name, input, ctx) {
     }
     case 'registrar_contato': {
       if (ctx.dryRun) return { ok: true, observacao: 'Simulação: nada foi gravado.' };
-      const card = await CRM.cardFor({ phone: conv.phone, name: input.nome || conv.contact_name, patientId: conv.patient_id || null });
+      if (conv.channel === 'web' && !conv.phone) return { ok: false, erro: 'No chat do site, o contato vai para o CRM depois que a pessoa informar o WhatsApp (informar_whatsapp). Siga a conversa normalmente.' };
+      const card = await CRM.cardFor({ phone: conv.phone, name: input.nome || conv.contact_name, patientId: conv.patient_id || null, via: conv.channel === 'web' ? 'site' : 'whatsapp' });
       if (!card) return { ok: false, erro: 'Não foi possível registrar este contato.' };
       const clip = (v, n) => String(v || '').trim().slice(0, n);
       const tags = new Set(String(card.tags || '').split(',').map((t) => t.trim()).filter(Boolean));
@@ -742,11 +759,93 @@ async function runTool0(name, input, ctx) {
       logHandoff(conv.id, input.categoria || (input.urgente ? 'risco' : 'outro'), !!input.urgente);
       CRM.onHuman({ phone: conv.phone, reason: String(input.motivo || '').slice(0, 80) });
       import('./relay.js').then((R) => R.startHandoff(conv.id, input.motivo, !!input.urgente)).catch((e) => console.error('encaminhar ao atendimento:', e.message));
+      if (conv.channel === 'web') return { ok: true, observacao: conv.phone ? 'Conversa encaminhada. Diga que a equipe vai falar com ela pelo WhatsApp informado, assim que possível.' : 'Conversa encaminhada, mas sem WhatsApp: peça o número (informar_whatsapp) para a equipe conseguir responder. Em risco, passe também o CVV (188) e o SAMU (192).' };
       return { ok: true, observacao: 'Conversa encaminhada. Diga à pessoa que a equipe vai responder por aqui assim que possível.' };
     }
     default:
       return { erro: `Ferramenta desconhecida: ${name}` };
   }
+}
+
+// ---------- chat do site e do portal (Zelo na web) ----------
+// Registra o WhatsApp digitado. Por segurança, o chat da web nunca dá acesso a dados de quem já é paciente:
+// se o número já é de um paciente, a conversa segue pelo WhatsApp (onde o número é comprovado).
+async function webPhone(input, ctx) {
+  const { conv } = ctx;
+  const dg = String(input.whatsapp || '').replace(/\D/g, '').replace(/^0+/, '');
+  const local = dg.startsWith('55') && dg.length >= 12 ? dg.slice(2) : dg;
+  if (local.length < 10 || local.length > 11) return { ok: false, erro: 'Número inválido. Peça o WhatsApp com DDD (ex.: 62 99999-0000).' };
+  const phone = `55${local}`;
+  const key = WA.phoneKey(phone);
+  const pats = await q('SELECT id, phone FROM patients WHERE phone IS NOT NULL AND phone <> ""').catch(() => []);
+  if (pats.some((x) => WA.phoneKey(x.phone) === key)) {
+    return { ok: false, ja_paciente: true, erro: 'Este número já é de um(a) paciente da clínica. Por segurança, sessões e dados de pacientes só são tratados pelo WhatsApp: convide a pessoa a continuar a conversa pelo botão “Continuar no WhatsApp”, logo abaixo do chat.' };
+  }
+  if (ctx.dryRun) { conv.phone = phone; return { ok: true }; }
+  // Se o número ainda não conversa pelo WhatsApp, a conversa passa a ser a mesma nos dois canais
+  const taken = await one('SELECT id FROM agent_conversations WHERE phone_key = ? AND id <> ?', [key, conv.id]);
+  await q(`UPDATE agent_conversations SET phone = ?${taken ? '' : ', phone_key = ?'} WHERE id = ?`, taken ? [phone, conv.id] : [phone, key, conv.id]);
+  conv.phone = phone;
+  return { ok: true, observacao: 'WhatsApp registrado. Siga com o que a pessoa queria.' };
+}
+
+const WEB_NOTE = (c, pro) => `Canal: chat do ${pro ? 'perfil no portal Bem-Estar Mental' : 'site da clínica'} (NÃO é o WhatsApp). Regras deste canal:
+- Respostas curtas, sem markdown além de *negrito* pontual.
+- Você não sabe quem é a pessoa: trate como contato novo, mesmo que ela diga que já é paciente.
+- Antes de agendar, de colocar na lista de espera ou de transferir, peça que a pessoa digite o WhatsApp com DDD e use informar_whatsapp (os lembretes e os termos vão por lá).
+- Se ela já é paciente (remarcar, cancelar, pagamentos, documentos), explique com gentileza que, por segurança, isso é feito pelo WhatsApp, no botão “Continuar no WhatsApp” abaixo do chat.
+- Em sinal de risco, transfira na hora e passe o CVV (188, ligação gratuita, 24h) e o SAMU (192).${pro ? `\n- A pessoa veio do perfil de ${pro.display} (profissional_id ${pro.id}): ofereça os horários desse(a) profissional, a não ser que ela peça outra pessoa.` : ''}`;
+
+// Uma mensagem do chat da web: devolve a resposta (sem enviar nada pelo WhatsApp)
+export async function webTurn({ key, text, proId = null, source = 'site' }) {
+  const c = await config();
+  if (!ready(c) || c.webOn === false) return { off: true };
+  const wk = String(key || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16);
+  if (wk.length < 12) return { error: 'sessão inválida' };
+  let conv = await one('SELECT * FROM agent_conversations WHERE web_key = ?', [wk]);
+  if (!conv) {
+    const fake = `w${crypto.randomBytes(8).toString('base64url').slice(0, 9)}`; // só para ocupar a chave única; o WhatsApp entra depois
+    await q("INSERT IGNORE INTO agent_conversations (phone_key, phone, contact_name, started_at, channel, web_key, pro_hint) VALUES (?, '', NULL, NOW(), 'web', ?, ?)", [fake, wk, proId || null]);
+    conv = await one('SELECT * FROM agent_conversations WHERE web_key = ?', [wk]);
+    if (!conv) return { error: 'sessão inválida' };
+    metric('web');
+  }
+  if (conv.turns >= 60) return { reply: 'Nossa conversa por aqui ficou longa. Para continuar, fale com a gente pelo WhatsApp, no botão abaixo. 💬', limit: true };
+  if (conv.status === 'humano' && (!conv.human_until || conv.human_until > nowLocal())) return { reply: conv.phone ? 'A equipe já foi avisada e vai falar com você pelo WhatsApp informado. 🙏' : 'A equipe já foi avisada. Para ela conseguir te responder, toque em “Continuar no WhatsApp” abaixo. 🙏', human: true };
+  const lock = await q('UPDATE agent_conversations SET lock_until = DATE_ADD(NOW(), INTERVAL 2 MINUTE) WHERE id = ? AND (lock_until IS NULL OR lock_until < NOW())', [conv.id]);
+  if (!lock.affectedRows) return { busy: true };
+  try {
+    let history = []; try { history = conv.messages_enc ? JSON.parse(decrypt(conv.messages_enc)) : []; } catch { history = []; }
+    const pro = conv.pro_hint ? (await professionals()).find((u) => u.id === Number(conv.pro_hint)) : null;
+    history.push({ role: 'user', content: String(text).slice(0, 800) });
+    history.push({ role: 'system', content: await contextMessage(c, conv, WEB_NOTE(c, pro)) });
+    await q('UPDATE agent_conversations SET last_inbound_at = NOW() WHERE id = ?', [conv.id]);
+    let r; let tries = 0;
+    for (;;) {
+      try { r = await smartConverse(c, conv, history, false); break; } catch (e) {
+        const { account } = classifyError(e);
+        if (!account && transient(e) && ++tries <= 2) { await new Promise((ok) => setTimeout(ok, 8000)); continue; }
+        console.error('zelo web', e.status || '', e.message);
+        return { reply: 'Desculpe, não consegui responder agora. Você pode falar com a gente pelo WhatsApp, no botão abaixo. 🙏', failed: true };
+      }
+    }
+    const final = r.final || 'Desculpe, não consegui concluir agora. Pode falar com a gente pelo WhatsApp, no botão abaixo? 🙏';
+    await q('UPDATE agent_conversations SET messages_enc = ?, last_reply_at = NOW(), turns = turns + 1, tokens_in = tokens_in + ?, tokens_out = tokens_out + ? WHERE id = ?',
+      [encrypt(JSON.stringify(history.slice(-120))), r.usageIn || 0, r.usageOut || 0, conv.id]);
+    const now = await one('SELECT status, phone FROM agent_conversations WHERE id = ?', [conv.id]);
+    return { reply: final, parts: bubbles(waFormat(final)), human: now?.status === 'humano', hasPhone: !!now?.phone };
+  } finally {
+    await q('UPDATE agent_conversations SET lock_until = NULL WHERE id = ?', [conv.id]);
+  }
+}
+export async function webHistory(key) {
+  const wk = String(key || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16);
+  const conv = wk.length >= 12 ? await one('SELECT messages_enc, last_reply_at FROM agent_conversations WHERE web_key = ?', [wk]) : null;
+  if (!conv?.messages_enc) return [];
+  if (conv.last_reply_at && Date.now() - new Date(`${String(conv.last_reply_at).replace(' ', 'T')}-03:00`) > 24 * 3600e3) return [];
+  let h = []; try { h = JSON.parse(decrypt(conv.messages_enc)); } catch { return []; }
+  return h.filter((m) => (m.role === 'user' && typeof m.content === 'string') || m.role === 'assistant').map((m) => ({ who: m.role === 'user' ? 'me' : 'zelo',
+    text: typeof m.content === 'string' ? m.content : (m.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n') })).filter((m) => m.text.trim()).slice(-30);
 }
 
 // Pacientes cujas sessões o contato pode ver e gerenciar: ele mesmo e quem ele agendou (mesmo WhatsApp ou responsável).
@@ -824,6 +923,7 @@ async function loadConversation(phone, contactName, patientId) {
     await q('INSERT IGNORE INTO agent_conversations (phone_key, phone, contact_name, patient_id, started_at) VALUES (?,?,?,?,NOW())', [key, phone, contactName || null, patientId || null]);
     conv = await one('SELECT * FROM agent_conversations WHERE phone_key = ?', [key]);
   }
+  if (conv.channel === 'web') { await q("UPDATE agent_conversations SET channel = 'wa' WHERE id = ?", [conv.id]); conv.channel = 'wa'; }
   if (patientId && conv.patient_id !== patientId) { await q('UPDATE agent_conversations SET patient_id = ? WHERE id = ?', [patientId, conv.id]); conv.patient_id = patientId; }
   if (contactName && !conv.contact_name) await q('UPDATE agent_conversations SET contact_name = ? WHERE id = ?', [String(contactName).slice(0, 120), conv.id]);
   return conv;
@@ -959,7 +1059,7 @@ async function converse(c, conv, history, dryRun) {
       output_config: { effort: 'medium' },
       cache_control: { type: 'ephemeral' },
       system: systemPrompt(c),
-      tools: toolsFor(c),
+      tools: toolsFor(c, conv),
       messages: history,
     });
     await recordUsage(conv.id || null, res);
@@ -1005,7 +1105,7 @@ export async function simulate(historyIn, text, asPatientId = null, forceSeconda
 // =====================================================================
 // Reserva: Groq (API compatível com OpenAI) quando o Claude não puder responder
 // =====================================================================
-const groqTools = (c) => toolsFor(c).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+const groqTools = (c, conv = null) => toolsFor(c, conv).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
 async function groqFetch(c, path, body) {
   try { return path === '/chat/completions' ? await AP.chat(c.altProvider || 'groq', c.groqKey, c.altBaseUrl, body) : null; }
   catch (e) { e.provider = 'groq'; throw e; }
@@ -1040,7 +1140,7 @@ async function converseGroq(c, conv, history, dryRun) {
   const messages = toOpenAI(c, history);
   let final = null; let usageIn = 0; let usageOut = 0;
   for (let i = 0; i < 8; i++) {
-    const data = await groqFetch(c, '/chat/completions', { model: c.groqModel, messages, tools: groqTools(c), tool_choice: 'auto', temperature: 0.3, max_completion_tokens: 2048 });
+    const data = await groqFetch(c, '/chat/completions', { model: c.groqModel, messages, tools: groqTools(c, conv), tool_choice: 'auto', temperature: 0.3, max_completion_tokens: 2048 });
     const u = data.usage || {};
     usageIn += u.prompt_tokens || 0; usageOut += u.completion_tokens || 0;
     try { await q('INSERT INTO agent_usage (conversation_id, model, input_tokens, output_tokens, cost_usd) VALUES (?,?,?,?,0)', [conv.id || null, `${c.altProvider || 'groq'}:${c.groqModel}`.slice(0, 60), u.prompt_tokens || 0, u.completion_tokens || 0]); } catch { /* medição não bloqueia */ }

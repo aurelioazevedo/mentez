@@ -1514,6 +1514,9 @@ const COLUMNS = [
   ['agent_conversations', 'offered_at', 'DATETIME NULL'], // Zelo: última vez que ofereceu horários
   ['agent_conversations', 'booked_at', 'DATETIME NULL'], // Zelo: último agendamento feito na conversa
   ['agent_conversations', 'followup_at', 'DATETIME NULL'], // Zelo: retomada enviada a quem não fechou
+  ['agent_conversations', 'channel', "VARCHAR(8) NOT NULL DEFAULT 'wa'"], // Zelo: wa (WhatsApp) ou web (chat do site/portal)
+  ['agent_conversations', 'web_key', 'CHAR(16) NULL UNIQUE'], // chave do navegador no chat da web
+  ['agent_conversations', 'pro_hint', 'INT NULL'], // profissional do perfil de onde a pessoa veio
   ['tv_campaigns', 'sponsor_id', 'INT NULL'],
   ['tv_campaigns', 'position', 'INT NULL'],
   ['tv_campaigns', 'show_title', 'TINYINT(1) NOT NULL DEFAULT 1'],

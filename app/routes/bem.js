@@ -7,6 +7,7 @@ import * as PlatPush from '../lib/platpush.js';
 import * as Lead from '../lib/sitelead.js';
 import * as Blog from '../lib/bemblog.js';
 import * as Audio from '../lib/bemaudio.js';
+import * as ZW from '../lib/zeloweb.js';
 import { md, readingMinutes } from '../lib/siteblog.js';
 import { html, raw, esc, VERSION } from '../lib/html.js';
 
@@ -34,7 +35,7 @@ const initials = (n) => String(n || '').replace(/^(dra?\.?|psic\.?)\s+/i, '').sp
 const avatar = (p, cls = 'av') => (p.photo_v ? html`<img class="${cls}" src="${photoUrl(p)}" alt="Foto de ${p.name}" width="320" height="320" loading="lazy" decoding="async">` : html`<span class="${cls} av--ph" aria-hidden="true">${initials(p.name)}</span>`);
 const where = (p) => [p.presencial && p.city ? `${p.city} - ${p.uf}` : '', p.online ? 'On-line' : ''].filter(Boolean).join(' · ');
 
-function shell(req, { title, desc = '', body, canonical = null, noindex = false, ld = null, active = '' }) {
+function shell(req, { title, desc = '', body, canonical = null, noindex = false, ld = null, active = '', zelo = '' }) {
   const host = `https://${String(req.hostname || '').replace(/:\d+$/, '')}`;
   const me = Dir.sessionOf(req);
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -71,6 +72,7 @@ ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\
   <nav><b>Bem-Estar Mental</b><a href="/termos">Termos de uso</a><a href="/privacidade">Privacidade</a></nav>
 </div><div class="wrap foot__small"><p><b>Em crise ou emergência:</b> ligue 188 (CVV, 24 horas, gratuito) ou 192 (SAMU). Este site não presta atendimento de urgência.</p><p>© ${new Date().getFullYear()} Bem-Estar Mental · uma iniciativa <a href="https://mentez.com.br" target="_blank" rel="noopener">Mentez</a></p></div></footer>
 <script src="/static/bem/bem.js?v=${VERSION}" defer></script>
+${zelo ? `<script src="/static/zelo-web.js?v=${VERSION}" data-ep="${esc(zelo)}" defer></script>` : ''}
 </body></html>`;
 }
 const send = (res, s, cache = 'public, max-age=60') => res.set('Cache-Control', cache).type('html').send(s);
@@ -200,8 +202,21 @@ router.get('/p/:slug', async (req, res, next) => {
         ${priceTxt(p) ? html`<p><small>Sessão</small><b>${priceTxt(p).replace('A partir de ', 'a partir de ')}</b></p>` : html`<p><b>${p.name}</b></p>`}
         <span>${p.booking_url ? html`<a class="btn" href="/p/${p.slug}/agendar" rel="nofollow">${ico('cal')}Agendar</a>` : ''}${p.whatsapp ? html`<a class="btn btn--wa${p.booking_url ? ' btn--icon' : ''}" href="/p/${p.slug}/whatsapp" rel="nofollow" aria-label="Conversar pelo WhatsApp">${ico('wa')}${p.booking_url ? '' : 'WhatsApp'}</a>` : ''}</span>
       </div></div>` : ''}`;
-    return send(res, shell(req, { title: `${p.name} · ${p.title || 'Psicóloga'}${p.city ? ` em ${p.city}` : ''} | ${B}`, desc: (paras[0] || `${p.title} ${p.online ? 'com atendimento on-line' : ''}`).slice(0, 160), body, ld, canonical: `/p/${p.slug}` }));
+    return send(res, shell(req, { title: `${p.name} · ${p.title || 'Psicóloga'}${p.city ? ` em ${p.city}` : ''} | ${B}`, desc: (paras[0] || `${p.title} ${p.online ? 'com atendimento on-line' : ''}`).slice(0, 160), body, ld, canonical: `/p/${p.slug}`, zelo: p.kind === 'mentez' && p.tenant_id && p.user_id ? `/p/${p.slug}/zelo` : '' }));
   } catch (e) { next(e); }
+});
+// Zelo no perfil: conversa com o atendente virtual da clínica do(a) profissional (só perfis da Mentez)
+async function zeloOf(slug) {
+  const p = await Dir.bySlug(slug).catch(() => null);
+  if (!p || p.status !== 'ativo' || p.kind !== 'mentez' || !p.tenant_id || !p.user_id) return null;
+  const t = (await T.all()).find((x) => x.id === p.tenant_id);
+  return t && t.status === 'ativa' ? { p, t } : null;
+}
+router.get('/p/:slug/zelo', async (req, res, next) => {
+  try { const z = await zeloOf(req.params.slug); if (!z) return res.set('Cache-Control', NO_STORE).json({ on: false }); return await T.run(z.t, () => ZW.boot(req, res, { proName: z.p.name })); } catch (e) { next(e); }
+});
+router.post('/p/:slug/zelo', express.text({ type: () => true, limit: '4kb' }), async (req, res, next) => {
+  try { const z = await zeloOf(req.params.slug); if (!z) return res.status(404).json({ error: 'Chat indisponível.' }); return await T.run(z.t, () => ZW.message(req, res, { proId: z.p.user_id, source: 'bem' })); } catch (e) { next(e); }
 });
 router.get(/^\/p\/([a-z0-9-]+)\/(agendar|whatsapp|site)$/, async (req, res, next) => {
   const p = await Dir.bySlug(req.params[0]).catch(() => null);

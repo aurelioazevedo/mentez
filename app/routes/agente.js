@@ -27,7 +27,7 @@ const conversationText = (enc) => {
   }
   return out;
 };
-const contactLabel = (cv) => cv.patient_name || cv.contact_name || cv.phone;
+const contactLabel = (cv) => cv.patient_name || cv.contact_name || (cv.channel === 'web' ? `Chat do site${cv.phone ? ` · ${cv.phone}` : ''}` : cv.phone);
 
 // =====================================================================
 // Configuração e simulador: /configuracoes/agente  (administração)
@@ -112,6 +112,7 @@ admin.get('/', async (req, res) => {
         <label class="fld check"><input type="checkbox" ${chk('sendTerms', c.sendTerms !== false)}><span>Envia os termos (TCLE e contrato) depois da 1ª sessão agendada de um paciente novo</span></label>
         <label class="fld check"><input type="checkbox" ${chk('sendIntake', c.sendIntake !== false)}><span>Envia o formulário da primeira consulta (pré-anamnese padrão) depois da 1ª sessão agendada</span></label>
         <label class="fld check"><input type="checkbox" ${chk('followUp', c.followUp !== false)}><span>Retoma uma única vez, com gentileza, quem viu horários e não marcou (no dia seguinte, em horário comercial)</span></label>
+        <label class="fld check"><input type="checkbox" ${chk('webOn', c.webOn !== false)}><span>Atende também no chat do site da clínica (Marketing → Site) e no perfil do Bem-Estar Mental. Pelo chat, só contatos novos: quem já é paciente segue pelo WhatsApp</span></label>
         <label class="fld check"><input type="checkbox" ${chk('voiceOn', c.voiceOn !== false)}><span>Entende mensagens de voz (transcreve com a chave Groq ou OpenAI da clínica; custo de centavos por hora de áudio)</span></label>
         <label class="fld check"><input type="checkbox" ${chk('notifyProWhatsApp', c.notifyProWhatsApp)}><span>Avisar o profissional no WhatsApp</span></label>
         <h2 class="span2">Regras de agenda</h2>
@@ -183,7 +184,7 @@ admin.post('/', async (req, res) => {
   await Agent.saveConfig({
     ai1: r1.slot, ai2: r2.slot,
     ...(newAnthropicKey ? { suspended: null } : {}), // chave nova da Anthropic reativa o Claude
-    enabled: !!b.enabled, answerNew: !!b.answerNew, canBook: !!b.canBook, canReschedule: !!b.canReschedule, canCancel: !!b.canCancel, canCharge: !!b.canCharge, voiceOn: !!b.voiceOn, sendTerms: !!b.sendTerms, sendIntake: !!b.sendIntake, followUp: !!b.followUp,
+    enabled: !!b.enabled, answerNew: !!b.answerNew, canBook: !!b.canBook, canReschedule: !!b.canReschedule, canCancel: !!b.canCancel, canCharge: !!b.canCharge, voiceOn: !!b.voiceOn, sendTerms: !!b.sendTerms, sendIntake: !!b.sendIntake, followUp: !!b.followUp, webOn: !!b.webOn,
     notifyProWhatsApp: !!b.notifyProWhatsApp, assistantName: str(b.assistantName, 80) || 'Zelo',
     defaultProfessional: int(b.defaultProfessional), duration: n(b.duration, [40, 50, 60], 40), slotStep: n(b.slotStep, [40, 50, 60], 60),
     minLeadHours: n(b.minLeadHours, [1, 3, 12, 24], 3), cancelMinHours: n(b.cancelMinHours, [2, 12, 24, 48], 24), horizonDays: n(b.horizonDays, [14, 30, 60], 30),
@@ -301,6 +302,7 @@ team.get('/painel', async (req, res) => {
       </section>
       <section class="card"><h2>O que mais o ${nome} fez</h2>
         <ul class="zlist">
+          <li><span>Conversas iniciadas no chat do site e do portal</span><b>${E.web || 0}</b></li>
           <li><span>Mensagens de voz entendidas</span><b>${E.voz || 0}</b></li>
           <li><span>Pix e cobranças enviados</span><b>${E.pix || 0}</b></li>
           <li><span>Termos enviados após o 1º agendamento</span><b>${E.termos || 0}</b></li>

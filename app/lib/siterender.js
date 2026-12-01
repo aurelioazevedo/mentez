@@ -235,6 +235,7 @@ ${waUrl ? `<a class="wa-float${barOn ? ' wa-float--bar' : ''}" href="${esc(waUrl
 ${barOn ? `<div class="cta-bar" data-ctabar data-target="${esc(ctaHref)}"><div class="cta-bar__in"><a class="btn cta-bar__main" href="${pre}${esc(ctaHref)}">${esc(barLabel)}${String(ico('arrow', 'i btn__i'))}</a>${waUrl ? `<a class="cta-bar__wa" href="${esc(waUrl)}" target="_blank" rel="noopener" aria-label="Conversar pelo WhatsApp">${String(ico('wa'))}</a>` : ''}</div></div>` : ''}
 ${motionLoop ? `<button type="button" class="motion-toggle" data-motion-toggle aria-pressed="false">${String(ico('pause'))}<span>Pausar animações</span></button>` : ''}
 <script src="/static/site/site.js?v=${VERSION}" defer></script>
+${ctx.zelo ? `<script src="/static/zelo-web.js?v=${VERSION}" data-ep="/_zelo" defer></script>` : ''}
 </body>
 </html>`;
 }
