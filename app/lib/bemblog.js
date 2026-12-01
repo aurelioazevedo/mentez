@@ -8,7 +8,12 @@ import * as Agent from './agent.js';
 import { slugify, TEMAS as DIR_TEMAS } from './directory.js';
 import { risks } from './mktai.js';
 
-export const TEMAS = { geral: 'Saúde mental', terapia: 'Terapia e psicologia', ...DIR_TEMAS };
+export const TEMAS_PAC = { geral: 'Saúde mental', terapia: 'Terapia e psicologia', ...DIR_TEMAS };
+// Blog para profissionais (atrai psicólogos pelo Google e leva à Mentez)
+export const TEMAS_PRO = { gestao: 'Gestão do consultório', marketing: 'Marketing ético', etica: 'Ética, CFP e LGPD', online: 'Atendimento on-line', financas: 'Finanças do psicólogo', carreira: 'Carreira e prática clínica' };
+export const TEMAS = { ...TEMAS_PAC, ...TEMAS_PRO };
+export const AUD = { paciente: 'Pacientes (quem procura ajuda)', profissional: 'Profissionais (psicólogos)' };
+const audOf = (tema) => (TEMAS_PRO[tema] ? 'profissional' : 'paciente');
 export const ST = { pauta: 'Na pauta', gerando: 'Escrevendo…', revisao: 'Para revisar', fila: 'Agendado', publicado: 'Publicado', erro: 'Erro' };
 const DEFAULTS = { model: 'claude-sonnet-5-5', perWeek: 10, review: true, auto: true, ahead: 20, budget: 20 };
 const TZ = 3 * 3600e3; // Brasília (UTC-3)
@@ -26,6 +31,9 @@ export async function migrate() {
   await T.pq(`CREATE TABLE IF NOT EXISTS bem_ai_log (id INT AUTO_INCREMENT PRIMARY KEY, kind VARCHAR(12) NOT NULL, post_id INT NULL, model VARCHAR(60) NULL,
     in_tok INT NOT NULL DEFAULT 0, out_tok INT NOT NULL DEFAULT 0, cost DECIMAL(10,5) NOT NULL DEFAULT 0, ok TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX (created_at)) ENGINE=InnoDB`);
+  if (!(await T.pone("SELECT 1 x FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bem_posts' AND COLUMN_NAME = 'audience'"))) {
+    await T.pq("ALTER TABLE bem_posts ADD COLUMN audience VARCHAR(12) NOT NULL DEFAULT 'paciente' AFTER tema, ADD INDEX (audience)");
+  }
   await T.pq("UPDATE bem_posts SET status = 'pauta' WHERE status = 'gerando'"); // escrita interrompida (nova versão subindo)
 }
 
@@ -106,15 +114,15 @@ export async function unpublish(id) { await T.pq("UPDATE bem_posts SET status = 
 // ---------- posts ----------
 export const byId = (id) => T.pone('SELECT * FROM bem_posts WHERE id = ?', [id]);
 export const counts = async () => Object.fromEntries((await T.pq('SELECT status, COUNT(*) n FROM bem_posts GROUP BY status')).map((r) => [r.status, Number(r.n)]));
-export const listAdmin = (status) => T.pq(`SELECT id, slug, title, tema, status, publish_at, published_at, cost, out_tok, error, risks, updated_at FROM bem_posts ${status ? 'WHERE status = ?' : ''}
+export const listAdmin = (status) => T.pq(`SELECT id, slug, title, tema, audience, status, publish_at, published_at, cost, out_tok, error, risks, updated_at FROM bem_posts ${status ? 'WHERE status = ?' : ''}
   ORDER BY FIELD(status,'gerando','revisao','erro','fila','pauta','publicado'), COALESCE(publish_at, '2999-01-01'), id LIMIT 500`, status ? [status] : []);
 const LIVE = "status = 'publicado' OR (status = 'fila' AND publish_at <= NOW())";
-export const published = ({ tema = null, limit = 12, offset = 0 } = {}) => T.pq(`SELECT id, slug, title, tema, excerpt, COALESCE(published_at, publish_at) published_at, CHAR_LENGTH(body) len FROM bem_posts
-  WHERE (${LIVE}) ${tema ? 'AND tema = ?' : ''} ORDER BY COALESCE(published_at, publish_at) DESC, id DESC LIMIT ? OFFSET ?`, tema ? [tema, limit, offset] : [limit, offset]);
-export const countPublished = async (tema = null) => Number((await T.pone(`SELECT COUNT(*) n FROM bem_posts WHERE (${LIVE}) ${tema ? 'AND tema = ?' : ''}`, tema ? [tema] : []))?.n || 0);
+export const published = ({ tema = null, limit = 12, offset = 0, audience = 'paciente' } = {}) => T.pq(`SELECT id, slug, title, tema, audience, excerpt, COALESCE(published_at, publish_at) published_at, CHAR_LENGTH(body) len FROM bem_posts
+  WHERE (${LIVE}) AND audience = ? ${tema ? 'AND tema = ?' : ''} ORDER BY COALESCE(published_at, publish_at) DESC, id DESC LIMIT ? OFFSET ?`, tema ? [audience, tema, limit, offset] : [audience, limit, offset]);
+export const countPublished = async (tema = null, audience = 'paciente') => Number((await T.pone(`SELECT COUNT(*) n FROM bem_posts WHERE (${LIVE}) AND audience = ? ${tema ? 'AND tema = ?' : ''}`, tema ? [audience, tema] : [audience]))?.n || 0);
 export const bySlug = (slug) => T.pone(`SELECT *, COALESCE(published_at, publish_at) pub FROM bem_posts WHERE slug = ? AND (${LIVE})`, [slug]);
-export const related = (p, n = 3) => T.pq(`SELECT id, slug, title, tema, excerpt FROM bem_posts WHERE (${LIVE}) AND id <> ? ORDER BY tema = ? DESC, COALESCE(published_at, publish_at) DESC LIMIT ?`, [p.id, p.tema, n]);
-export const temasLive = async () => (await T.pq(`SELECT tema, COUNT(*) n FROM bem_posts WHERE (${LIVE}) GROUP BY tema ORDER BY n DESC`)).filter((r) => TEMAS[r.tema]);
+export const related = (p, n = 3) => T.pq(`SELECT id, slug, title, tema, audience, excerpt FROM bem_posts WHERE (${LIVE}) AND id <> ? AND audience = ? ORDER BY tema = ? DESC, COALESCE(published_at, publish_at) DESC LIMIT ?`, [p.id, p.audience || 'paciente', p.tema, n]);
+export const temasLive = async (audience = 'paciente') => (await T.pq(`SELECT tema, COUNT(*) n FROM bem_posts WHERE (${LIVE}) AND audience = ? GROUP BY tema ORDER BY n DESC`, [audience])).filter((r) => TEMAS[r.tema]);
 
 async function freeSlug(title, id = 0) {
   const base = slugify(title).slice(0, 100) || 'artigo';
@@ -125,12 +133,14 @@ async function freeSlug(title, id = 0) {
 const str = (v, n) => String(v ?? '').trim().slice(0, n);
 export async function addIdea({ title, tema, keyword, angle }) {
   const t = str(title, 160); if (!t) throw new Error('Informe o título.');
-  await T.pq('INSERT INTO bem_posts (slug, title, tema, keyword, angle) VALUES (?,?,?,?,?)', [await freeSlug(t), t, TEMAS[tema] ? tema : 'geral', str(keyword, 120) || null, str(angle, 400) || null]);
+  const tm = TEMAS[tema] ? tema : 'geral';
+  await T.pq('INSERT INTO bem_posts (slug, title, tema, audience, keyword, angle) VALUES (?,?,?,?,?,?)', [await freeSlug(t), t, tm, audOf(tm), str(keyword, 120) || null, str(angle, 400) || null]);
 }
 export async function save(id, b) {
   const t = str(b.title, 160); if (!t) throw new Error('Informe o título.');
-  await T.pq('UPDATE bem_posts SET title = ?, slug = ?, tema = ?, keyword = ?, angle = ?, excerpt = ?, seo = ?, body = ? WHERE id = ?',
-    [t, await freeSlug(str(b.slug, 110) || t, id), TEMAS[b.tema] ? b.tema : 'geral', str(b.keyword, 120) || null, str(b.angle, 400) || null, str(b.excerpt, 320) || null, str(b.seo, 180) || null, String(b.body || '').replace(/\r/g, '').slice(0, 60000) || null, id]);
+  const tm = TEMAS[b.tema] ? b.tema : 'geral';
+  await T.pq('UPDATE bem_posts SET title = ?, slug = ?, tema = ?, audience = ?, keyword = ?, angle = ?, excerpt = ?, seo = ?, body = ? WHERE id = ?',
+    [t, await freeSlug(str(b.slug, 110) || t, id), tm, audOf(tm), str(b.keyword, 120) || null, str(b.angle, 400) || null, str(b.excerpt, 320) || null, str(b.seo, 180) || null, String(b.body || '').replace(/\r/g, '').slice(0, 60000) || null, id]);
 }
 export async function remove(id) { const p = await byId(id); await T.pq('DELETE FROM bem_posts WHERE id = ?', [id]); if (p?.status === 'fila') await reschedule(); }
 
@@ -162,6 +172,21 @@ Regras obrigatórias:
 Responda só com um JSON válido, sem nada antes ou depois:
 {"titulo": "até 70 caracteres, com a palavra-chave", "resumo": "1 a 2 frases, até 220 caracteres", "descricao_google": "até 155 caracteres", "texto": "o artigo em Markdown"}`;
 
+const ARTICLE_PRO = `Você escreve artigos para a seção "Para profissionais" do Bem-Estar Mental (bemestarmental.com.br), portal brasileiro de saúde mental.
+Leitor: psicóloga ou psicólogo no Brasil (recém-formado ou experiente), que chegou pelo Google procurando resolver um problema prático do consultório: agenda, faltas, cobrança, captação ética de pacientes, prontuário, documentos, LGPD, atendimento on-line, finanças e carreira.
+
+Regras obrigatórias:
+- Informação correta e prática, alinhada ao Código de Ética Profissional do Psicólogo e às resoluções do Conselho Federal de Psicologia, à LGPD e às regras da Receita Federal. Não invente números de resoluções, artigos de lei, estatísticas, estudos ou links: cite normas só de forma genérica ("as resoluções do CFP sobre publicidade", "a LGPD"), a não ser que tenha certeza absoluta do número.
+- Publicidade da psicologia: nunca sugira depoimentos de pacientes, promessa de resultado, preço como chamariz sensacionalista ou exposição de casos; reforce o que o CFP permite.
+- Sigilo: nunca sugira compartilhar dados de pacientes; destaque cuidados de segurança.
+- Não cite marcas, sistemas, aplicativos ou empresas pelo nome. Quando falar de ferramentas, fale de forma genérica ("um sistema de gestão com agenda on-line e lembretes automáticos").
+- Tom: de colega para colega, prático, sem jargão de marketing, frases curtas, português do Brasil, sem emojis.
+- Estrutura: introdução que nomeia o problema e já dá a resposta principal; 4 a 6 subtítulos com ## escritos como as pessoas buscam; listas e passo a passo com -; uma seção "## Como a tecnologia pode ajudar" (genérica, sem marcas); no fim, "## Perguntas frequentes" com 3 perguntas em ### e respostas curtas.
+- De 1.000 a 1.300 palavras. Markdown simples: ##, ###, listas com -, **negrito** com moderação. Sem título com #, sem links, sem imagens, sem tabelas.
+
+Responda só com um JSON válido, sem nada antes ou depois:
+{"titulo": "até 70 caracteres, com a palavra-chave", "resumo": "1 a 2 frases, até 220 caracteres", "descricao_google": "até 155 caracteres", "texto": "o artigo em Markdown"}`;
+
 export async function generate(id) {
   const c = await config();
   const stop = await canSpend(c); if (stop) { state.note = stop; return { ok: false, error: stop }; }
@@ -171,7 +196,7 @@ export async function generate(id) {
   const user = `Título sugerido: ${p.title}
 Tema: ${TEMAS[p.tema] || p.tema}${p.keyword ? `\nPalavra-chave principal: ${p.keyword}` : ''}${p.angle ? `\nÂngulo do artigo: ${p.angle}` : ''}${others.length ? `\nOutros artigos do portal no mesmo tema (não repita o conteúdo deles): ${others.map((o) => o.title).join(' | ')}` : ''}`;
   let r;
-  try { r = await D.aiWrite(keyOf(c), ARTICLE, user, { effort: 'medium' }); } catch (e) { r = { ok: false, error: e.message }; }
+  try { r = await D.aiWrite(keyOf(c), (p.audience || audOf(p.tema)) === 'profissional' ? ARTICLE_PRO : ARTICLE, user, { effort: 'medium' }); } catch (e) { r = { ok: false, error: e.message }; }
   await logAi('artigo', id, r).catch(() => {});
   let j = null;
   if (r.ok) { try { j = json(r.text, '{', '}'); } catch { /* fora do formato */ } }
@@ -215,23 +240,30 @@ Varie a intenção de busca: sintomas e sinais, diferenças entre condições, c
 Títulos naturais, como as pessoas pesquisam, até 70 caracteres, sem sensacionalismo, sem promessas de cura e sem clickbait. Nada de remédios ou doses.
 Responda só com um JSON válido: uma lista de objetos {"titulo": "...", "tema": "chave", "palavra_chave": "termo principal de busca", "angulo": "1 frase sobre o que o artigo responde"}.`;
 
-export function generatePauta(n = 100) {
+const PAUTA_PRO = `Você é editor da seção "Para profissionais" do Bem-Estar Mental (bemestarmental.com.br).
+Monte a pauta de artigos para atrair, pelo Google, psicólogas e psicólogos que buscam resolver problemas práticos do consultório.
+Varie: como reduzir faltas, organizar a agenda, cobrar e emitir recibo (Receita Saúde), precificação, como divulgar dentro das regras do CFP, Instagram e site para psicólogo, prontuário e documentos (declaração, atestado, relatório, laudo), LGPD no consultório, atendimento on-line (e-Psi, plataforma, segurança), convênios, abrir consultório, alugar sala, contratar secretária, carreira e primeiros pacientes.
+Títulos naturais, como os profissionais pesquisam, até 70 caracteres, sem promessas e sem clickbait.
+Responda só com um JSON válido: uma lista de objetos {"titulo": "...", "tema": "chave", "palavra_chave": "termo principal de busca", "angulo": "1 frase sobre o que o artigo responde"}.`;
+
+export function generatePauta(n = 100, audience = 'paciente') {
   if (state.pauta) return false;
   state.pauta = true; state.note = '';
   (async () => {
     try {
       const c = await config();
+      const pro = audience === 'profissional';
       let left = Math.max(1, Math.min(200, n));
       while (left > 0) {
         const stop = await canSpend(c); if (stop) { state.note = stop; break; }
         const k = Math.min(25, left);
         const have = (await T.pq('SELECT title FROM bem_posts ORDER BY id DESC LIMIT 400')).map((x) => x.title);
         const user = `Crie ${k} ideias de artigos novas.
-Temas permitidos (use a chave): ${Object.entries(TEMAS).map(([key, l]) => `${key} = ${l}`).join('; ')}.
-Distribua entre os temas, priorizando os mais buscados (ansiedade, depressão, relacionamentos, autoestima, estresse e burnout, terapia, TDAH, luto).
+Temas permitidos (use a chave): ${Object.entries(pro ? TEMAS_PRO : TEMAS_PAC).map(([key, l]) => `${key} = ${l}`).join('; ')}.
+${pro ? 'Distribua entre os temas, priorizando gestão do consultório, marketing ético e finanças.' : 'Distribua entre os temas, priorizando os mais buscados (ansiedade, depressão, relacionamentos, autoestima, estresse e burnout, terapia, TDAH, luto).'}
 ${have.length ? `Já existem estes títulos (não repita nem faça variações próximas): ${have.join(' | ').slice(0, 12000)}` : ''}`;
         let r;
-        try { r = await D.aiWrite(keyOf(c), PAUTA, user, { effort: 'low' }); } catch (e) { r = { ok: false, error: e.message }; }
+        try { r = await D.aiWrite(keyOf(c), pro ? PAUTA_PRO : PAUTA, user, { effort: 'low' }); } catch (e) { r = { ok: false, error: e.message }; }
         await logAi('pauta', null, r).catch(() => {});
         if (!r.ok) { state.note = r.error; break; }
         let list = [];
@@ -239,7 +271,7 @@ ${have.length ? `Já existem estes títulos (não repita nem faça variações p
         let added = 0;
         for (const x of list.slice(0, k)) {
           const t = str(x?.titulo, 160); if (!t || have.some((h) => slugify(h) === slugify(t))) continue;
-          await addIdea({ title: t, tema: x.tema, keyword: x.palavra_chave, angle: x.angulo }); added++;
+          await addIdea({ title: t, tema: (pro ? TEMAS_PRO : TEMAS_PAC)[x.tema] ? x.tema : (pro ? 'gestao' : 'geral'), keyword: x.palavra_chave, angle: x.angulo }); added++;
         }
         if (!added) break;
         left -= added;

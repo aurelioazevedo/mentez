@@ -75,7 +75,8 @@ const WHO = [[/adolescen|jovens?\b|juventude/, 'teenager'], [/criança|crianca|i
   [/amig|social|solidão|solidao/, 'friends'], [/terapia|terapeuta|psicólog|psicolog|sessão|sessao|consulta/, 'therapist']];
 const MOOD = { ansiedade: 'anxious', panico: 'anxious breathing', depressao: 'sad', estresse: 'stressed', burnout: 'tired', luto: 'grief comfort', tdah: 'distracted focus', autoestima: 'confident smiling',
   traumas: 'comfort support', trauma: 'comfort support', sono: 'insomnia bed', relacionamentos: 'talking', familia: 'together home', infancia: 'playing', terapia: 'therapy session', toc: 'worried', fobias: 'fear',
-  autismo: 'child playing', bipolaridade: 'thoughtful', alimentar: 'healthy meal', dependencia: 'support group', sexualidade: 'couple', lgbtqia: 'friends together', geral: 'calm thoughtful' };
+gestao: 'organized desk laptop', marketing: 'laptop social media', etica: 'documents desk', online: 'video call laptop', financas: 'calculator budget desk', carreira: 'professional woman office',
+    autismo: 'child playing', bipolaridade: 'thoughtful', alimentar: 'healthy meal', dependencia: 'support group', sexualidade: 'couple', lgbtqia: 'friends together', geral: 'calm thoughtful' };
 const TEMA_RE = [[/ansiedad|ansios/, 'ansiedade'], [/pânico|panico/, 'panico'], [/depress|tristeza/, 'depressao'], [/burnout|esgotament/, 'burnout'], [/estresse|stress/, 'estresse'], [/luto|perda|morte/, 'luto'],
   [/tdah|déficit|deficit|hiperativ/, 'tdah'], [/autoestima|autoconfian|inseguran/, 'autoestima'], [/trauma/, 'traumas'], [/sono|insônia|insonia|dormir/, 'sono'], [/relacion|casal|namor|casament/, 'relacionamentos'],
   [/terapia|psicoterap|psicólog|psicolog/, 'terapia'], [/autis|tea\b/, 'autismo'], [/bipolar/, 'bipolaridade'], [/alimentar|compuls|anorex|bulim/, 'alimentar'], [/\btoc\b|obsessiv/, 'toc'], [/fobia|medo/, 'fobias']];

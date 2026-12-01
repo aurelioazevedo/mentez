@@ -281,22 +281,25 @@ const postCard = (p) => html`<article class="post"><a class="post__cover${p.img 
 // junta a foto (se houver) a cada artigo da lista
 async function withImgs(posts) { const m = await BI.infoMany(posts.map((p) => p.id).filter(Boolean)).catch(() => new Map()); for (const p of posts) p.img = m.get(p.id) || null; return posts; }
 const PER_PAGE = 12;
-async function blogList(req, res, tema) {
+async function blogList(req, res, tema, audience = null) {
+  const aud = audience || (Blog.TEMAS_PRO[tema] ? 'profissional' : 'paciente'); const pro = aud === 'profissional';
   const page = Math.max(1, Math.min(500, Number(req.query.pagina) || 1));
-  const [posts, total, temas] = await Promise.all([Blog.published({ tema, limit: PER_PAGE, offset: (page - 1) * PER_PAGE }), Blog.countPublished(tema), Blog.temasLive()]);
+  const [posts, total, temas] = await Promise.all([Blog.published({ tema, limit: PER_PAGE, offset: (page - 1) * PER_PAGE, audience: aud }), Blog.countPublished(tema, aud), Blog.temasLive(aud)]);
   if (page > 1 && !posts.length) return null;
   await withImgs(posts);
-  const pages = Math.ceil(total / PER_PAGE); const base = tema ? `/blog/tema/${tema}` : '/blog';
+  const pages = Math.ceil(total / PER_PAGE); const base = tema ? `/blog/tema/${tema}` : pro ? '/blog/profissionais' : '/blog';
   const label = tema ? Blog.TEMAS[tema] : '';
-  const body = html`<section class="phero"><div class="wrap"><p class="eyebrow">Blog</p><h1>${tema ? label : 'Saúde mental, sem complicação'}</h1>
-      <p class="muted">${tema ? `Artigos sobre ${label.toLowerCase()}: o que é, sinais, como lidar e quando procurar ajuda.` : 'Artigos claros e acolhedores sobre o que você sente, como funciona a terapia e quando procurar um psicólogo.'}</p>
-      ${temas.length > 1 ? html`<p class="chips">${tema ? html`<a href="/blog">Todos</a>` : ''}${temas.map((t) => html`<a href="/blog/tema/${t.tema}" class="${t.tema === tema ? 'on' : ''}">${Blog.TEMAS[t.tema]}</a>`)}</p>` : ''}</div></section>
+  const body = html`<section class="phero"><div class="wrap"><p class="eyebrow">${pro ? 'Blog para profissionais' : 'Blog'}</p><h1>${tema ? label : pro ? 'O consultório em dia, sem complicação' : 'Saúde mental, sem complicação'}</h1>
+      <p class="muted">${pro ? `Gestão, marketing ético, finanças, LGPD e atendimento on-line, de colega para colega.${tema ? ` Artigos sobre ${label.toLowerCase()}.` : ''}` : tema ? `Artigos sobre ${label.toLowerCase()}: o que é, sinais, como lidar e quando procurar ajuda.` : 'Artigos claros e acolhedores sobre o que você sente, como funciona a terapia e quando procurar um psicólogo.'}</p>
+      ${temas.length > 1 ? html`<p class="chips">${tema ? html`<a href="${pro ? '/blog/profissionais' : '/blog'}">Todos</a>` : ''}${temas.map((t) => html`<a href="/blog/tema/${t.tema}" class="${t.tema === tema ? 'on' : ''}">${Blog.TEMAS[t.tema]}</a>`)}</p>` : ''}</div></section>
     <section class="sec"><div class="wrap">${posts.length ? html`<div class="posts">${posts.map(postCard)}</div>` : html`<p class="muted center">Os primeiros artigos chegam em breve.</p>`}
       ${pages > 1 ? html`<nav class="pager" aria-label="Páginas">${page > 1 ? html`<a href="${base}${page > 2 ? `?pagina=${page - 1}` : ''}" rel="prev">← Anteriores</a>` : html`<span></span>`}<span>Página ${page} de ${pages}</span>${page < pages ? html`<a href="${base}?pagina=${page + 1}" rel="next">Próximos →</a>` : html`<span></span>`}</nav>` : ''}
     </div></section>`;
+  if (pro) return shell(req, { title: `${tema ? `${label} · ` : ''}Blog para psicólogos | ${B}${page > 1 ? ` · página ${page}` : ''}`, desc: 'Artigos práticos para psicólogos: gestão do consultório, marketing ético, finanças, LGPD e atendimento on-line.', body, active: 'pro', canonical: page > 1 ? `${base}?pagina=${page}` : base });
   return shell(req, { title: `${tema ? `${label} · Blog` : 'Blog'} | ${B}${page > 1 ? ` · página ${page}` : ''}`, desc: tema ? `Artigos sobre ${label.toLowerCase()} para entender o que você sente e saber quando procurar um psicólogo.` : 'Artigos sobre saúde mental, terapia e bem-estar, escritos para quem busca informação confiável e acolhedora.', body, active: 'blog', canonical: `${base}${page > 1 ? `?pagina=${page}` : ''}` });
 }
 router.get('/blog', async (req, res, next) => { try { const s = await blogList(req, res, null); return s ? send(res, s) : next(); } catch (e) { next(e); } });
+router.get('/blog/profissionais', async (req, res, next) => { try { const s = await blogList(req, res, null, 'profissional'); return s ? send(res, s) : next(); } catch (e) { next(e); } });
 router.get('/blog/tema/:tema', async (req, res, next) => { try { if (!Blog.TEMAS[req.params.tema]) return next(); const s = await blogList(req, res, req.params.tema); return s ? send(res, s) : next(); } catch (e) { next(e); } });
 // perguntas frequentes do fim do artigo (### pergunta + resposta) para o Google
 function faqOf(body) {
@@ -337,8 +340,13 @@ router.get('/blog/:slug', async (req, res, next) => {
     const faq = faqOf(p.body);
     const ld = [{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.seo || p.excerpt || '', datePublished: new Date(p.pub).toISOString(), dateModified: new Date(p.updated_at).toISOString(),
       mainEntityOfPage: `${h}/blog/${p.slug}`, inLanguage: 'pt-BR', author: { '@type': 'Organization', name: `Equipe ${B}`, url: `${h}/` }, publisher: { '@type': 'Organization', name: B, url: `${h}/`, logo: { '@type': 'ImageObject', url: `${h}/static/bem/icone.svg` } } },
-    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Blog', item: `${h}/blog` }, { '@type': 'ListItem', position: 2, name: Blog.TEMAS[p.tema] || 'Artigos', item: `${h}/blog/tema/${p.tema}` }, { '@type': 'ListItem', position: 3, name: p.title }] }];
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: p.audience === 'profissional' ? 'Blog para profissionais' : 'Blog', item: `${h}/blog${p.audience === 'profissional' ? '/profissionais' : ''}` }, { '@type': 'ListItem', position: 2, name: Blog.TEMAS[p.tema] || 'Artigos', item: `${h}/blog/tema/${p.tema}` }, { '@type': 'ListItem', position: 3, name: p.title }] }];
     if (faq.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) });
+    const isPro = p.audience === 'profissional';
+    const ctaPro = html`<aside class="cta-box"><p class="eyebrow">Para o seu consultório</p><h2>Agenda, prontuário e o Zelo atendendo por você</h2>
+      <p>A Mentez é o sistema de gestão feito para psicólogos: agenda on-line no seu perfil, lembretes que reduzem faltas, Pix e recibos, prontuário com sigilo e um atendente de IA no WhatsApp.</p>
+      <a class="btn btn--block" href="https://app.mentez.com.br/criar-conta?origem=blog" rel="noopener">Testar a Mentez grátis por 14 dias</a>
+      <a class="btn btn--line btn--block" href="/cadastro">Criar meu perfil grátis no portal</a></aside>`;
     const cta = html`<aside class="cta-box"><p class="eyebrow">Ajuda profissional</p><h2>${temaTxt ? `Psicólogos que atendem ${temaTxt}` : 'Encontre um psicólogo'}</h2>
       <p>Compare abordagens e valores e agende direto, on-line ou perto de você. Todos com CRP conferido.</p>
       ${pros.length ? html`<ul class="cta-pros">${pros.map((x) => html`<li><a href="/p/${x.slug}">${avatar(x, 'av av--sm')}<span><b>${x.name}</b><small>${where(x)}</small></span></a></li>`)}</ul>` : ''}
@@ -352,7 +360,7 @@ router.get('/blog/:slug', async (req, res, next) => {
     if (card) { const at = artHtml.split('<h2').length > 2 ? artHtml.indexOf('<h2', artHtml.indexOf('<h2') + 3) : -1; artHtml = at > 0 ? artHtml.slice(0, at) + String(card) + artHtml.slice(at) : artHtml + String(card); }
     const minutes = aud ? Math.max(1, Math.round(Number(aud.duration) / 60)) : 0;
     const body = html`<article class="article"><header class="phero phero--post"><div class="wrap">
-        <nav class="crumbs" aria-label="Você está em"><a href="/blog">Blog</a> › <a href="/blog/tema/${p.tema}">${Blog.TEMAS[p.tema] || 'Artigos'}</a></nav>
+        <nav class="crumbs" aria-label="Você está em">${isPro ? html`<a href="/blog/profissionais">Blog para profissionais</a>` : html`<a href="/blog">Blog</a>`} › <a href="/blog/tema/${p.tema}">${Blog.TEMAS[p.tema] || 'Artigos'}</a></nav>
         <h1>${p.title}</h1>${p.excerpt ? html`<p class="lead">${p.excerpt}</p>` : ''}
         <p class="post__meta">Equipe ${B} · ${dateBR(p.pub)} · ${readingMinutes(p.body)} min de leitura</p>
         ${player ? html`<div class="listen"><button class="listen__btn" type="button" data-listen>${ico('play')}<span>Ouvir este artigo</span><small>${minutes} min</small></button><small class="listen__ai">Narração gerada por IA · voz ${Audio.VOICE_NAME}</small></div>
@@ -361,14 +369,15 @@ router.get('/blog/:slug', async (req, res, next) => {
         ${credit?.text ? html`<figcaption>${credit.url && /^https:\/\//.test(credit.url) ? html`<a href="${credit.url}" target="_blank" rel="noopener nofollow">${credit.text}</a>` : credit.text}</figcaption>` : ''}</figure>` : ''}
       <div class="wrap article__grid"><div class="article__body prose" data-read>${raw(artHtml)}
           <p class="note" data-skip-read><b>Conteúdo informativo.</b> Este artigo não substitui a avaliação de um profissional de saúde mental. Em crise ou emergência, ligue <a href="tel:188">188</a> (CVV, 24 horas, gratuito) ou <a href="tel:192">192</a> (SAMU).</p></div>
-        <div class="article__side">${cta}</div></div></article>
+        <div class="article__side">${isPro ? ctaPro : cta}</div></div></article>
       ${rel.length ? html`<section class="sec sec--alt"><div class="wrap"><h2>Leia também</h2><div class="posts">${rel.map(postCard)}</div></div></section>` : ''}`;
     return send(res, shell(req, { title: `${p.title} | ${B}`, desc: p.seo || p.excerpt || '', body, active: 'blog', canonical: `/blog/${p.slug}`, image: img ? `/blog/img/${p.id}-b.webp?v=${img.v}` : '', ld }));
   } catch (e) { next(e); }
 });
 
 // ---------- para profissionais ----------
-router.get('/para-profissionais', (req, res) => {
+router.get('/para-profissionais', async (req, res) => {
+  const proPosts = await Blog.published({ limit: 3, audience: 'profissional' }).then(withImgs).catch(() => []);
   const T2 = Dir.TIERS;
   const rows = [
     ['Perfil com foto, abordagens, temas e valores', 1, 1, 1, 1], ['Selo de CRP verificado', 1, 1, 1, 1], ['Botão de WhatsApp e link do site', 1, 1, 1, 1], ['Estatísticas de visitas e cliques', 1, 1, 1, 1],
@@ -397,6 +406,7 @@ router.get('/para-profissionais', (req, res) => {
       <ul class="ticks"><li>Agenda com lembretes e confirmação pelo WhatsApp</li><li>Agendamento on-line e atendente virtual no WhatsApp</li><li>Teleconsulta própria, sem instalar nada</li><li>Prontuário seguro, documentos e recibos</li><li>Financeiro, Pix e nota fiscal</li><li>Site profissional e landing pages</li></ul>
       <p><a class="btn btn--lg" href="https://mentez.com.br" target="_blank" rel="noopener">Conhecer a Mentez</a></p></div>
       <div class="mentez__card"><b>Com a Mentez no ${B}</b><p>Seu perfil mostra os <b>horários livres de verdade</b> e o botão “Agendar”, que leva direto à sua agenda. É o que mais converte visitas em pacientes.</p></div></div></section>
+    ${proPosts.length ? html`<section class="sec"><div class="wrap"><div class="sec__head"><h2>Do blog para profissionais</h2><a href="/blog/profissionais">Ver todos os artigos</a></div><div class="posts">${proPosts.map(postCard)}</div></div></section>` : ''}
     <section class="sec sec--alt"><div class="wrap faq"><h2>Dúvidas</h2>
       <details><summary>O ${B} cobra comissão das sessões?</summary><p>Não. O paciente agenda e paga direto com você. Os planos de destaque têm valor fixo por mês, sem fidelidade.</p></details>
       <details><summary>Quanto tempo leva para o perfil aparecer?</summary><p>A equipe confere o CRP no cadastro do Conselho em até 2 dias úteis. Depois disso, o perfil aparece na busca com o selo de verificado.</p></details>
@@ -651,7 +661,7 @@ router.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent:
 router.get('/sitemap.xml', async (req, res) => {
   const h = `https://${req.hostname}`;
   const profs = await T.pq("SELECT slug, updated_at, city_slug, online, temas FROM dir_profiles WHERE status = 'ativo'");
-  const urls = new Set(['/', '/psicologos', '/psicologos/online', '/para-profissionais', '/blog']);
+  const urls = new Set(['/', '/psicologos', '/psicologos/online', '/para-profissionais', '/blog', '/blog/profissionais']);
   const posts = await T.pq("SELECT slug, tema, updated_at FROM bem_posts WHERE status = 'publicado' OR (status = 'fila' AND publish_at <= NOW())").catch(() => []);
   for (const t of new Set(posts.map((x) => x.tema))) urls.add(`/blog/tema/${t}`);
   for (const p of profs) { if (p.city_slug) urls.add(`/psicologos/${p.city_slug}`); for (const t of Dir.list(p.temas)) { if (p.city_slug) urls.add(`/psicologos/${p.city_slug}/${t}`); if (p.online) urls.add(`/psicologos/online/${t}`); } }

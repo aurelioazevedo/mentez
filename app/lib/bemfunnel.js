@@ -86,4 +86,4 @@ export async function funnel(days = 90) {
   const m = (rows) => Object.fromEntries(rows.map((r) => [r.src, Number(r.n)]));
   return { free: Number(free?.n || 0), mentez: Number(mentez?.n || 0), converted: Number(conv?.n || 0), trials: m(trials), paying: m(paying), attempts: Number(attempts?.n || 0), days };
 }
-export const SOURCES = { bem: 'Portal Bem-Estar Mental', indicacao: 'Indicação', site: 'Site da Mentez', direto: 'Direto / sem origem', convite: 'Convite' };
+export const SOURCES = { bem: 'Portal Bem-Estar Mental', blog: 'Blog para profissionais', indicacao: 'Indicação', site: 'Site da Mentez', direto: 'Direto / sem origem', convite: 'Convite' };

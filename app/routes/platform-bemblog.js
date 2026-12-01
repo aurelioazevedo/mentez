@@ -44,7 +44,7 @@ export function mount(handle, { need, layout, log }) {
       <div>
         <section class="card stack"><h2>Criar e escrever</h2>
           ${!c.key ? html`<p class="flash err">Cole a chave da Anthropic em <a href="${P}/configuracoes">Configurações</a> para começar.</p>` : ''}
-          <form method="post" action="${P}/pauta" class="actions"><label class="fld"><span>Ideias novas para a pauta</span><input name="n" type="number" min="1" max="200" value="${(n.pauta || 0) + (n.revisao || 0) + (n.fila || 0) + (n.publicado || 0) ? 25 : 100}" style="max-width:110px"></label><button class="btn" ${!c.key || running ? raw('disabled') : ''}>Criar pauta com IA</button></form>
+          <form method="post" action="${P}/pauta" class="actions"><label class="fld"><span>Ideias novas para a pauta</span><input name="n" type="number" min="1" max="200" value="${(n.pauta || 0) + (n.revisao || 0) + (n.fila || 0) + (n.publicado || 0) ? 25 : 100}" style="max-width:110px"></label><label class="fld"><span>Para</span>${sel('audience', Blog.AUD, 'paciente')}</label><button class="btn" ${!c.key || running ? raw('disabled') : ''}>Criar pauta com IA</button></form>
           <form method="post" action="${P}/gerar" class="actions"><label class="fld"><span>Escrever agora (da pauta)</span><input name="n" type="number" min="1" max="200" value="10" style="max-width:110px"></label><button class="btn" ${!c.key || running || !(n.pauta || n.erro) ? raw('disabled') : ''}>Escrever artigos</button></form>
           <p class="muted small">Estimativa com ${Agent.MODELS[c.model].label.split(' —')[0]}: <b>${usd(est)}</b> por artigo · 100 artigos ≈ <b>${usd(est * 100)}</b>${u.perPost.n ? ` (média real de ${u.perPost.n} artigos: ${num(Math.round(u.perPost.inTok))} + ${num(Math.round(u.perPost.outTok))} tokens)` : ''}. Total desde o início: ${usd(u.all.cost)}.</p>
           ${(n.revisao || 0) > 1 ? html`<form method="post" action="${P}/aprovar-todos" data-confirm="Agendar os ${n.revisao} artigos em revisão sem abrir um por um?"><button class="btn ghost">Aprovar todos os ${n.revisao} em revisão</button></form>` : ''}
@@ -58,7 +58,7 @@ export function mount(handle, { need, layout, log }) {
       <nav class="tabs">${tabs.map(([k, l]) => html`<a href="${P}${k ? `?st=${k}` : ''}" class="${f === k ? 'on' : ''}">${l}${k && n[k] ? ` (${n[k]})` : ''}</a>`)}</nav>
       <section class="card flush">${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
         ${rows.map((p) => html`<tr data-href="${P}/${p.id}"><td><a href="${P}/${p.id}">${p.title}</a>${p.error ? html`<br><small class="muted">${p.error}</small>` : ''}${p.risks ? html`<br><small class="muted">⚠ ${p.risks}</small>` : ''}</td>
-          <td>${Blog.TEMAS[p.tema] || p.tema}</td><td><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span></td>
+          <td>${Blog.TEMAS[p.tema] || p.tema}${p.audience === 'profissional' ? html`<br><span class="badge b-confirmada">Profissionais</span>` : ''}</td><td><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span></td>
           <td>${p.status === 'publicado' ? when(p.published_at) : p.status === 'fila' ? when(p.publish_at) : ''}</td><td>${Number(p.cost) ? usd(p.cost) : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">${f ? 'Nada aqui.' : 'Nenhum artigo ainda. Crie a pauta para começar.'}</p>`}</section>`));
   });
 
@@ -135,7 +135,7 @@ export function mount(handle, { need, layout, log }) {
     res.redirect(`${P}/${id}`);
   });
   handle.post(`${P}/pauta`, need, async (req, res) => {
-    const ok = Blog.generatePauta(Number(req.body.n) || 100);
+    const ok = Blog.generatePauta(Number(req.body.n) || 100, req.body.audience === 'profissional' ? 'profissional' : 'paciente');
     await log(req, 'bem-blog-pauta', null, String(req.body.n));
     res.flash(ok ? 'Criando a pauta. Leva alguns minutos; a lista aparece aqui.' : 'Já há uma pauta sendo criada.', ok ? 'ok' : 'err').redirect(P);
   });
