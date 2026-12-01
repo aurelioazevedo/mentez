@@ -418,7 +418,7 @@ boot()
   .finally(() => (httpServer = app.listen(port, () => {
     console.log(`Sistema rodando na porta ${port}`);
     startWhatsApp();
-    if (Tenancy.multi()) { const bt = () => BemBlog.tick().catch((e) => console.error('blog bem-estar:', e.message)).then(() => import('./lib/bemimages.js').then((I) => I.tick())).catch((e) => console.error('imagens bem-estar:', e.message)).then(() => BemAudio.tick()).catch((e) => console.error('áudio bem-estar:', e.message)); setTimeout(bt, 2 * 60e3).unref(); setInterval(bt, Number(process.env.BEM_BLOG_TICK_MS) || 10 * 60e3).unref(); }
+    if (Tenancy.multi()) { const bt = () => BemBlog.tick().catch((e) => console.error('blog bem-estar:', e.message)).then(() => import('./lib/bemimages.js').then((I) => I.tick())).catch((e) => console.error('imagens bem-estar:', e.message)).then(() => import('./lib/bemfunnel.js').then((F) => F.monthlyTick())).catch((e) => console.error('relatório bem-estar:', e.message)).then(() => BemAudio.tick()).catch((e) => console.error('áudio bem-estar:', e.message)); setTimeout(bt, 2 * 60e3).unref(); setInterval(bt, Number(process.env.BEM_BLOG_TICK_MS) || 10 * 60e3).unref(); }
     if (Tenancy.multi()) { const dt = () => Domains.tick().catch((e) => console.error('domínios:', e.message)); setTimeout(dt, 60e3).unref(); setInterval(dt, Number(process.env.DOMAIN_TICK_MS) || 10 * 60e3).unref(); }
     every(3600e3, () => Live.cleanup(), 'live', 5e3);
     every(6 * 3600e3, () => Fin.ensureRecurring(), 'recorrentes', 10e3);

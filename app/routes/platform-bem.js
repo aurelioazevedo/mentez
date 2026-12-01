@@ -1,6 +1,7 @@
 // Painel → Bem-Estar Mental: perfis do diretório (conferir CRP, destaque, ocultar) e pedidos de destaque.
 import * as T from '../lib/tenancy.js';
 import * as Dir from '../lib/directory.js';
+import * as BemF from '../lib/bemfunnel.js';
 import { html, raw } from '../lib/html.js';
 import { send, str } from '../lib/router.js';
 import { mount as mountBlog } from './platform-bemblog.js';
@@ -19,8 +20,14 @@ export function mount(handle, { need, layout, log }) {
     for (const p of rows) p.tierEff = await Dir.tierOf(p);
     const reqs = await T.pq("SELECT r.*, p.name, p.slug FROM dir_requests r JOIN dir_profiles p ON p.id = r.profile_id WHERE r.status = 'novo' ORDER BY r.id DESC LIMIT 50");
     const count = (s) => rows.filter((x) => x.status === s).length;
+    const fu = await BemF.funnel(90).catch(() => null);
     send(res, layout(req, 'Bem-Estar Mental', html`<header class="ph"><div><p class="eyebrow">Painel</p><h1>Bem-Estar Mental</h1><p class="muted">Diretório de psicólogos em <a href="${portal()}" target="_blank" rel="noopener">${portal().replace('https://', '')}</a>. Confira o CRP no cadastro do Conselho (cadastro.cfp.org.br) antes de liberar os perfis grátis.</p></div><div class="ph-actions"><a class="btn" href="/diretorio/blog">Blog do portal</a></div></header>
       <section class="tk-kpis"><div class="card"><span>Aguardando CRP</span><b>${count('pendente')}</b></div><div class="card"><span>No ar</span><b>${count('ativo')}</b></div><div class="card"><span>Pedidos de destaque</span><b>${reqs.length}</b></div></section>
+      ${fu ? html`<section class="card"><h2>Funil: Bem-Estar Mental → Mentez <small class="muted">· últimos ${fu.days} dias</small></h2>
+        <div class="tk-kpis"><div class="card"><span>Perfis grátis no ar</span><b>${fu.free}</b></div><div class="card"><span>Contatos nos perfis grátis</span><b>${fu.attempts}</b><br><small class="muted">pacientes que eles poderiam ter agendado</small></div>
+          <div class="card"><span>Contas criadas pelo portal</span><b>${fu.trials.bem || 0}</b><br><small class="muted">${fu.converted} perfil(is) grátis viraram Mentez</small></div><div class="card"><span>Clientes pagantes vindos do portal</span><b>${fu.paying.bem || 0}</b></div></div>
+        <p class="muted small">Contas novas por origem (${fu.days} dias): ${Object.entries(fu.trials).map(([k, v]) => `${BemF.SOURCES[k] || k}: ${v}`).join(' · ') || 'nenhuma'}. Pagantes por origem: ${Object.entries(fu.paying).map(([k, v]) => `${BemF.SOURCES[k] || k}: ${v}`).join(' · ') || 'nenhum'}.</p>
+        <p class="muted small">Os perfis grátis veem em “Meu perfil” quantos pacientes tentaram falar com eles e o botão para ativar a Mentez com a conta já preenchida. Todo dia 1º, às 9h, recebem por e-mail o relatório do mês com o mesmo convite.</p></section>` : ''}
       ${reqs.length ? html`<section class="card"><h2>Pedidos de destaque</h2><ul class="list">${reqs.map((r) => html`<li class="site-dom"><span><a href="/diretorio/${r.profile_id}"><b>${r.name}</b></a> quer o <b>${Dir.TIERS[r.tier]?.name}</b> (R$ ${Dir.TIERS[r.tier]?.price}/mês)<br><small class="muted">${new Date(r.created_at).toLocaleString('pt-BR')}</small></span>
         <form method="post" action="/diretorio/pedido/${r.id}"><button class="btn btn-sm ghost">Marcar como tratado</button></form></li>`)}</ul><p class="muted small">Com a cobrança da Mentez configurada (Painel → Cobrança), o profissional assina e paga sozinho e o destaque liga automaticamente; estes pedidos manuais só aparecem quando a cobrança não está disponível.</p></section>` : ''}
       <form method="get" class="card tk-filters"><label class="fld"><span>Situação</span><select name="st"><option value="">Todas</option>${Object.entries(ST).map(([k, [l]]) => html`<option value="${k}" ${f.st === k ? raw('selected') : ''}>${l}</option>`)}</select></label>

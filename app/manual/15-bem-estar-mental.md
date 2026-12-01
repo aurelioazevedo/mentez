@@ -30,6 +30,9 @@ O selo **CRP verificado** aparece depois da conferência do registro pela equipe
 5. **Cancelar assinatura** no mesmo cartão encerra a cobrança; o destaque fica até o fim do período pago.
 Pagamento recusado ou em atraso aparece no cartão com o botão **Pagar agora**; sem pagamento, o destaque vence sozinho.
 
+## Selo “Agenda on-line”
+Perfis de clientes Mentez mostram o selo **Agenda on-line** e os próximos horários livres, e o paciente agenda sozinho. Profissionais com perfil grátis que criam a conta Mentez pelo portal mantêm o mesmo perfil (endereço, foto e estatísticas) e passam a ter o selo e o destaque do plano.
+
 ## Zelo no perfil
 Com o Zelo ligado (e o chat da web ativado), visitantes conversam com ele no seu perfil, veem seus horários e marcam a primeira sessão.
 

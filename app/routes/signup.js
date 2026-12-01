@@ -15,6 +15,7 @@ import { html, raw, bare, VERSION } from '../lib/html.js';
 import { send, str } from '../lib/router.js';
 import { startSession } from '../lib/auth.js';
 import * as RL from '../lib/ratelimit.js';
+import * as BemF from '../lib/bemfunnel.js';
 
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const crpOk = (c) => /^\d{2}\/\d{3,7}$/.test(c);
@@ -57,6 +58,10 @@ export function mount(r, layout) {
     const from = info.plans.length ? Math.min(...info.plans.map((p) => Number(p.price))) : null;
     const brl = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
     const flash = req.flash ? html`<div class="lp-flash ${req.flash.type || 'ok'}" role="alert">${req.flash.text}</div>` : '';
+    // vindo do perfil grátis do Bem-Estar Mental: cadastro já preenchido
+    const bemTok = String(req.query.bem || '').slice(0, 300);
+    const pf = (bemTok && await BemF.prefill(bemTok).catch(() => null)) || {};
+    const origem = /^[a-z0-9_-]{2,20}$/.test(String(req.query.origem || '')) ? String(req.query.origem) : (pf.id ? 'bem' : '');
     const ck = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
     const arrow = raw('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
     const I = (d) => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
@@ -99,15 +104,17 @@ export function mount(r, layout) {
             ${flash}
             ${RL.botFields()}
             ${code ? html`<input type="hidden" name="ref" value="${code}">` : ''}
-            <label class="lp-fld"><span>Seu nome completo</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Ana Souza"></label>
-            <div class="lp-row lp-l"><label class="lp-fld"><span>Tratamento</span><select name="title"><option value="Dra.">Dra.</option><option value="Dr.">Dr.</option></select></label>
-              <label class="lp-fld"><span>CRP</span><input name="crp" required maxlength="10" placeholder="09/12345" pattern="\\d{2}/\\d{3,7}" inputmode="numeric"></label></div>
-            <label class="lp-fld"><span>Nome do consultório ou clínica</span><input name="clinic" required maxlength="120" placeholder="Consultório Ana Souza" data-signup-clinic></label>
+            ${pf.id ? html`<input type="hidden" name="bem" value="${bemTok}"><p class="lp-flash ok">Seu perfil do Bem-Estar Mental já preencheu os dados. Confira, crie a senha e pronto: o perfil passa a mostrar seus horários livres e ganha o destaque Bronze.</p>` : ''}
+            ${origem ? html`<input type="hidden" name="origem" value="${origem}">` : ''}
+            <label class="lp-fld"><span>Seu nome completo</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Ana Souza" value="${pf.name || ''}"></label>
+            <div class="lp-row lp-l"><label class="lp-fld"><span>Tratamento</span><select name="title"><option value="Dra.">Dra.</option><option value="Dr." ${pf.title === 'Dr.' ? raw('selected') : ''}>Dr.</option></select></label>
+              <label class="lp-fld"><span>CRP</span><input name="crp" required maxlength="10" placeholder="09/12345" pattern="\\d{2}/\\d{3,7}" inputmode="numeric" value="${pf.crp || ''}"></label></div>
+            <label class="lp-fld"><span>Nome do consultório ou clínica</span><input name="clinic" required maxlength="120" placeholder="Consultório Ana Souza" data-signup-clinic value="${pf.clinic || ''}"></label>
             <label class="lp-fld"><span>Seu endereço na Mentez</span><span class="lp-slug"><input name="slug" required maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" data-signup-slug autocomplete="off" placeholder="anasouza"><small>.${T.baseDomain()}</small></span><small class="lp-help" data-signup-slug-msg>Letras minúsculas, números e hífen.</small></label>
-            <div class="lp-row"><label class="lp-fld"><span>E-mail</span><input type="email" name="email" required maxlength="190" autocomplete="email" placeholder="voce@email.com"></label>
-              <label class="lp-fld"><span>WhatsApp</span><input name="phone" required maxlength="40" inputmode="tel" autocomplete="tel" placeholder="(62) 99999-9999"></label></div>
-            <div class="lp-row lp-r"><label class="lp-fld"><span>Cidade</span><input name="city" maxlength="80" autocomplete="address-level2"></label>
-              <label class="lp-fld"><span>UF</span><input name="uf" maxlength="2" autocomplete="address-level1" placeholder="GO"></label></div>
+            <div class="lp-row"><label class="lp-fld"><span>E-mail</span><input type="email" name="email" required maxlength="190" autocomplete="email" placeholder="voce@email.com" value="${pf.email || ''}"></label>
+              <label class="lp-fld"><span>WhatsApp</span><input name="phone" required maxlength="40" inputmode="tel" autocomplete="tel" placeholder="(62) 99999-9999" value="${pf.phone || ''}"></label></div>
+            <div class="lp-row lp-r"><label class="lp-fld"><span>Cidade</span><input name="city" maxlength="80" autocomplete="address-level2" value="${pf.city || ''}"></label>
+              <label class="lp-fld"><span>UF</span><input name="uf" maxlength="2" autocomplete="address-level1" placeholder="GO" value="${pf.uf || ''}"></label></div>
             <label class="lp-fld"><span>Crie uma senha <small>(mínimo 10 caracteres)</small></span><input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
             <label class="lp-terms"><input type="checkbox" name="terms" value="1" required> <span>Li e aceito os <a href="/termos-de-uso" target="_blank">Termos de Uso</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
             <button class="lp-btn lp-btn-big">Começar meu teste grátis ${arrow}</button>
@@ -164,11 +171,15 @@ export function mount(r, layout) {
     const d = { name: str(b.name, 120), title: b.title === 'Dr.' ? 'Dr.' : 'Dra.', crp: str(b.crp, 10), clinic: str(b.clinic, 120), slug: str(b.slug, 40).toLowerCase(), email: str(b.email, 190).toLowerCase(), phone: str(b.phone, 40), city: str(b.city, 80), uf: str(b.uf, 2).toUpperCase() };
     const err = !d.name || d.name.split(/\s+/).length < 2 ? 'Informe seu nome completo.' : !crpOk(d.crp) ? 'Informe o CRP no formato 00/00000.' : !d.clinic ? 'Informe o nome do consultório.'
       : !emailOk(d.email) ? 'Informe um e-mail válido.' : d.phone.replace(/\D/g, '').length < 10 ? 'Informe o WhatsApp com DDD.' : String(b.password || '').length < 10 ? 'A senha precisa ter pelo menos 10 caracteres.' : !b.terms ? 'É preciso aceitar os Termos de Uso.' : null;
-    if (err) return res.flash(err, 'err').redirect('/criar-conta');
+    const back = `/criar-conta${b.bem ? `?bem=${encodeURIComponent(String(b.bem).slice(0, 300))}&origem=bem` : ''}`;
+    if (err) return res.flash(err, 'err').redirect(back);
     let t;
     try { t = await T.createTenant({ slug: d.slug, name: d.clinic, ownerName: d.name, ownerEmail: d.email, plan: 'profissional', actor: `cadastro:${d.email}` }); }
-    catch (e) { return res.flash(e.message, 'err').redirect('/criar-conta'); }
+    catch (e) { return res.flash(e.message, 'err').redirect(back); }
     await T.pq("UPDATE tenants SET billing_status = 'teste', trial_ends_at = DATE_ADD(NOW(), INTERVAL ? DAY), owner_phone = ?, owner_crp = ?, signup_ip = ? WHERE id = ?", [Billing.TRIAL_DAYS(), d.phone, d.crp, String(req.ip || '').slice(0, 64), t.id]);
+    const bemId = b.bem ? BemF.readToken(b.bem) : null;
+    const origem = bemId ? 'bem' : b.ref ? 'indicacao' : (/^[a-z0-9_-]{2,20}$/.test(String(b.origem || '')) ? String(b.origem) : null);
+    if (origem) await T.pq('UPDATE tenants SET signup_source = ? WHERE id = ?', [origem, t.id]).catch(() => {});
     T.clearCache();
     if (b.ref) await Referral.attach(t, b.ref, { email: d.email }).catch((e) => console.error('indicação:', e.message));
     t = await T.bySlug(d.slug);
@@ -180,7 +191,10 @@ export function mount(r, layout) {
       return r2.insertId;
     });
     await T.pq('INSERT INTO platform_audit (actor, action, tenant_id, detail) VALUES (?,?,?,?)', [d.email, 'cadastro-teste', t.id, `${d.slug} · CRP ${d.crp}`]);
-    PlatPush.notify('cadastros', { title: 'Nova clínica em teste grátis', body: `${d.clinic} · ${d.name}${b.ref ? ' (por indicação)' : ''}`, url: `/clinicas/${t.id}` });
+    if (bemId && await BemF.convert(b.bem, t.id, uid).catch((e) => { console.error('bem → mentez:', e.message); return false; })) {
+      await T.pq('INSERT INTO platform_audit (actor, action, tenant_id, detail) VALUES (?,?,?,?)', [d.email, 'bem-virou-mentez', t.id, `perfil ${bemId}`]).catch(() => {});
+    }
+    PlatPush.notify('cadastros', { title: 'Nova clínica em teste grátis', body: `${d.clinic} · ${d.name}${bemId ? ' (veio do Bem-Estar Mental)' : b.ref ? ' (por indicação)' : ''}`, url: `/clinicas/${t.id}` });
     Evolution.provisionLater(t, `cadastro:${d.email}`); // instância do WhatsApp: a clínica lê o QR code no primeiro acesso
     const scheme = req.protocol === 'http' && process.env.NODE_ENV !== 'production' ? 'http' : 'https';
     const host = new URL(t.env.PUBLIC_URL).host + (scheme === 'http' && req.get('host')?.includes(':') ? `:${req.get('host').split(':')[1]}` : '');

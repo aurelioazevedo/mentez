@@ -51,7 +51,7 @@ export const GRACE_DAYS = () => Number(process.env.MENTEZ_GRACE_DAYS || 10);
 const COLS = [
   ['trial_ends_at', 'DATETIME NULL'], ['ins_mode', 'VARCHAR(10) NULL'], ['billing_provider', 'VARCHAR(12) NULL'], ['mp_preapproval', 'VARCHAR(60) NULL'], ['billing_status', "VARCHAR(20) NOT NULL DEFAULT 'cortesia'"], ['asaas_customer', 'VARCHAR(40) NULL'],
   ['asaas_subscription', 'VARCHAR(40) NULL'], ['paid_until', 'DATE NULL'], ['overdue_since', 'DATE NULL'], ['owner_phone', 'VARCHAR(40) NULL'],
-  ['owner_crp', 'VARCHAR(30) NULL'], ['payer_doc_enc', 'TEXT NULL'], ['signup_ip', 'VARCHAR(64) NULL'], ['extra_pros', 'INT NOT NULL DEFAULT 0'],
+  ['owner_crp', 'VARCHAR(30) NULL'], ['payer_doc_enc', 'TEXT NULL'], ['signup_ip', 'VARCHAR(64) NULL'], ['extra_pros', 'INT NOT NULL DEFAULT 0'], ['signup_source', 'VARCHAR(20) NULL'],
 ];
 export async function migrate() {
   await T.pq(`CREATE TABLE IF NOT EXISTS plans (

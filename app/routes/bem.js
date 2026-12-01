@@ -10,6 +10,7 @@ import * as Audio from '../lib/bemaudio.js';
 import * as ZW from '../lib/zeloweb.js';
 import * as BB from '../lib/bembilling.js';
 import * as BI from '../lib/bemimages.js';
+import * as BemF from '../lib/bemfunnel.js';
 import { md, readingMinutes } from '../lib/siteblog.js';
 import { html, raw, esc, VERSION } from '../lib/html.js';
 
@@ -91,7 +92,7 @@ router.use((req, res, next) => {
 const card = (p, sponsored = false) => html`<article class="card${sponsored ? ' card--sp' : ''}">
   <a class="card__img" href="/p/${p.slug}">${avatar(p)}</a>
   <div class="card__body">
-    <p class="card__tags">${sponsored ? html`<span class="sp">Patrocinado</span>` : ''}${tierBadge(p.tierEff)}${p.crp_ok ? html`<span class="ok">${ico('check')}CRP verificado</span>` : ''}</p>
+    <p class="card__tags">${sponsored ? html`<span class="sp">Patrocinado</span>` : ''}${tierBadge(p.tierEff)}${p.crp_ok ? html`<span class="ok">${ico('check')}CRP verificado</span>` : ''}${p.kind === 'mentez' ? html`<span class="ok">${ico('cal')}Agenda on-line</span>` : ''}</p>
     <h3><a href="/p/${p.slug}">${p.name}</a></h3>
     <p class="card__meta">${p.title || 'Psicóloga'}${p.crp ? ` · CRP ${p.crp}` : ''}</p>
     <p class="card__where">${p.presencial && p.city ? html`<span>${ico('pin')}${p.city} - ${p.uf}</span>` : ''}${p.online ? html`<span>${ico('video')}On-line</span>` : ''}</p>
@@ -179,7 +180,7 @@ router.get('/p/:slug', async (req, res, next) => {
       address: p.city ? { '@type': 'PostalAddress', addressLocality: p.city, addressRegion: p.uf, addressCountry: 'BR' } : undefined, knowsAbout: Dir.list(p.temas).map((t) => Dir.TEMAS[t]) };
     const body = html`<section class="prof"><div class="wrap prof__in">
       <div class="prof__head">${avatar(p, 'av av--xl')}
-        <div><p class="card__tags">${tierBadge(p.tierEff)}${p.crp_ok ? html`<span class="ok">${ico('check')}CRP verificado</span>` : ''}${p.epsi ? html`<span class="ok">${ico('check')}Cadastro e-Psi (on-line)</span>` : ''}</p>
+        <div><p class="card__tags">${tierBadge(p.tierEff)}${p.crp_ok ? html`<span class="ok">${ico('check')}CRP verificado</span>` : ''}${p.epsi ? html`<span class="ok">${ico('check')}Cadastro e-Psi (on-line)</span>` : ''}${p.kind === 'mentez' ? html`<span class="ok">${ico('cal')}Agenda on-line</span>` : ''}</p>
           <h1>${p.name}</h1><p class="prof__meta">${p.title || 'Psicóloga'}${p.crp ? ` · CRP ${p.crp}` : ''}</p>
           <p class="card__where">${p.presencial && p.city ? html`<span>${ico('pin')}${p.district ? `${p.district}, ` : ''}${p.city} - ${p.uf}</span>` : ''}${p.online ? html`<span>${ico('video')}Atende on-line</span>` : ''}</p></div></div>
       <div class="prof__grid">
@@ -484,7 +485,7 @@ const chk = (name, dict, sel) => html`<div class="pick">${Object.entries(dict).m
 router.get('/meu-perfil', async (req, res, next) => {
   try {
     const p = await mine(req); if (!p) return res.redirect(302, '/entrar');
-    await BB.migrate(); const tier = await Dir.tierOf(p); const st = await Dir.statsOf(p.id); const billOn = !!(await BB.available().catch(() => null));
+    await BB.migrate(); const tier = await Dir.tierOf(p); const st = await Dir.statsOf(p.id); const billOn = !!(await BB.available().catch(() => null)); const lost = await BemF.lostLeads(p.id).catch(() => ({ contacts: 0, views: 0 }));
     const status = { pendente: 'Aguardando a conferência do CRP: ainda não aparece na busca.', ativo: 'No ar: aparece na busca.', oculto: 'Oculto: não aparece na busca.', suspenso: 'Suspenso pela equipe.' }[p.status] || p.status;
     const body = html`<section class="sec"><div class="wrap me">
       <header class="me__head"><div><p class="eyebrow">Meu perfil</p><h1>${p.name}</h1><p class="me__status me__status--${p.status}">${status}</p></div>
@@ -520,7 +521,12 @@ router.get('/meu-perfil', async (req, res, next) => {
             ${billOn ? html`<div class="tiers">${['bronze', 'prata', 'ouro'].filter((k) => k !== (p.bill_status !== 'cancelada' && p.bill_sub ? p.bill_tier : '') && Dir.TIERS[k].boost > Dir.TIERS[p.kind === 'mentez' ? tier : 'gratis'].boost).map((k) => html`<a class="btn btn--line" href="/meu-perfil/destaque/${k}">${Dir.TIERS[k].name} · R$ ${Dir.TIERS[k].price}/mês</a>`)}</div>`
               : html`<form method="post" action="/meu-perfil/destaque" class="tiers">${['bronze', 'prata', 'ouro'].filter((k) => Dir.TIERS[k].boost > Dir.TIERS[tier].boost).map((k) => html`<button class="btn btn--line" name="tier" value="${k}">${Dir.TIERS[k].name} · R$ ${Dir.TIERS[k].price}/mês</button>`)}</form>`}
             <p class="muted small"><a href="/para-profissionais#planos">Compare os planos</a>. Com a Mentez, o Bronze ou o Prata já vêm incluídos.</p></div>
-          <div class="formcard mentez-cta"><h2>Agenda on-line?</h2><p>Com a Mentez, seu perfil mostra os horários livres e o paciente agenda sozinho.</p><a class="btn" href="https://mentez.com.br/criar-conta" target="_blank" rel="noopener">Testar a Mentez grátis</a></div>
+          ${p.kind === 'gratis' ? html`<div class="formcard mentez-cta"><p class="eyebrow">Mentez</p>
+            <h2>${lost.contacts ? `${lost.contacts} ${lost.contacts === 1 ? 'pessoa tentou' : 'pessoas tentaram'} falar com você` : 'Receba pacientes no automático'}</h2>
+            <p>${lost.contacts ? 'nos últimos 30 dias, pelo WhatsApp ou pelo botão de agendar. ' : ''}Com a Mentez, quem visita o seu perfil vê seus horários livres e agenda sozinho, e o Zelo responde no WhatsApp 24 horas.</p>
+            <ul class="ticks"><li>Agenda on-line no perfil</li><li>Destaque Bronze incluído</li><li>Prontuário, Pix, recibos e lembretes</li></ul>
+            <a class="btn btn--block" href="${BemF.signupUrl(p.id)}" rel="noopener">Ativar a Mentez grátis por 14 dias</a>
+            <p class="muted small">Sua conta já vem preenchida com os dados do perfil. Sem cartão. Seu perfil continua no mesmo endereço.</p></div>` : ''}
         </aside>
       </div></div></section>`;
     send(res, shell(req, { title: `Meu perfil | ${B}`, body, noindex: true }), NO_STORE);
@@ -547,6 +553,9 @@ router.get(/^\/meu-perfil\/destaque\/(bronze|prata|ouro)$/, async (req, res, nex
       ${req.query.erro ? html`<p class="err">${String(req.query.erro).slice(0, 200)}</p>` : ''}
       <div class="formcard"><p class="book__price"><small>Assinatura mensal</small><b>R$ ${t.price}/mês</b></p><ul class="ticks">${perks.map((x) => html`<li>${x}</li>`)}</ul>
         <p class="muted small">Renova sozinha todo mês. Cancele quando quiser em Meu perfil: o destaque fica até o fim do período pago. Sem fidelidade e sem comissão.</p></div>
+      ${p.kind === 'gratis' && k === 'bronze' ? html`<div class="formcard mentez-cta"><p class="eyebrow">Compare</p><h2>A Mentez inteira já inclui o Bronze</h2>
+        <p>Além do destaque, você ganha agenda on-line no perfil, o Zelo atendendo no WhatsApp, prontuário, Pix, recibos e lembretes. Teste grátis por 14 dias.</p>
+        <a class="btn btn--line btn--block" href="${BemF.signupUrl(p.id)}">Conhecer a Mentez grátis</a></div>` : ''}
       <form method="post" action="/meu-perfil/destaque/${k}" class="formcard stack">
         <h2>Dados para a cobrança</h2>
         ${field('name', 'Nome de quem paga', p.name, 'required maxlength="120"')}
