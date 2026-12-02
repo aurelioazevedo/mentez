@@ -98,7 +98,7 @@ export async function sessionPage(req, p, { apptId, auto, fim }) {
       ${a ? html`<p class="ses-st ses-${a.status}"><i aria-hidden="true"></i><span ${a.status === 'em_atendimento' && a.started_at ? raw(`data-since="${a.started_at}" data-tpl="Em atendimento há {m} min"`) : ''}>${a.status === 'em_atendimento' ? 'Em atendimento' : a.status === 'realizada' ? `Finalizado${a.finished_at ? ` às ${hm(a.finished_at)}` : ''}` : label(a.status)}</span></p>` : ''}</div>
     <div class="ph-actions">
       ${tel && live ? html`<a class="btn ghost" href="${tel}" ${/^\//.test(tel) ? '' : raw('target="_blank" rel="noopener"')}>Abrir a chamada</a>` : ''}
-      <a class="btn ghost" href="/pacientes/${p.id}?aba=prontuario">Prontuário</a>
+      <a class="btn ghost" href="/pacientes/${p.id}?aba=prontuario">Prontuário</a><a class="btn ghost" href="/pacientes/${p.id}/evolucao#preparar">📈 Preparar</a>
       ${canFinish ? html`<button type="button" class="btn" data-ses-finish="${a.id}">■ Finalizar sessão</button>` : ''}
     </div></header>
   <div class="ses-wrap" data-ses="${p.id}" data-ses-appt="${a?.id || ''}" data-ses-fim="${fim && a ? '1' : ''}">
@@ -148,7 +148,7 @@ export async function timeline(req, p) {
   });
   return html`<section class="card pr-head">
       <div><h2>Prontuário</h2><p class="muted small">Linha do tempo das suas sessões e registros. Só você vê o que escreveu aqui — nenhum outro profissional, mesmo se o paciente for transferido.</p></div>
-      <div class="actions"><a class="btn" href="/pacientes/${p.id}/sessao">${draft ? 'Continuar registro' : '+ Nova sessão / registro'}</a>${recs.length ? html`<a class="btn ghost" href="/pacientes/${p.id}/prontuario" target="_blank">Imprimir</a>` : ''}</div>
+      <div class="actions"><a class="btn" href="/pacientes/${p.id}/sessao">${draft ? 'Continuar registro' : '+ Nova sessão / registro'}</a>${recs.length ? html`<a class="btn ghost" href="/pacientes/${p.id}/evolucao">📈 Evolução do processo</a>` : ''}${recs.length ? html`<a class="btn ghost" href="/pacientes/${p.id}/prontuario" target="_blank">Imprimir</a>` : ''}</div>
     </section>
     ${draft ? html`<div class="flash info">Há um registro em rascunho (salvo ${brDateTime(draft.updated_at)}). <a class="link" href="/pacientes/${p.id}/sessao">Continuar</a></div>` : ''}
     ${dx ? html`<section class="card dx-now"><span class="ptl-lbl">Hipótese diagnóstica atual <small class="muted">(registro de ${brDate(dx.date)})</small></span>${dx.hypothesis ? html`<p>${dx.hypothesis}</p>` : ''}

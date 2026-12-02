@@ -3,6 +3,8 @@
 (function () {
   // botões que avisam que estão trabalhando (ex.: “Montando o mapa…”)
   document.querySelectorAll('form[data-busy]').forEach(function (f) { f.addEventListener('submit', function () { var b = f.querySelector('button'); if (b) { b.disabled = true; b.textContent = f.getAttribute('data-busy'); } }); });
+  // objetivos: mostra o % ao arrastar
+  document.querySelectorAll('.ev-goal-r input[type=range]').forEach(function (r) { r.addEventListener('input', function () { var o = r.parentNode.querySelector('output'); if (o) o.textContent = r.value + '%'; }); });
   var form = document.querySelector('[data-mm]'); if (!form) return;
   var data = JSON.parse(form.querySelector('[data-mm-data]').textContent);
   var types = data.types; var state = data.map; var dirty = false;

@@ -26,6 +26,8 @@ import * as Privacy from '../lib/privacy.js';
 import * as SessionAI from '../lib/sessionai.js';
 import * as Rec from '../lib/records.js';
 import * as SMap from '../lib/sessionmap.js';
+import * as Evol from '../lib/patientevol.js';
+import { evolPage } from './evolucao.js';
 import * as CID from '../lib/cid.js';
 import * as Ins from '../lib/insurance.js';
 import { sessionPage, timeline, recordForm } from './session.js';
@@ -43,9 +45,9 @@ r.param('id', async (req, res, next, id) => {
   } catch (e) { next(e); }
 });
 // Dados clínicos exigem perfil clínico.
-r.all(['/:id/registros', '/:id/registros/:rid', '/:id/registros/:rid/mapa', '/:id/registros/:rid/mapa/:acao', '/:id/prontuario', '/:id/sessao', '/:id/rascunho'], requirePerm('prontuario'));
+r.all(['/:id/registros', '/:id/registros/:rid', '/:id/registros/:rid/mapa', '/:id/registros/:rid/mapa/:acao', '/:id/prontuario', '/:id/evolucao', '/:id/evolucao/:a', '/:id/evolucao/:a/:b', '/:id/evolucao/:a/:b/:c', '/:id/sessao', '/:id/rascunho'], requirePerm('prontuario'));
 // O prontuário é de quem atende: só perfis clínicos escrevem e leem (cada um, só os próprios registros).
-r.all(['/:id/registros', '/:id/registros/:rid', '/:id/registros/:rid/mapa', '/:id/registros/:rid/mapa/:acao', '/:id/prontuario', '/:id/sessao', '/:id/rascunho'], (req, res, next) => (isClinician(req.user.role) ? next() : next(forbidden())));
+r.all(['/:id/registros', '/:id/registros/:rid', '/:id/registros/:rid/mapa', '/:id/registros/:rid/mapa/:acao', '/:id/prontuario', '/:id/evolucao', '/:id/evolucao/:a', '/:id/evolucao/:a/:b', '/:id/evolucao/:a/:b/:c', '/:id/sessao', '/:id/rascunho'], (req, res, next) => (isClinician(req.user.role) ? next() : next(forbidden())));
 
 // Profissionais que atendem (+ o responsável atual, para não trocar sem querer ao editar)
 async function clinicians(keepId = 0) {
@@ -551,6 +553,49 @@ r.post('/:id/registros/:rid/mapa/:acao', async (req, res, next) => {
   await SMap.save({ id: rec.id, patient_id: p.id }, req.user.id, r2.map, 'ia');
   await audit(req, 'prontuario-mapa-ia', `record:${rec.id}`);
   res.flash('Mapa montado com IA e salvo. Revise os itens e ajuste o que precisar.', 'warn').redirect(back);
+});
+
+// ---------- evolução do paciente (temas, objetivos, linha do tempo, preparar sessão, panorama com IA) ----------
+r.get('/:id/evolucao', async (req, res, next) => {
+  const p = await one('SELECT * FROM patients WHERE id = ?', [int(req.params.id)]);
+  if (!p) return next();
+  const d = await Evol.data(p, req.user.id);
+  const consent = await SessionAI.consentOf(p);
+  await audit(req, 'prontuario-evolucao', `patient:${p.id}`);
+  send(res, page(req, {
+    title: `Evolução · ${nm(p)}`, active: 'pacientes', live: 'sessao',
+    body: html`<header class="ph"><div><p class="eyebrow"><a href="/pacientes/${p.id}?aba=prontuario">Prontuário · ${nm(p)}</a></p><h1>Evolução do processo</h1>
+        <p class="muted">Só com os seus registros, mapas, as escalas e o humor do paciente. Só você vê.</p></div>
+      <div class="ph-actions"><a class="btn ghost" href="/pacientes/${p.id}?aba=prontuario">Prontuário</a><a class="btn" href="/pacientes/${p.id}/sessao">Nova sessão</a></div></header>
+    ${evolPage(p, d, { consent, base: `/pacientes/${p.id}/evolucao` })}
+    <script src="/static/mindmap.js" defer></script>`,
+  }));
+});
+r.post('/:id/evolucao/:a', async (req, res, next) => {
+  const p = await one('SELECT * FROM patients WHERE id = ?', [int(req.params.id)]);
+  if (!p) return next();
+  const back = `/pacientes/${p.id}/evolucao`;
+  try {
+    if (req.params.a === 'objetivos') { await Evol.addGoal(p.id, req.user.id, req.body.title); res.flash('Objetivo adicionado.'); return res.redirect(back); }
+    if (req.params.a === 'panorama') {
+      if (!(await SessionAI.consentOf(p)).ok) throw new Error('Falta a autorização do paciente para uso de IA.');
+      const r2 = await Evol.generateOverview(p, req.user.id); if (!r2.ok) throw new Error(r2.error);
+      await audit(req, 'prontuario-panorama-ia', `patient:${p.id}`);
+      res.flash('Panorama montado. Revise com o seu julgamento.', 'warn'); return res.redirect(`${back}#panorama`);
+    }
+  } catch (e) { res.flash(e.message, 'err'); return res.redirect(back); }
+  return next();
+});
+r.post('/:id/evolucao/:a/:b', async (req, res, next) => {
+  const pid = int(req.params.id); const back = `/pacientes/${pid}/evolucao`;
+  if (req.params.a === 'objetivos') { await Evol.updateGoal(int(req.params.b), pid, req.user.id, req.body); res.flash('Objetivo atualizado.'); return res.redirect(back); }
+  if (req.params.a === 'panorama' && req.params.b === 'apagar') { await Evol.removeOverview(pid, req.user.id); res.flash('Panorama apagado.'); return res.redirect(back); }
+  return next();
+});
+r.post('/:id/evolucao/:a/:b/:c', async (req, res, next) => {
+  const pid = int(req.params.id);
+  if (req.params.a === 'objetivos' && req.params.c === 'apagar') { await Evol.removeGoal(int(req.params.b), pid, req.user.id); res.flash('Objetivo apagado.'); return res.redirect(`/pacientes/${pid}/evolucao`); }
+  return next();
 });
 
 // ---------- prontuário para impressão (papel timbrado): só os registros de quem imprime ----------
