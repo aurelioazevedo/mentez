@@ -3268,3 +3268,7 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; min-width: 
 .ev-ans > p:first-child { margin-top: 0; font-size: 1.02rem; line-height: 1.55; }
 .ev-src { padding-left: 18px; margin: 6px 0; } .ev-src q { color: var(--muted, #6B7280); font-style: italic; }
 .mm-model { display: grid; gap: 4px; margin: 8px 0; } .mm-model select { width: 100%; }
+/* Base da Receita (Painel) */
+.rf-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line, #E6E8ED); }
+.rf-f .chk { display: inline-flex; gap: 6px; align-items: center; font-size: .9rem; }
+.rf-pg { display: flex; gap: 8px; }
