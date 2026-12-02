@@ -25,6 +25,7 @@ import * as PsyDocs from '../lib/psydocs.js';
 import * as Privacy from '../lib/privacy.js';
 import * as SessionAI from '../lib/sessionai.js';
 import * as Rec from '../lib/records.js';
+import * as SMap from '../lib/sessionmap.js';
 import * as CID from '../lib/cid.js';
 import * as Ins from '../lib/insurance.js';
 import { sessionPage, timeline, recordForm } from './session.js';
@@ -42,9 +43,9 @@ r.param('id', async (req, res, next, id) => {
   } catch (e) { next(e); }
 });
 // Dados clínicos exigem perfil clínico.
-r.all(['/:id/registros', '/:id/registros/:rid', '/:id/prontuario', '/:id/sessao', '/:id/rascunho'], requirePerm('prontuario'));
+r.all(['/:id/registros', '/:id/registros/:rid', '/:id/registros/:rid/mapa', '/:id/registros/:rid/mapa/:acao', '/:id/prontuario', '/:id/sessao', '/:id/rascunho'], requirePerm('prontuario'));
 // O prontuário é de quem atende: só perfis clínicos escrevem e leem (cada um, só os próprios registros).
-r.all(['/:id/registros', '/:id/registros/:rid', '/:id/prontuario', '/:id/sessao', '/:id/rascunho'], (req, res, next) => (isClinician(req.user.role) ? next() : next(forbidden())));
+r.all(['/:id/registros', '/:id/registros/:rid', '/:id/registros/:rid/mapa', '/:id/registros/:rid/mapa/:acao', '/:id/prontuario', '/:id/sessao', '/:id/rascunho'], (req, res, next) => (isClinician(req.user.role) ? next() : next(forbidden())));
 
 // Profissionais que atendem (+ o responsável atual, para não trocar sem querer ao editar)
 async function clinicians(keepId = 0) {
@@ -489,6 +490,67 @@ r.post('/:id/registros/:rid', async (req, res, next) => {
   await Rec.update(rec.id, d, isYmd(req.body.record_date) ? req.body.record_date : todayLocal());
   await audit(req, 'prontuario-editar', `record:${rec.id}`);
   res.flash('Registro atualizado.').redirect(`/pacientes/${rec.patient_id}?aba=prontuario`);
+});
+
+// ---------- mapa mental da sessão (só o autor do registro) ----------
+r.get('/:id/registros/:rid/mapa', async (req, res, next) => {
+  const p = await one('SELECT * FROM patients WHERE id = ?', [int(req.params.id)]);
+  if (!p) return next();
+  const rec = await Rec.get(int(req.params.rid), p.id, req.user.id); if (!rec) return next();
+  const saved = await SMap.get(rec.id, req.user.id);
+  const draft = req.query.novo === 'manual' ? SMap.blank(rec.demand ? rec.demand.slice(0, 60) : '') : null;
+  const consent = await SessionAI.consentOf(p);
+  const map = saved || draft;
+  const types = SMap.TYPES.map(([k, l, c]) => ({ k, l, c }));
+  send(res, page(req, {
+    title: 'Mapa da sessão', active: 'pacientes', live: 'sessao',
+    body: html`<header class="ph"><div><p class="eyebrow"><a href="/pacientes/${p.id}?aba=prontuario">Prontuário · ${nm(p)}</a></p><h1>Mapa da sessão de ${brDate(rec.record_date)}</h1>
+        <p class="muted">Organiza o registro em ramos para ver a sessão de relance. Só você vê, como o restante do seu prontuário.</p></div>
+      <div class="ph-actions"><a class="btn ghost" href="/pacientes/${p.id}/registros/${rec.id}">Ver o registro</a></div></header>
+    ${!map ? html`<section class="card mm-start"><h2>Como montar o mapa?</h2>
+        <div class="mm-opts">
+          <form method="post" action="/pacientes/${p.id}/registros/${rec.id}/mapa/gerar" class="mm-opt" data-busy="Montando o mapa… leva alguns segundos">
+            <b>✨ Montar com IA a partir do registro</b><span class="muted small">A IA organiza só o que você escreveu, sem diagnosticar. O texto vai sem nome, CPF e telefone, e com os nomes de outras pessoas trocados. Você revisa antes de salvar.</span>
+            ${consent.ok ? html`<button class="btn">Montar com IA</button>` : html`<p class="flash warn small">Precisa da autorização do paciente para uso de IA (termo de gravação/IA, na aba Termos). Enquanto isso, monte à mão.</p>`}</form>
+          <a class="mm-opt" href="?novo=manual"><b>✍️ Montar à mão</b><span class="muted small">Começa com os ramos em branco: queixas, emoções, pensamentos, comportamentos, relações, recursos, intervenções, combinados e pontos de atenção.</span><span class="btn ghost">Começar</span></a>
+        </div></section>`
+      : html`<form method="post" action="/pacientes/${p.id}/registros/${rec.id}/mapa" class="mm" data-mm>
+        <input type="hidden" name="map" data-mm-out>
+        <div class="mm-tools"><span class="muted small">${saved ? `${saved.source === 'ia' ? 'Montado com IA e revisado por você' : 'Montado por você'} · salvo ${brDateTime(saved.updated_at)}` : 'Ainda não salvo'}</span>
+          <span class="mm-acts"><button type="button" class="btn ghost btn-sm" data-mm-png>Baixar imagem</button><button type="button" class="btn ghost btn-sm" data-mm-print>Imprimir</button><button class="btn btn-sm">Salvar no prontuário</button></span></div>
+        <div class="mm-grid">
+          <div class="mm-canvas card"><svg data-mm-svg role="img" aria-label="Mapa mental da sessão" xmlns="http://www.w3.org/2000/svg"></svg><p class="muted small mm-hint">Passe o mouse (ou toque) num item para ver o trecho do registro de onde ele veio.</p></div>
+          <div class="mm-edit card" data-mm-edit></div>
+        </div>
+        <script type="application/json" data-mm-data>${raw(JSON.stringify({ map, types }).replace(/</g, '\\u003c'))}</script>
+      </form>
+      ${saved ? html`<form method="post" action="/pacientes/${p.id}/registros/${rec.id}/mapa/apagar" data-confirm="Apagar este mapa?" class="mm-del"><button class="btn ghost danger-text btn-sm">Apagar o mapa</button></form>` : ''}`}
+    <script src="/static/mindmap.js" defer></script>`,
+  }));
+});
+r.post('/:id/registros/:rid/mapa', async (req, res, next) => {
+  const rec = await one('SELECT id, patient_id, author_id FROM records WHERE id = ? AND patient_id = ?', [int(req.params.rid), int(req.params.id)]);
+  if (!rec) return next();
+  if (rec.author_id !== req.user.id) return next(forbidden());
+  let m; try { m = JSON.parse(String(req.body.map || '{}')); } catch { m = null; }
+  if (!m) return res.flash('Não foi possível ler o mapa.', 'err').redirect(req.originalUrl);
+  await SMap.save(rec, req.user.id, m, req.body.source === 'ia' ? 'ia' : 'manual');
+  await audit(req, 'prontuario-mapa', `record:${rec.id}`);
+  res.flash('Mapa salvo no prontuário.').redirect(`/pacientes/${rec.patient_id}/registros/${rec.id}/mapa`);
+});
+r.post('/:id/registros/:rid/mapa/:acao', async (req, res, next) => {
+  const p = await one('SELECT * FROM patients WHERE id = ?', [int(req.params.id)]);
+  if (!p) return next();
+  const rec = await Rec.get(int(req.params.rid), p.id, req.user.id); if (!rec) return next();
+  const back = `/pacientes/${p.id}/registros/${rec.id}/mapa`;
+  if (req.params.acao === 'apagar') { await SMap.remove(rec.id, req.user.id); await audit(req, 'prontuario-mapa-apagar', `record:${rec.id}`); return res.flash('Mapa apagado.').redirect(back); }
+  if (req.params.acao !== 'gerar') return next();
+  if (!(await SessionAI.consentOf(p)).ok) return res.flash('Falta a autorização do paciente para uso de IA.', 'err').redirect(back);
+  const r2 = await SMap.generate(rec, p, req.user.id);
+  if (!r2.ok) return res.flash(r2.error, 'err').redirect(back);
+  await SMap.save({ id: rec.id, patient_id: p.id }, req.user.id, r2.map, 'ia');
+  await audit(req, 'prontuario-mapa-ia', `record:${rec.id}`);
+  res.flash('Mapa montado com IA e salvo. Revise os itens e ajuste o que precisar.', 'warn').redirect(back);
 });
 
 // ---------- prontuário para impressão (papel timbrado): só os registros de quem imprime ----------

@@ -23,6 +23,14 @@ palavras: evolução, prontuário, registro da sessão, anotação, rascunho, si
 ## Anamnese
 - Pode ser escrita no prontuário ou vir da **pré-anamnese** que o paciente respondeu antes da 1ª sessão: na aba **Termos**, abra as respostas e clique em **Copiar para o prontuário**.
 
+## Mapa mental da sessão
+Mostra o registro de relance, em ramos coloridos: queixas e situações, emoções, pensamentos e crenças, comportamentos, pessoas e relações, recursos e forças, intervenções, combinados e tarefas e pontos de atenção.
+1. No **Prontuário**, no registro da sessão, clique em **🧠 mapa**.
+2. Escolha **Montar com IA a partir do registro** (precisa da autorização do paciente para uso de IA) ou **Montar à mão**.
+3. Revise: renomeie, reordene, apague ou acrescente itens no painel ao lado; o desenho atualiza na hora. Toque num item para ver o trecho do registro de onde ele veio.
+4. Clique em **Salvar no prontuário**. Dá para **baixar a imagem** ou **imprimir**.
+Só quem escreveu o registro vê o mapa. Com IA, o texto vai sem nome, CPF e telefone do paciente e com os nomes de outras pessoas trocados por “Pessoa 1, 2…” (destrocados só na sua tela). A IA organiza o que você escreveu: não diagnostica nem sugere conduta.
+
 ## IA na sessão
 Grava a sessão (com autorização do paciente), transcreve e escreve um **rascunho** da evolução para você revisar.
 1. A administração libera em [Configurações → IA na sessão](/configuracoes/sessao-ia).

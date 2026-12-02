@@ -3204,3 +3204,29 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; min-width: 
 @media (max-width:1100px){.bb-steps{grid-template-columns:1fr}.bb-pipe{grid-template-columns:repeat(3,minmax(0,1fr))}.bb-pipe li::after{display:none}}
 @media (max-width:760px){.bb-aud,.bb-usage{grid-template-columns:1fr}.bb-pipe{grid-template-columns:repeat(2,minmax(0,1fr))}.bb-audc-n b{font-size:19px}}
 .bb-listh .tabs{max-width:100%;overflow-x:auto;scrollbar-width:thin;flex-wrap:nowrap}.bb-listh .tabs a{white-space:nowrap}
+/* ===== Mapa mental da sessão ===== */
+.mm-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mm-opt{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:inherit;margin:0}
+.mm-opt .btn{align-self:flex-start;margin-top:auto}
+.mm-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.mm-acts{display:flex;gap:8px;flex-wrap:wrap}
+.mm-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.mm-canvas{overflow:auto;padding:10px}
+.mm-canvas svg{display:block;width:100%;height:auto;max-height:78vh}
+.mm-hint{margin:8px 4px 0;min-height:1.4em}
+.mm-edit{display:grid;gap:8px;max-height:82vh;overflow:auto}
+.mm-br{border-top:1px solid var(--line);padding:8px 0}
+.mm-br summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;list-style:none}
+.mm-br summary::-webkit-details-marker{display:none}
+.mm-br summary i{width:12px;height:12px;border-radius:50%;flex:0 0 12px}
+.mm-br summary small{color:var(--muted);font-weight:500}
+.mm-br ul{list-style:none;margin:8px 0 4px;padding:0;display:grid;gap:8px}
+.mm-br li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;align-items:center}
+.mm-br li input{width:100%;padding:7px 9px;font-size:14px}
+.mm-br li small{grid-column:1/-1;font-size:12px;line-height:1.35}
+.mm-ib{display:flex;gap:2px}.mm-ib button{width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:12px}
+.mm-del{margin-top:12px}
+@media (max-width:1000px){.mm-grid{grid-template-columns:1fr}.mm-opts{grid-template-columns:1fr}.mm-edit{max-height:none}}
+@media print{body.app .side,body.app .top,.ph-actions,.mm-tools,.mm-edit,.mm-hint,.mm-del,.flash,.hb,.glass-tip{display:none!important}.mm-grid{display:block}.mm-canvas{border:0;box-shadow:none;padding:0}.mm-canvas svg{max-height:none}}
+.ptl-acts{display:inline-flex;gap:12px;margin-left:auto}
+@media (max-width:760px){.mm-canvas svg{min-width:860px;max-height:none}}

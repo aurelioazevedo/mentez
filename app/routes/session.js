@@ -121,6 +121,7 @@ export async function sessionPage(req, p, { apptId, auto, fim }) {
 // ---------- prontuário em linha do tempo ----------
 export async function timeline(req, p) {
   const recs = await Rec.forPatient(p.id, req.user.id);
+  const maps = await (await import('../lib/sessionmap.js')).idsFor(p.id, req.user.id).catch(() => new Set());
   const draft = await Rec.draftOf(req.user.id, p.id);
   const dx = await Rec.latestDiagnosis(p.id, req.user.id);
   let lastMonth = '';
@@ -136,7 +137,7 @@ export async function timeline(req, p) {
         <header class="ptl-h">
           <time class="ptl-date" datetime="${String(r.record_date).slice(0, 10)}"><b>${brDate(r.record_date).slice(0, 5)}</b><small>${weekday(String(r.record_date).slice(0, 10))}</small></time>
           <div class="ptl-meta"><span class="ptl-type">${type ? html`<i class="ptl-ic t-${type === 'Presencial' ? 'pres' : 'on'}" aria-hidden="true"></i>${type}` : ''}</span><span class="badge b-${r.kind === 'evolucao' ? 'realizada' : 'confirmada'}">${label(r.kind)}</span>${r.appt_at ? html`<small class="muted">sessão das ${hm(r.appt_at)}</small>` : ''}</div>
-          <a class="link small ptl-edit" href="/pacientes/${p.id}/registros/${r.id}">editar</a>
+          <span class="ptl-acts"><a class="link small" href="/pacientes/${p.id}/registros/${r.id}/mapa" title="Mapa mental da sessão">${maps.has(r.id) ? '🧠 ver mapa' : '🧠 mapa'}</a><a class="link small ptl-edit" href="/pacientes/${p.id}/registros/${r.id}">editar</a></span>
         </header>
         <div class="ptl-demand"><span class="ptl-lbl">Demanda trazida</span><p class="pre">${r.demand || '—'}</p></div>
         ${more ? html`<details class="ptl-more"><summary><span class="ptl-open">Ver mais</span><span class="ptl-close">Ver menos</span></summary>
