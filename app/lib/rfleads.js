@@ -150,7 +150,7 @@ export async function runImport(id, month) {
         const op = /^\d{8}$/.test(c[10]) ? `${c[10].slice(0, 4)}-${c[10].slice(4, 6)}-${c[10].slice(6, 8)}` : null;
         const fant = title(c[4]).slice(0, 160) || null; const email = emailOf(c[27]);
         bas.add(`${c[0]}`); total++;
-        buf.push([`${c[0]}${c[1]}${c[2]}`, `${c[0]}`, main ? 'psicologo' : 'clinica', fant, personName(fant), email, email && !ACCT.test(email) ? 1 : 0, p1, p2, [p1, p2].find(isMobile) || null,
+        buf.push([`${c[0]}${c[1]}${c[2]}`, `${c[0]}`, main ? 'psicologo' : 'clinica', fant, null, email, email && !ACCT.test(email) ? 1 : 0, p1, p2, [p1, p2].find(isMobile) || null,
           MUN.get(c[20]) || null, /^[A-Z]{2}$/.test(c[19]) ? `${c[19]}` : null, op, month]);
         if (buf.length >= 1000) pend.push(flush());
       });
@@ -162,7 +162,7 @@ export async function runImport(id, month) {
     const flushRz = async () => {
       if (!rz.length) return; const part = rz; rz = [];
       const w = part.map(() => 'WHEN ? THEN ?').join(' ');
-      await T.pq(`UPDATE dir_leads SET razao = CASE basico ${w} END, person = COALESCE(CASE basico ${w} END, person) WHERE basico IN (${part.map(() => '?').join(',')})`,
+      await T.pq(`UPDATE dir_leads SET razao = CASE basico ${w} END, person = CASE basico ${w} END WHERE basico IN (${part.map(() => '?').join(',')})`,
         [...part.flatMap((x) => [x[0], x[1]]), ...part.flatMap((x) => [x[0], x[2]]), ...part.map((x) => x[0])]);
     };
     for (const [i, f] of emp.entries()) {
@@ -222,12 +222,25 @@ export async function search(f, { limit = 100, offset = 0 } = {}) {
 export async function summary() {
   await migrate();
   const r = await T.pone(`SELECT COUNT(*) total, SUM(kind = 'psicologo') psi, SUM(email_ok = 1) email, SUM(mobile IS NOT NULL) mobile, SUM(person IS NOT NULL) person,
-    SUM(person IS NOT NULL AND email_ok = 1 AND status = 'novo') invitable, SUM(status = 'convidado') invited, MAX(month) month FROM dir_leads`);
+    SUM(kind = 'psicologo' AND person IS NOT NULL AND email_ok = 1 AND status = 'novo') invitable, SUM(status = 'convidado') invited, MAX(month) month FROM dir_leads`);
   const ufs = await T.pq('SELECT uf, COUNT(*) n FROM dir_leads WHERE uf IS NOT NULL GROUP BY uf ORDER BY n DESC');
   return { ...Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, k === 'month' ? v : Number(v || 0)])), ufs };
 }
 export async function byCnpjs(list) { await migrate(); if (!list.length) return []; return T.pq(`SELECT * FROM dir_leads WHERE cnpj IN (${list.map(() => '?').join(',')})`, list); }
 export async function discard(list) { await migrate(); if (!list.length) return 0; return (await T.pq(`UPDATE dir_leads SET status = 'descartado' WHERE cnpj IN (${list.map(() => '?').join(',')})`, list)).affectedRows; }
-export async function invitable(f, max) { const { sql, args } = where({ ...f, st: 'novo' }); return T.pq(`SELECT * FROM dir_leads l WHERE ${sql} AND l.person IS NOT NULL AND l.email_ok = 1 ORDER BY l.opened DESC LIMIT ?`, [...args, max]); }
+// convite em massa: só psicologia como atividade principal (clínica com psicologia secundária costuma ser médica/multiprofissional)
+export async function invitable(f, max) { const { sql, args } = where({ ...f, st: 'novo' }); return T.pq(`SELECT * FROM dir_leads l WHERE ${sql} AND l.kind = 'psicologo' AND l.person IS NOT NULL AND l.email_ok = 1 ORDER BY l.opened DESC LIMIT ?`, [...args, max]); }
 export const fmtPhone = (p) => (!p ? '' : p.length === 11 ? `(${p.slice(0, 2)}) ${p.slice(2, 7)}-${p.slice(7)}` : `(${p.slice(0, 2)}) ${p.slice(2, 6)}-${p.slice(6)}`);
 export const fmtCnpj = (c) => String(c).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+
+// Recalcula o nome da pessoa a partir da razão social (manutenção, sem baixar a base de novo)
+export async function recomputePersons() {
+  await migrate(); let n = 0;
+  const rows = await T.pq('SELECT cnpj, razao FROM dir_leads');
+  for (let i = 0; i < rows.length; i += 500) {
+    const part = rows.slice(i, i + 500).map((r) => [r.cnpj, r.razao ? personName(r.razao) : null]);
+    await T.pq(`UPDATE dir_leads SET person = CASE cnpj ${part.map(() => 'WHEN ? THEN ?').join(' ')} END WHERE cnpj IN (${part.map(() => '?').join(',')})`, [...part.flat(), ...part.map((x) => x[0])]);
+    n += part.length;
+  }
+  return n;
+}

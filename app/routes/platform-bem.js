@@ -96,7 +96,7 @@ export function mount(handle, { need, layout, log }) {
           <button class="btn">${last ? 'Atualizar com a base mais recente' : 'Importar a base da Receita'}</button></form>`}</section>
       ${sm.total ? html`<section class="tk-kpis"><div class="card"><span>Empresas ativas</span><b>${sm.total.toLocaleString('pt-BR')}</b><br><small class="muted">${sm.psi.toLocaleString('pt-BR')} com psicologia como atividade principal</small></div>
         <div class="card"><span>Com e-mail próprio</span><b>${sm.email.toLocaleString('pt-BR')}</b><br><small class="muted">sem os de contador</small></div><div class="card"><span>Com celular</span><b>${sm.mobile.toLocaleString('pt-BR')}</b></div>
-        <div class="card"><span>Prontos para convidar</span><b>${sm.invitable.toLocaleString('pt-BR')}</b><br><small class="muted">nome da pessoa + e-mail próprio</small></div><div class="card"><span>Já convidados</span><b>${sm.invited.toLocaleString('pt-BR')}</b></div></section>
+        <div class="card"><span>Prontos para convidar</span><b>${sm.invitable.toLocaleString('pt-BR')}</b><br><small class="muted">psicólogos com nome da pessoa + e-mail próprio</small></div><div class="card"><span>Já convidados</span><b>${sm.invited.toLocaleString('pt-BR')}</b></div></section>
       <form method="get" class="card tk-filters rf-f">
         <label class="fld"><span>UF</span><select name="uf"><option value="">Todas</option>${sm.ufs.map((u) => html`<option value="${u.uf}" ${f.uf === u.uf ? raw('selected') : ''}>${u.uf} (${u.n})</option>`)}</select></label>
         <label class="fld"><span>Cidade</span><input name="city" value="${f.city}" placeholder="Ex.: Goiânia"></label>
@@ -110,7 +110,7 @@ export function mount(handle, { need, layout, log }) {
         <input type="hidden" name="filtro" value="${rfQs(f)}">
         <div class="rf-bar"><span class="muted small">${r.total.toLocaleString('pt-BR')} resultado(s)${pages > 1 ? ` · página ${pg} de ${pages}` : ''}</span>
           <span class="actions"><button class="btn btn-sm" name="acao" value="convidar" data-confirm="Convidar por e-mail os selecionados?">✉️ Convidar selecionados</button>
-          <button class="btn ghost btn-sm" name="acao" value="convidar_filtro" data-confirm="Convidar por e-mail até 300 pessoas deste filtro (só quem tem nome e e-mail próprio e ainda não foi convidado)?">Convidar até 300 do filtro</button>
+          <button class="btn ghost btn-sm" name="acao" value="convidar_filtro" data-confirm="Convidar por e-mail até 300 pessoas deste filtro (só psicologia como atividade principal, com nome e e-mail próprio, e ainda não convidadas)?">Convidar até 300 do filtro</button>
           <button class="btn ghost btn-sm" name="acao" value="descartar">Descartar selecionados</button></span></div>
         ${r.rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th><input type="checkbox" data-check-all="rf" aria-label="Selecionar todos da página"></th><th>Pessoa / empresa</th><th>Contato</th><th>Cidade</th><th>Aberta em</th><th>Situação</th></tr></thead><tbody>
           ${r.rows.map((l) => html`<tr><td><input type="checkbox" name="cnpj" value="${l.cnpj}" data-recon-item="rf" aria-label="Selecionar"></td>
