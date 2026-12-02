@@ -106,6 +106,10 @@ const postHash = (post) => sha(`${VOICE}|v2|${segments(post).map((x) => x.text).
 export async function ttsUp() {
   try { const r = await fetch(`${TTS()}/health`, { signal: AbortSignal.timeout(4000) }); return r.ok; } catch { return false; }
 }
+// o serviço lista as vozes que tem (um serviço antigo, sem a lista, não recebe pedidos de vozes que não conhece)
+export async function voiceUp(voice) {
+  try { const r = await fetch(`${TTS()}/voices`, { signal: AbortSignal.timeout(4000) }); return r.ok && (await r.json()).includes(voice); } catch { return false; }
+}
 async function synth(text, pause = 0.35, voice = VOICE) {
   let last = null;
   for (let i = 0; i < 3; i++) {
@@ -199,6 +203,7 @@ export async function tick() {
   const posts = await pending();
   if (!sp.length && !posts.length) return;
   if (!(await ttsUp())) { queue.error = 'O serviço de voz não está respondendo. A fila continua sozinha quando ele voltar.'; return; }
+  if (!(await voiceUp(VOICE))) { queue.error = `A voz ${VOICE_NAME} ainda não está disponível no serviço de voz. A fila continua sozinha quando ela estiver.`; return; }
   queue.busy = true; queue.error = '';
   try {
     for (const s of sp) { queue.current = `vinheta ${s.id}`; await generateSpot(s); }
