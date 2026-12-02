@@ -7,7 +7,7 @@ document.addEventListener('click', (e) => {
   if (db) { e.preventDefault(); const d = db.closest('dialog'); d.close(db.value || ''); return; }
   // linhas de tabela clicáveis
   const tr = t.closest('tr[data-href]');
-  if (tr && !t.closest('a,button,form,input,select')) { location.href = tr.dataset.href; return; }
+  if (tr && !t.closest('a,button,form,input,select,label')) { location.href = tr.dataset.href; return; }
   if (t.closest('[data-print]')) { e.preventDefault(); window.print(); return; }
   // copiar um texto direto (sem campo na página): data-copy-text="..."
   const ct = t.closest('[data-copy-text]');

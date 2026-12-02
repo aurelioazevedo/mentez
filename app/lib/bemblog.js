@@ -111,6 +111,19 @@ export async function reschedule() {
 export async function publishNow(id) { await T.pq("UPDATE bem_posts SET status = 'publicado', publish_at = NOW(), published_at = NOW() WHERE id = ?", [id]); await reschedule(); }
 export async function unpublish(id) { await T.pq("UPDATE bem_posts SET status = 'revisao', publish_at = NULL, published_at = NULL WHERE id = ?", [id]); await reschedule(); }
 
+// em lote: publica agora (revisão/agendado/erro com texto) ou tira do ar (publicado/agendado), refazendo a agenda uma vez só
+export async function publishMany(ids) {
+  if (!ids.length) return 0;
+  const r = await T.pq(`UPDATE bem_posts SET status = 'publicado', publish_at = NOW(), published_at = NOW() WHERE id IN (?) AND status IN ('revisao','fila') AND CHAR_LENGTH(COALESCE(body,'')) > 200`, [ids]);
+  await reschedule(); return r.affectedRows;
+}
+export async function unpublishMany(ids) {
+  if (!ids.length) return 0;
+  const r = await T.pq("UPDATE bem_posts SET status = 'revisao', publish_at = NULL, published_at = NULL WHERE id IN (?) AND status IN ('publicado','fila')", [ids]);
+  await reschedule(); return r.affectedRows;
+}
+export async function approveMany(ids) { let n = 0; for (const p of await T.pq("SELECT id FROM bem_posts WHERE id IN (?) AND status = 'revisao' ORDER BY id", [ids.length ? ids : [0]])) { await schedule(p.id); n++; } return n; }
+
 // ---------- posts ----------
 export const byId = (id) => T.pone('SELECT * FROM bem_posts WHERE id = ?', [id]);
 export const counts = async () => Object.fromEntries((await T.pq('SELECT status, COUNT(*) n FROM bem_posts GROUP BY status')).map((r) => [r.status, Number(r.n)]));

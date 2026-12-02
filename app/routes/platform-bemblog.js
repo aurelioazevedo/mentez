@@ -25,6 +25,7 @@ export function mount(handle, { need, layout, log }) {
     const A = req.query.a === 'profissional' ? 'profissional' : 'paciente'; const n = byA[A] || {};
     const f = Blog.ST[req.query.st] ? req.query.st : '';
     const rows = await Blog.listAdmin(f, A);
+    const imgs = await BI.infoMany(rows.map((r) => r.id)).catch(() => new Map());
     const running = Blog.state.busy || Blog.state.pauta || (all.gerando || 0) > 0;
     const est = u.perPost.n ? u.perPost.cost : (Agent.MODELS[c.model].in * 1500 + Agent.MODELS[c.model].out * 3000) / 1e6;
     const pend = await Audio.pending(); const totAud = (all.fila || 0) + (all.publicado || 0);
@@ -67,10 +68,17 @@ export function mount(handle, { need, layout, log }) {
 
       <section class="card flush"><header class="bb-listh"><h2>Artigos · ${AUDS[A][0].toLowerCase()}</h2>
         <nav class="tabs">${[['', 'Todos'], ...Object.entries(Blog.ST)].map(([k, l]) => html`<a href="${q({ st: k })}" class="${f === k ? 'on' : ''}">${l}${k && n[k] ? ` (${n[k]})` : ''}</a>`)}</nav></header>
-        ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
-        ${rows.map((p) => html`<tr data-href="${P}/${p.id}"><td><a href="${P}/${p.id}">${p.title}</a>${p.error ? html`<br><small class="muted">${p.error}</small>` : ''}${p.risks ? html`<br><small class="muted">⚠ ${p.risks}</small>` : ''}</td>
+        ${rows.length ? html`<form method="post" action="${P}/lote" class="bb-bulk"><input type="hidden" name="back" value="${q({ st: f })}">
+          <div class="bb-bulkbar"><label class="bb-all"><input type="checkbox" data-check-all="bb"> Selecionar todos</label>
+            <span class="actions"><button class="btn btn-sm" name="acao" value="publicar" data-confirm="Publicar agora os artigos selecionados (os que estão em revisão ou agendados)?">Publicar agora</button>
+            <button class="btn ghost btn-sm" name="acao" value="agendar">Agendar</button>
+            <button class="btn ghost btn-sm" name="acao" value="despublicar" data-confirm="Tirar do ar os artigos selecionados? Eles voltam para revisão.">Despublicar</button></span></div>
+          <div class="tbl-wrap"><table class="tbl bb-tbl"><thead><tr><th class="bb-ck"></th><th class="bb-th">Foto</th><th>Artigo</th><th>Tema</th><th>Situação</th><th>Publicação</th><th>Custo</th></tr></thead><tbody>
+        ${rows.map((p) => { const im = imgs.get(p.id); return html`<tr data-href="${P}/${p.id}"><td class="bb-ck"><label><input type="checkbox" name="id" value="${p.id}" data-recon-item="bb" aria-label="Selecionar ${p.title}"></label></td>
+          <td class="bb-th">${im ? html`<img src="${P}/${p.id}/img.webp?s=1&v=${im.v || 1}" alt="" width="96" height="54" loading="lazy" decoding="async">` : html`<a class="bb-noimg" href="${P}/${p.id}/imagens" title="Escolher foto">sem foto</a>`}</td>
+          <td><a href="${P}/${p.id}">${p.title}</a>${p.error ? html`<br><small class="muted">${p.error}</small>` : ''}${p.risks ? html`<br><small class="muted">⚠ ${p.risks}</small>` : ''}</td>
           <td>${Blog.TEMAS[p.tema] || p.tema}</td><td><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span></td>
-          <td>${p.status === 'publicado' ? when(p.published_at) : p.status === 'fila' ? when(p.publish_at) : ''}</td><td>${Number(p.cost) ? usd(p.cost) : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">${f ? 'Nada aqui.' : 'Nenhum artigo ainda. Crie a pauta no passo 1.'}</p>`}</section>
+          <td>${p.status === 'publicado' ? when(p.published_at) : p.status === 'fila' ? when(p.publish_at) : ''}</td><td>${Number(p.cost) ? usd(p.cost) : ''}</td></tr>`; })}</tbody></table></div></form>` : html`<p class="pad muted">${f ? 'Nada aqui.' : 'Nenhum artigo ainda. Crie a pauta no passo 1.'}</p>`}</section>
 
       <section class="bb-usage"><div class="card"><span>Gasto no mês</span><b>${usd(u.month.cost)}</b><small class="muted">${c.budget ? `limite ${usd(c.budget)}` : 'sem limite'} · desde o início ${usd(u.all.cost)}</small></div>
         <div class="card"><span>Tokens no mês</span><b>${num(u.month.inTok + u.month.outTok)}</b><small class="muted">${num(u.month.inTok)} enviados · ${num(u.month.outTok)} gerados</small></div>
@@ -159,6 +167,19 @@ export function mount(handle, { need, layout, log }) {
     const ok = await Blog.generateNext(Number(req.body.n) || 10, aud);
     await log(req, 'bem-blog-gerar', null, String(req.body.n));
     res.flash(ok ? 'Escrevendo os artigos. Eles aparecem em “Para revisar”.' : 'Já há artigos sendo escritos (ou a pauta está vazia).', ok ? 'ok' : 'err').redirect(`${P}?a=${aud}`);
+  });
+  handle.post(`${P}/lote`, need, async (req, res) => {
+    const ids = [].concat(req.body.id || []).map(Number).filter((x) => x > 0).slice(0, 500);
+    const back = String(req.body.back || P).startsWith(P) ? String(req.body.back) : P;
+    if (!ids.length) { res.flash('Selecione ao menos um artigo.', 'err'); return res.redirect(back); }
+    let n = 0; let msg = '';
+    if (req.body.acao === 'publicar') { n = await Blog.publishMany(ids); msg = `${n} artigo(s) publicado(s) agora.`; }
+    else if (req.body.acao === 'despublicar') { n = await Blog.unpublishMany(ids); msg = `${n} artigo(s) tirado(s) do ar (voltaram para revisão).`; }
+    else if (req.body.acao === 'agendar') { n = await Blog.approveMany(ids); msg = `${n} artigo(s) agendado(s).`; }
+    else return res.redirect(back);
+    if (n) Audio.kick();
+    await log(req, `bem-blog-lote-${req.body.acao}`, null, `${n}/${ids.length}`);
+    res.flash(`${msg}${n < ids.length ? ` ${ids.length - n} não se aplicava(m) (ex.: ainda na pauta ou já nessa situação).` : ''}`, n < ids.length ? 'warn' : 'ok').redirect(back);
   });
   handle.post(`${P}/aprovar-todos`, need, async (req, res) => {
     const aud = req.body.audience === 'profissional' ? 'profissional' : 'paciente';
