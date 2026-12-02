@@ -54,7 +54,7 @@ export async function listModels(provider, key, base = '', fresh = false) {
   const data = await call(provider, key, base, '/models');
   const v = (data.data || data.models || []).filter((m) => m.active !== false)
     .map((m) => String(m.id || m.name || '').replace(/^models\//, ''))
-    .filter((id) => id && !/whisper|tts|guard|playai|orpheus|distil|embed|moderation|dall-e|image|audio|transcri|realtime|search|vision-preview|aqa/i.test(id))
+    .filter((id) => id && !/whisper|tts|guard|playai|orpheus|distil|embed|moderation|dall-e|image|audio|transcri|realtime|search|vision-preview|aqa|allam|compound/i.test(id)) // sem suporte a ferramentas (o atendente precisa delas)
     .sort();
   cacheModels.set(ck, { at: Date.now(), v });
   return v;

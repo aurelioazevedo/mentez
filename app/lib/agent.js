@@ -93,8 +93,10 @@ export const altPrimary = () => false;
 export const ready = (c) => !!(c && c.enabled && order(c).length);
 
 // Traduz erros da API da Anthropic. “account” = problema da conta (créditos, chave): suspende o atendente.
+// sem os links: o 429 da Groq traz ".../settings/billing" e não é falta de crédito
+const errText = (e) => String(e?.message || '').replace(/https?:\/\/\S+/g, '');
 export function classifyError(e) {
-  const msg = String(e?.message || '');
+  const msg = errText(e);
   if (e instanceof Anthropic.AuthenticationError) return { account: true, reason: 'Chave da API da Anthropic inválida ou revogada' };
   if (e instanceof Anthropic.PermissionDeniedError) return { account: true, reason: 'A chave da API da Anthropic não tem permissão para este modelo' };
   if (/credit balance|billing|purchase credits/i.test(msg)) return { account: true, reason: 'Sem créditos na conta da Anthropic' };
@@ -1174,7 +1176,7 @@ async function smartConverse(c, conv, history, dryRun, forceSecondary = false) {
   c = { ...c, waitlistOn: (await Waitlist.config()).enabled };
   const slots = forceSecondary ? [c.ai2].filter((x) => Slot.ready(x)) : order(c);
   if (!slots.length) throw new Error(`${c.suspended?.reason ? `${c.suspended.reason} — ` : ''}nenhum provedor de IA disponível: configure o principal ou ative o secundário.`);
-  let lastErr = null;
+  let lastErr = null; let rateErr = null; // limite por minuto do principal: se a reserva também falhar, a conversa é retentada (não vai para a equipe)
   for (let i = 0; i < slots.length; i++) {
     const x = slots[i];
     try {
@@ -1187,24 +1189,28 @@ async function smartConverse(c, conv, history, dryRun, forceSecondary = false) {
       for (let tent = 0; ; tent++) {
         try { r = await call(); break; } catch (e) {
           const rate = e?.status === 429 || e instanceof Anthropic.RateLimitError;
-          if (!rate || tent >= 2 || /quota|billing|credit|insufficient/i.test(e.message || '')) throw e;
+          if (!rate || tent >= 2 || /quota|billing|credit|insufficient/i.test(errText(e))) throw e;
           const sec = Number((/try again in ([\d.]+)s/i.exec(e.message || '') || [])[1]) || Number(e?.headers?.['retry-after']) || 8;
-          await new Promise((ok) => setTimeout(ok, Math.min(25, Math.max(2, sec + 1)) * 1000));
+          await new Promise((ok) => setTimeout(ok, Math.min(35, Math.max(2, sec + 1)) * 1000));
         }
       }
       return { ...r, provider: Slot.describe(x), slot: x === c.ai1 ? 1 : 2 };
     } catch (e) {
       lastErr = e;
-      if (x.provider === 'anthropic') {
+      if ((e?.status === 429 || e instanceof Anthropic.RateLimitError) && !/quota|billing|credit|insufficient/i.test(errText(e))) rateErr ||= e;
+      // modelo sem suporte a ferramentas (ex.: allam, compound): não serve para o atendente; passa ao próximo
+      const noTools = /tool[_ ]?(calling|use|s)?[^.]{0,30}not supported|does not support tool/i.test(e.message || '');
+      if (noTools) console.error(`agent: ${Slot.describe(x)} não aceita ferramentas (escolha outro modelo na configuração do atendente)`);
+      else if (x.provider === 'anthropic') {
         const { account, reason } = classifyError(e);
         if (account && !dryRun) await suspendClaude(reason);
         const outage = e instanceof Anthropic.APIConnectionError || e instanceof Anthropic.RateLimitError || e?.status >= 500;
-        if (!(account || outage)) throw e;
-      } else if (!transient(e)) throw e;
+        if (!(account || outage)) throw rateErr || e;
+      } else if (!transient(e)) throw rateErr || e;
       if (i < slots.length - 1) console.error(`agent: ${Slot.describe(x)} indisponível, usando ${Slot.describe(slots[i + 1])} —`, e.message);
     }
   }
-  throw lastErr;
+  throw rateErr || lastErr;
 }
 
 // Alguém respondeu manualmente pelo celular: pausa o atendente virtual neste contato.
