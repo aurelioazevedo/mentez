@@ -27,11 +27,13 @@ export async function migrate() {
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX (basico), INDEX (uf, city), INDEX (status), INDEX (email), INDEX (opened)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await T.pq(`CREATE TABLE IF NOT EXISTS dir_rf_runs (id INT AUTO_INCREMENT PRIMARY KEY, month CHAR(7) NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'rodando', step VARCHAR(160) NULL,
-    found INT NOT NULL DEFAULT 0, error VARCHAR(300) NULL, by_email VARCHAR(160) NULL, started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at DATETIME NULL) ENGINE=InnoDB`);
-  // processo novo: importação que estava “rodando” foi interrompida (reinício do servidor)
-  if (!running) await T.pq("UPDATE dir_rf_runs SET status = 'interrompido', finished_at = NOW() WHERE status = 'rodando'");
+    found INT NOT NULL DEFAULT 0, error VARCHAR(300) NULL, beat DATETIME NULL, by_email VARCHAR(160) NULL, started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at DATETIME NULL) ENGINE=InnoDB`);
+  await T.pq('ALTER TABLE dir_rf_runs ADD COLUMN beat DATETIME NULL').catch(() => {});
   ok = true;
+  await stale();
 }
+// Importação “rodando” sem sinal de vida há 5 min foi interrompida (reinício do servidor)
+async function stale() { await T.pq("UPDATE dir_rf_runs SET status = 'interrompido', finished_at = NOW() WHERE status = 'rodando' AND COALESCE(beat, started_at) < DATE_SUB(NOW(), INTERVAL 5 MINUTE)"); }
 
 // ---------- Receita (WebDAV público) ----------
 async function ls(dir = '/') {
@@ -102,12 +104,15 @@ async function step(runId, text, found) { progress = { text, found, at: Date.now
 
 export async function start(by = '') {
   await migrate();
-  if (running) throw new Error('Já há uma importação em andamento.');
+  await stale();
+  if (running || await T.pone("SELECT id FROM dir_rf_runs WHERE status = 'rodando'")) throw new Error('Já há uma importação em andamento.');
   const month = await latestMonth();
   const id = (await T.pq('INSERT INTO dir_rf_runs (month, by_email) VALUES (?,?)', [month, String(by).slice(0, 160)])).insertId;
   running = true;
+  const hb = setInterval(() => T.pq('UPDATE dir_rf_runs SET beat = NOW() WHERE id = ?', [id]).catch(() => {}), 60e3); hb.unref();
+  await T.pq('UPDATE dir_rf_runs SET beat = NOW() WHERE id = ?', [id]);
   run(id, month).catch(async (e) => { console.error('receita:', e.message); await T.pq("UPDATE dir_rf_runs SET status = 'erro', error = ?, finished_at = NOW() WHERE id = ?", [String(e.message).slice(0, 300), id]).catch(() => {}); })
-    .finally(() => { running = false; progress = null; });
+    .finally(() => { running = false; progress = null; clearInterval(hb); });
   return { id, month };
 }
 
