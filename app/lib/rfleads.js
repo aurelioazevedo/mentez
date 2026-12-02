@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import readline from 'node:readline';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -107,69 +108,86 @@ export async function start(by = '') {
   await stale();
   if (running || await T.pone("SELECT id FROM dir_rf_runs WHERE status = 'rodando'")) throw new Error('Já há uma importação em andamento.');
   const month = await latestMonth();
-  const id = (await T.pq('INSERT INTO dir_rf_runs (month, by_email) VALUES (?,?)', [month, String(by).slice(0, 160)])).insertId;
+  const id = (await T.pq('INSERT INTO dir_rf_runs (month, by_email, beat) VALUES (?,?,NOW())', [month, String(by).slice(0, 160)])).insertId;
   running = true;
+  // processo separado (com limite de memória): se ele cair, o sistema continua no ar e a tela mostra o erro
+  const child = fork(fileURLToPath(new URL('./rfleads-worker.js', import.meta.url)), [String(id), month], { execArgv: ['--max-old-space-size=320'], stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
   const hb = setInterval(() => T.pq('UPDATE dir_rf_runs SET beat = NOW() WHERE id = ?', [id]).catch(() => {}), 60e3); hb.unref();
-  await T.pq('UPDATE dir_rf_runs SET beat = NOW() WHERE id = ?', [id]);
-  run(id, month).catch(async (e) => { console.error('receita:', e.message); await T.pq("UPDATE dir_rf_runs SET status = 'erro', error = ?, finished_at = NOW() WHERE id = ?", [String(e.message).slice(0, 300), id]).catch(() => {}); })
-    .finally(() => { running = false; progress = null; clearInterval(hb); });
+  child.on('exit', async (code, sig) => {
+    clearInterval(hb); running = false;
+    await T.pq("UPDATE dir_rf_runs SET status = 'erro', error = ?, finished_at = NOW() WHERE id = ? AND status = 'rodando'", [`A importação parou (${sig || `código ${code}`}). Tente de novo.`, id]).catch(() => {});
+  });
   return { id, month };
 }
 
-async function run(id, month) {
+// Roda dentro do processo separado (rfleads-worker.js). Grava aos poucos no banco para usar pouca memória.
+const INS = 'INSERT INTO dir_leads (cnpj, basico, kind, fantasia, person, email, email_ok, phone1, phone2, mobile, city, uf, opened, month) VALUES ';
+const UPD = ` ON DUPLICATE KEY UPDATE kind = VALUES(kind), fantasia = VALUES(fantasia), person = VALUES(person), email = VALUES(email), email_ok = VALUES(email_ok),
+  phone1 = VALUES(phone1), phone2 = VALUES(phone2), mobile = VALUES(mobile), city = VALUES(city), uf = VALUES(uf), opened = VALUES(opened), month = VALUES(month)`;
+export async function runImport(id, month) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rf-'));
   try {
     const files = (await ls(`/${month}/`)).map((x) => path.basename(x.href)).filter((f) => /\.zip$/i.test(f));
     const est = files.filter((f) => /^Estabelecimentos\d*\.zip$/i.test(f)).sort();
     const emp = files.filter((f) => /^Empresas\d*\.zip$/i.test(f)).sort();
     if (!est.length || !emp.length) throw new Error(`Arquivos do mês ${month} incompletos na Receita.`);
-    // municípios
     await step(id, 'Baixando a tabela de municípios', 0);
     const mz = path.join(dir, 'mun.zip'); await download(month, 'Municipios.zip', mz);
     const MUN = new Map(); await eachLine(mz, (l) => { const c = cols(l); if (c[0]) MUN.set(c[0], title(c[1])); }); fs.rmSync(mz, { force: true });
-    // estabelecimentos ativos com o CNAE
-    const found = new Map();
+    // 1) estabelecimentos ativos com o CNAE → gravados em lotes
+    const bas = new Set(); let total = 0; let buf = [];
+    const flush = async () => { if (!buf.length) return; const part = buf; buf = []; await T.pq(INS + part.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',') + UPD, part.flat()); };
     for (const [i, f] of est.entries()) {
-      await step(id, `Estabelecimentos: baixando ${i + 1} de ${est.length}`, found.size);
+      await step(id, `Estabelecimentos: baixando ${i + 1} de ${est.length}`, total);
       const z = path.join(dir, f); await download(month, f, z);
-      await step(id, `Estabelecimentos: lendo ${i + 1} de ${est.length}`, found.size);
+      await step(id, `Estabelecimentos: lendo ${i + 1} de ${est.length}`, total);
+      const pend = [];
       await eachLine(z, (l) => {
         if (!l.includes(CNAE)) return;
         const c = cols(l); if (c.length < 28 || c[5] !== '02') return; // 02 = ativa
         const main = c[11] === CNAE; if (!main && !String(c[12] || '').split(',').includes(CNAE)) return;
         const p1 = phoneOf(c[21], c[22]); const p2 = phoneOf(c[23], c[24]);
         const op = /^\d{8}$/.test(c[10]) ? `${c[10].slice(0, 4)}-${c[10].slice(4, 6)}-${c[10].slice(6, 8)}` : null;
-        found.set(`${c[0]}${c[1]}${c[2]}`, { basico: c[0], kind: main ? 'psicologo' : 'clinica', fantasia: title(c[4]).slice(0, 160) || null, email: emailOf(c[27]), phone1: p1, phone2: p2,
-          mobile: [p1, p2].find(isMobile) || null, city: MUN.get(c[20]) || null, uf: /^[A-Z]{2}$/.test(c[19]) ? c[19] : null, opened: op });
+        const fant = title(c[4]).slice(0, 160) || null; const email = emailOf(c[27]);
+        bas.add(`${c[0]}`); total++;
+        buf.push([`${c[0]}${c[1]}${c[2]}`, `${c[0]}`, main ? 'psicologo' : 'clinica', fant, personName(fant), email, email && !ACCT.test(email) ? 1 : 0, p1, p2, [p1, p2].find(isMobile) || null,
+          MUN.get(c[20]) || null, /^[A-Z]{2}$/.test(c[19]) ? `${c[19]}` : null, op, month]);
+        if (buf.length >= 1000) pend.push(flush());
       });
+      await Promise.all(pend); await flush();
       fs.rmSync(z, { force: true });
     }
-    // razão social (Empresas) só dos CNPJs encontrados
-    const bas = new Set([...found.values()].map((x) => x.basico)); const RZ = new Map();
+    // 2) razão social (Empresas) só dos CNPJs encontrados → nome da pessoa
+    let rz = [];
+    const flushRz = async () => {
+      if (!rz.length) return; const part = rz; rz = [];
+      const w = part.map(() => 'WHEN ? THEN ?').join(' ');
+      await T.pq(`UPDATE dir_leads SET razao = CASE basico ${w} END, person = COALESCE(CASE basico ${w} END, person) WHERE basico IN (${part.map(() => '?').join(',')})`,
+        [...part.flatMap((x) => [x[0], x[1]]), ...part.flatMap((x) => [x[0], x[2]]), ...part.map((x) => x[0])]);
+    };
     for (const [i, f] of emp.entries()) {
-      await step(id, `Empresas: baixando ${i + 1} de ${emp.length}`, found.size);
+      await step(id, `Empresas: baixando ${i + 1} de ${emp.length}`, total);
       const z = path.join(dir, f); await download(month, f, z);
-      await step(id, `Empresas: lendo ${i + 1} de ${emp.length}`, found.size);
-      await eachLine(z, (l) => { const b = l.slice(1, 9); if (!bas.has(b)) return; const c = cols(l); RZ.set(b, c[1]); });
+      await step(id, `Empresas: lendo ${i + 1} de ${emp.length}`, total);
+      const pend = [];
+      await eachLine(z, (l) => {
+        const b = l.slice(1, 9); if (!bas.has(b)) return;
+        const razao = String(cols(l)[1] || '').trim();
+        rz.push([`${b}`, title(razao.replace(/\b\d{11}\b/g, '')).trim().slice(0, 160) || null, personName(razao)]);
+        if (rz.length >= 500) pend.push(flushRz());
+      });
+      await Promise.all(pend); await flushRz();
       fs.rmSync(z, { force: true });
     }
-    // e-mail repetido em 3+ CNPJs = quase sempre do contador
-    const cnt = new Map(); for (const x of found.values()) if (x.email) cnt.set(x.email, (cnt.get(x.email) || 0) + 1);
-    await step(id, 'Gravando na base', found.size);
-    const rows = [];
-    for (const [cnpj, x] of found) {
-      const razao = String(RZ.get(x.basico) || '').trim();
-      rows.push([cnpj, x.basico, x.kind, title(razao.replace(/\b\d{11}\b/g, '')).trim().slice(0, 160) || null, x.fantasia, personName(razao) || personName(x.fantasia), x.email,
-        x.email && !ACCT.test(x.email) && (cnt.get(x.email) || 0) < 3 ? 1 : 0, x.phone1, x.phone2, x.mobile, x.city, x.uf, x.opened, month]);
-    }
-    for (let i = 0; i < rows.length; i += 500) {
-      const part = rows.slice(i, i + 500);
-      await T.pq(`INSERT INTO dir_leads (cnpj, basico, kind, razao, fantasia, person, email, email_ok, phone1, phone2, mobile, city, uf, opened, month) VALUES ${part.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',')}
-        ON DUPLICATE KEY UPDATE kind = VALUES(kind), razao = VALUES(razao), fantasia = VALUES(fantasia), person = VALUES(person), email = VALUES(email), email_ok = VALUES(email_ok),
-        phone1 = VALUES(phone1), phone2 = VALUES(phone2), mobile = VALUES(mobile), city = VALUES(city), uf = VALUES(uf), opened = VALUES(opened), month = VALUES(month)`, part.flat());
-    }
+    // 3) e-mail repetido em 3+ CNPJs = quase sempre do contador; quem saiu da base (fechou) e não foi contatado sai da lista
+    await step(id, 'Conferindo e-mails e empresas que fecharam', total);
+    await T.pq(`UPDATE dir_leads l JOIN (SELECT email FROM dir_leads WHERE email IS NOT NULL GROUP BY email HAVING COUNT(*) >= 3) d ON d.email = l.email SET l.email_ok = 0`);
+    await T.pq("DELETE FROM dir_leads WHERE month <> ? AND status = 'novo'", [month]);
     await syncStatus();
-    await T.pq("UPDATE dir_rf_runs SET status = 'concluido', step = ?, found = ?, finished_at = NOW() WHERE id = ?", [`Concluído: ${rows.length} empresas ativas`, rows.length, id]);
+    await T.pq("UPDATE dir_rf_runs SET status = 'concluido', step = ?, found = ?, finished_at = NOW() WHERE id = ?", [`Concluído: ${total} empresas ativas`, total, id]);
+  } catch (e) {
+    await T.pq("UPDATE dir_rf_runs SET status = 'erro', error = ?, finished_at = NOW() WHERE id = ?", [String(e.message).slice(0, 300), id]).catch(() => {});
+    throw e;
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
