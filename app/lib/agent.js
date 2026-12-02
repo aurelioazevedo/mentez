@@ -1010,6 +1010,13 @@ export async function process_(convId) {
     try { conv_r = await smartConverse(c, conv, history, false); } catch (e) {
       const { account } = classifyError(e);
       const n = (retries.get(convId) || 0) + 1;
+      // a IA pode ter transferido para a equipe (ferramenta) antes de a resposta falhar: avisa a pessoa em vez de ficar em silêncio
+      const now = await one('SELECT status FROM agent_conversations WHERE id = ?', [convId]);
+      if (now?.status === 'humano') {
+        retries.delete(convId);
+        await WA.send({ phone: conv.phone, text: 'Obrigado! Vou passar sua conversa para a equipe, que te responde por aqui em breve. 🙏', kind: 'agente', patient_id: conv.patient_id });
+        return { ok: true, handoff: true };
+      }
       if (!account && transient(e) && n <= 3) { // instabilidade ou limite do provedor: a pessoa não fica sem resposta nem vai para a equipe à toa
         retries.set(convId, n);
         await q(`UPDATE agent_inbox SET processed = 0 WHERE id IN (${inbox.map(() => '?').join(',')})`, inbox.map((m) => m.id));
