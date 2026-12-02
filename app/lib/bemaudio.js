@@ -1,12 +1,23 @@
-// Bem-Estar Mental · artigos em áudio (voz neural Kokoro "Alex", gerada na própria VPS, sem custo por uso)
+// Bem-Estar Mental · artigos em áudio (voz neural gerada na própria VPS, sem custo por uso; a voz é escolhida no Painel)
 // e vinhetas de publicidade (Mentez para profissionais, portal para pacientes) lidas pela mesma voz.
 // O artigo é enviado ao serviço de voz parágrafo por parágrafo; os trechos em MP3 (CBR, sem cabeçalhos) são emendados
 // e o tempo de início de cada parágrafo fica guardado para o player destacar o trecho que está sendo lido.
 import crypto from 'node:crypto';
 import * as T from './tenancy.js';
 
-export const VOICE = 'pm_alex';
-export const VOICE_NAME = 'Alex';
+// vozes do serviço (infra/tts/server.py). Piper: nativas do português do Brasil. Kokoro: mais expressivas, mas com sotaque estrangeiro.
+export const VOICES = [
+  ['piper:faber', 'Faber', 'masculina, português do Brasil (nativa)'],
+  ['piper:cadu', 'Cadu', 'masculina, português do Brasil (nativa)'],
+  ['piper:jeff', 'Jeff', 'masculina, português do Brasil (nativa)'],
+  ['pm_alex', 'Alex', 'masculina, sotaque estrangeiro (voz antiga)'],
+  ['pf_dora', 'Dora', 'feminina, sotaque estrangeiro'],
+];
+export const DEFAULT_VOICE = 'piper:faber';
+export let VOICE = DEFAULT_VOICE;
+export let VOICE_NAME = 'Faber';
+export const voiceName = (v) => (VOICES.find((x) => x[0] === v) || [0, v])[1];
+const setVoice = (v) => { const x = VOICES.find((y) => y[0] === v) || VOICES[0]; VOICE = x[0]; VOICE_NAME = x[1]; };
 const TTS = () => String(process.env.MENTEZ_TTS_URL || 'http://tts:8000').replace(/\/+$/, '');
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
 
@@ -47,8 +58,17 @@ export const PRON_DEFAULT = [
 let PRON = { at: 0, list: PRON_DEFAULT };
 export async function loadPron(force = false) {
   if (!force && Date.now() - PRON.at < 60e3) return PRON.list;
-  try { const r = await T.pone("SELECT v FROM platform_settings WHERE k = 'bem_pron'"); PRON = { at: Date.now(), list: r?.v ? JSON.parse(r.v) : PRON_DEFAULT }; } catch { PRON.at = Date.now(); }
+  try {
+    const r = await T.pone("SELECT v FROM platform_settings WHERE k = 'bem_pron'"); PRON = { at: Date.now(), list: r?.v ? JSON.parse(r.v) : PRON_DEFAULT };
+    const v = await T.pone("SELECT v FROM platform_settings WHERE k = 'bem_voice'"); setVoice(v?.v || DEFAULT_VOICE);
+  } catch { PRON.at = Date.now(); }
   return PRON.list;
+}
+// troca a voz: todos os áudios (artigos e vinhetas) são refeitos na fila, um por vez
+export async function saveVoice(v) {
+  if (!VOICES.some((x) => x[0] === v)) throw new Error('Voz desconhecida.');
+  await T.pq("INSERT INTO platform_settings (k, v) VALUES ('bem_voice', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [v]);
+  await loadPron(true); return VOICE_NAME;
 }
 export async function savePron(text) {
   const list = String(text || '').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter((x) => x.length === 2 && x[0] && x[1] && x[0].length <= 40 && x[1].length <= 60).slice(0, 400);
@@ -86,11 +106,11 @@ const postHash = (post) => sha(`${VOICE}|v2|${segments(post).map((x) => x.text).
 export async function ttsUp() {
   try { const r = await fetch(`${TTS()}/health`, { signal: AbortSignal.timeout(4000) }); return r.ok; } catch { return false; }
 }
-async function synth(text, pause = 0.35) {
+async function synth(text, pause = 0.35, voice = VOICE) {
   let last = null;
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(`${TTS()}/synth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: VOICE, pause }), signal: AbortSignal.timeout(10 * 60e3) });
+      const r = await fetch(`${TTS()}/synth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice, pause }), signal: AbortSignal.timeout(10 * 60e3) });
       if (!r.ok) throw new Error(`serviço de voz: ${r.status} ${(await r.text()).slice(0, 120)}`);
       return { mp3: Buffer.from(await r.arrayBuffer()), duration: Number(r.headers.get('x-duration')) || 0 };
     } catch (e) { last = e; await new Promise((ok) => setTimeout(ok, 3000 * (i + 1))); }
@@ -99,12 +119,13 @@ async function synth(text, pause = 0.35) {
 }
 
 // prévia para o Painel (testar a pronúncia antes de salvar)
-export async function preview(text) { await loadPron(); return synth(speak(String(text || '').slice(0, 400)), 0.2); }
+export async function preview(text, voice) { await loadPron(); return synth(speak(String(text || '').slice(0, 400)), 0.2, VOICES.some((x) => x[0] === voice) ? voice : VOICE); }
 
 // ---------- áudio dos artigos ----------
 export const audioOf = (postId) => T.pone('SELECT post_id, hash, duration, timings, voice, created_at FROM bem_audio WHERE post_id = ?', [postId]);
 export const audioData = (postId) => T.pone('SELECT mp3, hash FROM bem_audio WHERE post_id = ?', [postId]);
-export async function audioFresh(post) { await loadPron(); const a = await audioOf(post.id); return a && a.hash === postHash(post) ? a : null; }
+// depois de trocar a voz, o áudio na voz anterior continua no ar até o novo ficar pronto
+export async function audioFresh(post) { await loadPron(); const a = await audioOf(post.id); return a && (a.hash === postHash(post) || a.voice !== VOICE) ? a : null; }
 export async function removeAudio(postId) { await T.pq('DELETE FROM bem_audio WHERE post_id = ?', [postId]); }
 export async function generatePost(postId) {
   await loadPron();

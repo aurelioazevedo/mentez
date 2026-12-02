@@ -87,9 +87,9 @@ export function mount(handle, { need, layout, log }) {
 
   // ---------- Configurações do blog (abas): geral (IA e agenda), imagens e pronúncia ----------
   const CF = `${P}/configuracoes`;
-  const cfgTabs = (on) => html`<nav class="tabs">${[['', 'Configuração geral'], ['imagens', 'Imagens (APIs)'], ['pronuncia', 'Pronúncia']].map(([k, l]) => html`<a href="${CF}${k ? `/${k}` : ''}" class="${on === k ? 'on' : ''}">${l}</a>`)}</nav>`;
+  const cfgTabs = (on) => html`<nav class="tabs">${[['', 'Configuração geral'], ['imagens', 'Imagens (APIs)'], ['pronuncia', 'Voz e pronúncia']].map(([k, l]) => html`<a href="${CF}${k ? `/${k}` : ''}" class="${on === k ? 'on' : ''}">${l}</a>`)}</nav>`;
   const cfgHead = (on) => html`<header class="ph"><div><p class="eyebrow"><a href="/diretorio">Bem-Estar Mental</a> · <a href="${P}">Blog</a></p><h1>Configurações do blog</h1>
-    <p class="muted">IA que escreve os artigos e agenda de publicação, bancos de imagens e pronúncia do áudio.</p></div></header>${cfgTabs(on)}`;
+    <p class="muted">IA que escreve os artigos e agenda de publicação, bancos de imagens, voz e pronúncia do áudio.</p></div></header>${cfgTabs(on)}`;
   handle.get(CF, need, async (req, res) => {
     const c = await Blog.config();
     send(res, layout(req, 'Configurações · Blog', html`${cfgHead('')}
@@ -291,11 +291,16 @@ export function mount(handle, { need, layout, log }) {
 
   // ---------- Pronúncia: palavras estrangeiras e siglas "como se fala" ----------
   const PR = '/diretorio/blog/configuracoes/pronuncia';
+  const SAMPLE = 'Olá! Cuidar da saúde mental faz parte da rotina. Neste artigo, você vai entender como a terapia on-line funciona e quando procurar um psicólogo.';
   handle.get('/diretorio/pronuncia', need, (req, res) => res.redirect(301, PR));
   handle.get(PR, need, async (req, res) => {
     const list = await Audio.loadPron(true); const t = String(req.query.t || '').slice(0, 400);
-    send(res, layout(req, 'Pronúncia · Blog', html`${cfgHead('pronuncia')}
+    send(res, layout(req, 'Voz e pronúncia · Blog', html`${cfgHead('pronuncia')}
       <p class="muted">A voz ${Audio.VOICE_NAME} lê tudo com as regras do português. Para palavras em inglês e siglas soarem certo, escreva aqui como elas são faladas. Vale só para o áudio: o texto da página não muda. Ao salvar, os áudios que têm essas palavras são refeitos sozinhos.</p>
+      <form method="post" action="${PR}/voz" class="card stack"><h2>Voz dos áudios</h2>
+        <p class="muted small">As vozes Faber, Cadu e Jeff são nativas do português do Brasil (sem sotaque). Alex e Dora são mais expressivas, mas foram treinadas quase só em inglês e soam com sotaque estrangeiro. Ouça a amostra e salve: todos os áudios dos artigos e as vinhetas são refeitos sozinhos, um por vez; até lá, cada artigo continua com o áudio anterior.</p>
+        <div class="stack">${Audio.VOICES.map(([k, n, d]) => html`<label class="card" style="display:grid;grid-template-columns:auto 1fr;gap:.4rem .8rem;align-items:center;padding:.7rem .9rem"><input type="radio" name="voz" value="${k}" ${k === Audio.VOICE ? 'checked' : ''}><span><b>${n}</b> <small class="muted">· ${d}${k === Audio.VOICE ? ' · em uso' : ''}</small></span><audio controls preload="none" src="${PR}/ouvir.mp3?voz=${encodeURIComponent(k)}&t=${encodeURIComponent(SAMPLE)}" style="grid-column:1/-1;width:100%;height:36px"></audio></label>`)}</div>
+        <div class="actions"><button class="btn">Usar esta voz</button></div></form>
       <section class="card stack"><h2>Testar</h2>
         <form method="get" action="${PR}" class="actions"><label class="fld" style="flex:1"><span>Frase para ouvir (já com o dicionário aplicado)</span><input name="t" value="${t || 'Terapia online para burnout, com mindfulness e feedback pelo WhatsApp.'}" maxlength="400"></label><button class="btn">Ouvir</button></form>
         ${t ? html`<p class="muted small">A voz lê: “${Audio.speak(t)}”</p><audio controls autoplay src="${PR}/ouvir.mp3?t=${encodeURIComponent(t)}" style="width:100%"></audio>` : ''}</section>
@@ -305,7 +310,11 @@ export function mount(handle, { need, layout, log }) {
         <div class="actions"><button class="btn">Salvar dicionário</button></div></form>`));
   });
   handle.get(`${PR}/ouvir.mp3`, need, async (req, res) => {
-    try { const r = await Audio.preview(String(req.query.t || '')); res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' }).send(r.mp3); } catch (e) { res.status(503).type('text/plain').send(`Serviço de voz indisponível: ${e.message}`); }
+    try { const r = await Audio.preview(String(req.query.t || ''), String(req.query.voz || '')); res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' }).send(r.mp3); } catch (e) { res.status(503).type('text/plain').send(`Serviço de voz indisponível: ${e.message}`); }
+  });
+  handle.post(`${PR}/voz`, need, async (req, res) => {
+    try { const n = await Audio.saveVoice(String(req.body.voz || '')); Audio.kick(); await log(req, 'bem-voz', null, n); res.flash(`Voz ${n} em uso. Os áudios estão sendo refeitos na fila (Blog → Áudios prontos mostra o andamento).`); } catch (e) { res.flash(e.message, 'err'); }
+    res.redirect(PR);
   });
   handle.post(PR, need, async (req, res) => {
     const n = await Audio.savePron(req.body.pron); Audio.kick(); await log(req, 'bem-pronuncia', null, String(n));

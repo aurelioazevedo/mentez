@@ -18,6 +18,7 @@ services:
       MENTEZ_INTERNAL_URL: http://app-dev:3000
       MENTEZ_FILES_DIR: /data/files
       MENTEZ_BEM_HOSTS: bem.dev.mentez.com.br # Bem-Estar Mental no ambiente de testes
+      MENTEZ_TTS_URL: http://tts-dev:8000 # serviço de voz próprio dos testes (só vozes Piper; as Kokoro ficam na produção)
     volumes:
       - /opt/mentez-dev/files:/data/files:ro
     networks: [default, prod]
@@ -38,9 +39,32 @@ services:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 10s
       retries: 12
+  tts-dev:
+    image: python:3.12-slim
+    restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 700m
+    volumes:
+      - /opt/mentez-dev/src/infra/tts:/srv:ro
+      - tts_dev_py:/opt/py
+      - tts_dev_cache:/root/.cache
+    networks: [default]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        command -v ffmpeg >/dev/null 2>&1 || { apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; }
+        if [ ! -f /opt/py/.pronto-v2 ]; then
+          python -m venv /opt/py
+          /opt/py/bin/pip install -q piper-tts numpy
+          touch /opt/py/.pronto-v2
+        fi
+        exec /opt/py/bin/python /srv/server.py
 networks:
   prod:
     external: true
     name: mentez_default
 volumes:
   db_dev:
+  tts_dev_py:
+  tts_dev_cache:

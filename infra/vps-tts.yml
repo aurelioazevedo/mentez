@@ -1,5 +1,5 @@
 # Serviço de voz (TTS) da Mentez: projeto "mentez-tts" no Docker Manager da Hostinger.
-# Kokoro (código aberto, Apache 2.0), voz pm_alex, 1 processador. Serve o app de produção e o de testes
+# Piper (vozes nativas pt-BR: faber, cadu, jeff; MIT/GPL, modelos CC BY) e Kokoro (Apache 2.0, sotaque estrangeiro), 1 processador. Serve o app de produção e o de testes
 # pela rede mentez_default (nome "tts", porta 8000). O código vem de /opt/mentez/src/infra/tts (atualizado ao publicar).
 # As bibliotecas ficam num volume (instaladas uma vez); o modelo fica no cache (baixado uma vez).
 services:
@@ -25,6 +25,10 @@ services:
           /opt/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           /opt/py/bin/pip install -q --extra-index-url https://download.pytorch.org/whl/cpu kokoro soundfile
           touch /opt/py/.pronto-v1
+        fi
+        if [ ! -f /opt/py/.pronto-v2 ]; then
+          /opt/py/bin/pip install -q piper-tts
+          touch /opt/py/.pronto-v2
         fi
         exec /opt/py/bin/python /srv/server.py
     healthcheck:
