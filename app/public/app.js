@@ -2063,6 +2063,10 @@ document.querySelectorAll('[data-ai-slot]').forEach((box) => {
   const prov = box.querySelector('[data-ai-provider]'); const key = box.querySelector('[data-ai-key]'); const base = box.querySelector('[data-ai-base]');
   const model = box.querySelector('[data-ai-model]'); const dl = box.querySelector('datalist'); const msg = box.querySelector('[data-ai-models-msg]'); const note = box.querySelector('[data-ai-keynote]');
   const original = prov.value; let seq = 0;
+  // lista de seleção (o datalist do celular só mostra sugestões que combinam com o texto já digitado)
+  const pick = box.querySelector('[data-ai-pick]');
+  pick?.addEventListener('change', () => { if (pick.value) { model.value = pick.value; model.dispatchEvent(new Event('change', { bubbles: true })); } });
+  model.addEventListener('input', () => { if (pick) pick.value = [...pick.options].some((o) => o.value === model.value.trim()) ? model.value.trim() : ''; });
   const load = async () => {
     const my = ++seq; const p = prov.value;
     msg.textContent = p === 'anthropic' ? '' : '(buscando modelos…)';
@@ -2072,8 +2076,10 @@ document.querySelectorAll('[data-ai-slot]').forEach((box) => {
       if (my !== seq) return;
       if (!d.ok) { msg.textContent = `(não foi possível listar: ${d.error || r.status})`; return; }
       dl.innerHTML = ''; (d.models || []).forEach((m) => { const o = document.createElement('option'); o.value = m; dl.appendChild(o); });
-      msg.textContent = d.models?.length ? `(${d.models.length} disponíveis — clique no campo para escolher)` : d.note ? `(${d.note})` : '';
+      if (pick) { pick.length = 1; (d.models || []).forEach((m) => pick.add(new Option(m, m))); pick.hidden = !d.models?.length; }
+      msg.textContent = d.models?.length ? `(${d.models.length} disponíveis — escolha na lista abaixo do campo)` : d.note ? `(${d.note})` : '';
       if (d.models?.length && !d.models.includes(model.value.trim())) model.value = d.preferred || d.models[0];
+      if (pick) pick.value = d.models?.includes(model.value.trim()) ? model.value.trim() : '';
     } catch { if (my === seq) msg.textContent = '(sem conexão para listar os modelos)'; }
   };
   prov.addEventListener('change', () => {
@@ -2082,7 +2088,7 @@ document.querySelectorAll('[data-ai-slot]').forEach((box) => {
     key.placeholder = o?.dataset.hint || '';
     if (note) note.textContent = `(${prov.value === original && note.dataset.saved ? note.dataset.saved : o?.dataset.site || ''})`;
     model.value = ''; model.placeholder = prov.value === 'anthropic' ? 'claude-haiku-5-5' : 'informe a chave para listar os modelos';
-    dl.innerHTML = ''; load();
+    dl.innerHTML = ''; if (pick) { pick.length = 1; pick.hidden = true; } load();
   });
   key.addEventListener('change', load);
   base?.addEventListener('change', load);
