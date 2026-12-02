@@ -5,6 +5,8 @@
   document.querySelectorAll('form[data-busy]').forEach(function (f) { f.addEventListener('submit', function () { var b = f.querySelector('button'); if (b) { b.disabled = true; b.textContent = f.getAttribute('data-busy'); } }); });
   // objetivos: mostra o % ao arrastar
   document.querySelectorAll('.ev-goal-r input[type=range]').forEach(function (r) { r.addEventListener('input', function () { var o = r.parentNode.querySelector('output'); if (o) o.textContent = r.value + '%'; }); });
+  // sugestões de pergunta ao prontuário
+  document.querySelectorAll('[data-ask]').forEach(function (b) { b.addEventListener('click', function () { var f = document.querySelector('.ev-askf'); f.querySelector('input').value = b.getAttribute('data-ask'); if (f.requestSubmit) f.requestSubmit(); else f.submit(); }); });
   var form = document.querySelector('[data-mm]'); if (!form) return;
   var data = JSON.parse(form.querySelector('[data-mm-data]').textContent);
   var types = data.types; var state = data.map; var dirty = false;

@@ -3262,3 +3262,9 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; min-width: 
 .ev-goal-f { grid-template-columns: minmax(0, 1fr); } .ev-goal-f > * { min-width: 0; max-width: 100%; }
 .ev-goal-r { flex-wrap: wrap; } .ev-goal-r select { max-width: 100%; min-width: 0; }
 .ev-goal .ev-goal-f input[name=note] { width: 100%; max-width: 100%; margin: 0; }
+.ev-askf { display: flex; gap: 8px; } .ev-askf input { flex: 1; min-width: 0; }
+.ev-sug { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; } .ev-sug .chip { cursor: pointer; }
+.ev-ans { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--soft, #F3F7F7); border: 1px solid var(--line, #E6E8ED); }
+.ev-ans > p:first-child { margin-top: 0; font-size: 1.02rem; line-height: 1.55; }
+.ev-src { padding-left: 18px; margin: 6px 0; } .ev-src q { color: var(--muted, #6B7280); font-style: italic; }
+.mm-model { display: grid; gap: 4px; margin: 8px 0; } .mm-model select { width: 100%; }

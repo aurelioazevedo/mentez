@@ -5,7 +5,7 @@ icone: file-text
 ordem: 5
 publico: equipe
 atualizado: 2026-12-02
-palavras: evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, ia na sessão, transcrição, gravação, resumo
+palavras: pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
 
@@ -31,6 +31,17 @@ Mostra o registro de relance, em ramos coloridos: queixas e situações, emoçõ
 4. Clique em **Salvar no prontuário**. Dá para **baixar a imagem** ou **imprimir**.
 Só quem escreveu o registro vê o mapa. Com IA, o texto vai sem nome, CPF e telefone do paciente e com os nomes de outras pessoas trocados por “Pessoa 1, 2…” (destrocados só na sua tela). A IA organiza o que você escreveu: não diagnostica nem sugere conduta.
 
+### Abordagem do mapa
+Ao montar o mapa (com IA ou à mão), escolha a abordagem — cada uma tem os seus ramos:
+- **Geral:** queixas, emoções, pensamentos, comportamentos, relações, recursos, intervenções, combinados e pontos de atenção.
+- **TCC:** situações-gatilho, pensamentos automáticos, crenças, emoções, reações físicas, comportamentos, distorções cognitivas, recursos, intervenções, combinados e pontos de atenção.
+- **ACT:** valores, ação comprometida, fusão cognitiva, esquiva experiencial, aceitação, contato com o presente, eu como contexto, intervenções, combinados e pontos de atenção.
+- **Psicodinâmica / psicanalítica:** queixas, afetos, sonhos/lapsos/associações, história e vínculos primários, repetições, defesas, transferência e contratransferência, intervenções, combinados e pontos de atenção.
+- **Sistêmica:** queixas, pessoas e vínculos, padrões de interação, papéis e regras, momento do ciclo de vida, recursos, intervenções, combinados e pontos de atenção.
+- **Humanista / centrada na pessoa:** experiência relatada, emoções, significados, necessidades, autoconceito, recursos, intervenções, combinados e pontos de atenção.
+
+A abordagem do último mapa já vem escolhida. A IA só coloca conceitos teóricos (crenças, defesas, transferência…) se você os escreveu no registro. Para trocar a abordagem de um mapa salvo, apague-o e monte de novo.
+
 ## Evolução do processo (visão do acompanhamento)
 No prontuário, clique em **📈 Evolução do processo** (ou em **📈 Preparar** na tela da sessão). A página reúne só os **seus** registros e mapas, mais as escalas e o humor do paciente — só você vê.
 - **Preparar a próxima sessão:** combinados e pontos de atenção do último mapa, variação das escalas (PHQ-9, GAD-7) desde a aplicação anterior, check-ins de humor desde a última sessão e objetivos em andamento.
@@ -38,6 +49,7 @@ No prontuário, clique em **📈 Evolução do processo** (ou em **📈 Preparar
 - **Temas recorrentes:** itens que se repetem nos mapas de sessão (precisa de pelo menos 2 mapas), com cor do ramo, em quantas sessões apareceram e se estavam na última.
 - **Linha do tempo:** sessões (preenchidas quando têm mapa — clique para abrir), escalas e humor no mesmo eixo de datas. Passe o mouse para ver detalhes.
 - **Panorama do processo (IA):** com a autorização de IA do paciente e pelo menos 2 registros, a IA resume o percurso dos últimos 12 registros: temas e tendência, padrões situação → emoção → comportamento, mudanças relatadas, o que está em aberto e o que retomar. O texto vai sem nome, CPF, telefone e com nomes de terceiros trocados. Não é diagnóstico: revise. Pode atualizar ou apagar.
+- **🔎 Pergunte ao prontuário (IA):** no topo da página, faça uma pergunta sobre o acompanhamento (ex.: "Quando o sono apareceu pela primeira vez?"). A IA responde só com o que está nos seus últimos 40 registros, citando as datas e os trechos — clique na data para abrir o registro. Se não estiver escrito, ela diz que não encontrou. Precisa da autorização de IA do paciente; o texto vai sem identificação e a resposta não fica guardada.
 
 ## IA na sessão
 Grava a sessão (com autorização do paciente), transcreve e escreve um **rascunho** da evolução para você revisar.

@@ -500,25 +500,28 @@ r.get('/:id/registros/:rid/mapa', async (req, res, next) => {
   if (!p) return next();
   const rec = await Rec.get(int(req.params.rid), p.id, req.user.id); if (!rec) return next();
   const saved = await SMap.get(rec.id, req.user.id);
-  const draft = req.query.novo === 'manual' ? SMap.blank(rec.demand ? rec.demand.slice(0, 60) : '') : null;
+  const pref = SMap.modelOf(req.query.modelo || (await SMap.lastModel(req.user.id)));
+  const draft = req.query.novo === 'manual' ? SMap.blank(rec.demand ? rec.demand.slice(0, 60) : '', pref) : null;
   const consent = await SessionAI.consentOf(p);
   const map = saved || draft;
-  const types = SMap.TYPES.map(([k, l, c]) => ({ k, l, c }));
+  const types = SMap.typesOf(map?.model);
+  const modelSel = html`<label class="fld mm-model"><span>Abordagem do mapa</span><select name="modelo">${Object.entries(SMap.MODELS).map(([k, m]) => html`<option value="${k}" ${k === pref ? raw('selected') : ''}>${m.label}</option>`)}</select></label>`;
   send(res, page(req, {
     title: 'Mapa da sessão', active: 'pacientes', live: 'sessao',
     body: html`<header class="ph"><div><p class="eyebrow"><a href="/pacientes/${p.id}?aba=prontuario">Prontuário · ${nm(p)}</a></p><h1>Mapa da sessão de ${brDate(rec.record_date)}</h1>
         <p class="muted">Organiza o registro em ramos para ver a sessão de relance. Só você vê, como o restante do seu prontuário.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/pacientes/${p.id}/registros/${rec.id}">Ver o registro</a></div></header>
     ${!map ? html`<section class="card mm-start"><h2>Como montar o mapa?</h2>
+        <p class="muted small">Escolha a abordagem: cada uma tem os seus ramos (ex.: TCC com situação, pensamentos automáticos, crenças e reações físicas; ACT com valores, fusão, esquiva e ação comprometida).</p>
         <div class="mm-opts">
           <form method="post" action="/pacientes/${p.id}/registros/${rec.id}/mapa/gerar" class="mm-opt" data-busy="Montando o mapa… leva alguns segundos">
-            <b>✨ Montar com IA a partir do registro</b><span class="muted small">A IA organiza só o que você escreveu, sem diagnosticar. O texto vai sem nome, CPF e telefone, e com os nomes de outras pessoas trocados. Você revisa antes de salvar.</span>
+            <b>✨ Montar com IA a partir do registro</b>${modelSel}<span class="muted small">A IA organiza só o que você escreveu, sem diagnosticar. O texto vai sem nome, CPF e telefone, e com os nomes de outras pessoas trocados. Você revisa antes de salvar.</span>
             ${consent.ok ? html`<button class="btn">Montar com IA</button>` : html`<p class="flash warn small">Precisa da autorização do paciente para uso de IA (termo de gravação/IA, na aba Termos). Enquanto isso, monte à mão.</p>`}</form>
-          <a class="mm-opt" href="?novo=manual"><b>✍️ Montar à mão</b><span class="muted small">Começa com os ramos em branco: queixas, emoções, pensamentos, comportamentos, relações, recursos, intervenções, combinados e pontos de atenção.</span><span class="btn ghost">Começar</span></a>
+          <form method="get" class="mm-opt"><input type="hidden" name="novo" value="manual"><b>✍️ Montar à mão</b>${modelSel}<span class="muted small">Começa com os ramos da abordagem em branco para você preencher.</span><button class="btn ghost">Começar</button></form>
         </div></section>`
       : html`<form method="post" action="/pacientes/${p.id}/registros/${rec.id}/mapa" class="mm" data-mm>
         <input type="hidden" name="map" data-mm-out>
-        <div class="mm-tools"><span class="muted small">${saved ? `${saved.source === 'ia' ? 'Montado com IA e revisado por você' : 'Montado por você'} · salvo ${brDateTime(saved.updated_at)}` : 'Ainda não salvo'}</span>
+        <div class="mm-tools"><span class="muted small"><b>${SMap.MODELS[map.model].label}</b> · ${saved ? `${saved.source === 'ia' ? 'Montado com IA e revisado por você' : 'Montado por você'} · salvo ${brDateTime(saved.updated_at)}` : 'Ainda não salvo'}</span>
           <span class="mm-acts"><button type="button" class="btn ghost btn-sm" data-mm-png>Baixar imagem</button><button type="button" class="btn ghost btn-sm" data-mm-print>Imprimir</button><button class="btn btn-sm">Salvar no prontuário</button></span></div>
         <div class="mm-grid">
           <div class="mm-canvas card"><svg data-mm-svg role="img" aria-label="Mapa mental da sessão" xmlns="http://www.w3.org/2000/svg"></svg><p class="muted small mm-hint">Passe o mouse (ou toque) num item para ver o trecho do registro de onde ele veio.</p></div>
@@ -526,7 +529,7 @@ r.get('/:id/registros/:rid/mapa', async (req, res, next) => {
         </div>
         <script type="application/json" data-mm-data>${raw(JSON.stringify({ map, types }).replace(/</g, '\\u003c'))}</script>
       </form>
-      ${saved ? html`<form method="post" action="/pacientes/${p.id}/registros/${rec.id}/mapa/apagar" data-confirm="Apagar este mapa?" class="mm-del"><button class="btn ghost danger-text btn-sm">Apagar o mapa</button></form>` : ''}`}
+      ${saved ? html`<form method="post" action="/pacientes/${p.id}/registros/${rec.id}/mapa/apagar" data-confirm="Apagar este mapa?" class="mm-del"><button class="btn ghost danger-text btn-sm">Apagar o mapa</button> <small class="muted">Para usar outra abordagem, apague e monte de novo.</small></form>` : ''}`}
     <script src="/static/mindmap.js" defer></script>`,
   }));
 });
@@ -548,7 +551,7 @@ r.post('/:id/registros/:rid/mapa/:acao', async (req, res, next) => {
   if (req.params.acao === 'apagar') { await SMap.remove(rec.id, req.user.id); await audit(req, 'prontuario-mapa-apagar', `record:${rec.id}`); return res.flash('Mapa apagado.').redirect(back); }
   if (req.params.acao !== 'gerar') return next();
   if (!(await SessionAI.consentOf(p)).ok) return res.flash('Falta a autorização do paciente para uso de IA.', 'err').redirect(back);
-  const r2 = await SMap.generate(rec, p, req.user.id);
+  const r2 = await SMap.generate(rec, p, req.user.id, req.body.modelo);
   if (!r2.ok) return res.flash(r2.error, 'err').redirect(back);
   await SMap.save({ id: rec.id, patient_id: p.id }, req.user.id, r2.map, 'ia');
   await audit(req, 'prontuario-mapa-ia', `record:${rec.id}`);
@@ -556,26 +559,37 @@ r.post('/:id/registros/:rid/mapa/:acao', async (req, res, next) => {
 });
 
 // ---------- evolução do paciente (temas, objetivos, linha do tempo, preparar sessão, panorama com IA) ----------
-r.get('/:id/evolucao', async (req, res, next) => {
-  const p = await one('SELECT * FROM patients WHERE id = ?', [int(req.params.id)]);
-  if (!p) return next();
+async function evolRender(req, res, p, ask = null) {
   const d = await Evol.data(p, req.user.id);
   const consent = await SessionAI.consentOf(p);
-  await audit(req, 'prontuario-evolucao', `patient:${p.id}`);
   send(res, page(req, {
     title: `Evolução · ${nm(p)}`, active: 'pacientes', live: 'sessao',
     body: html`<header class="ph"><div><p class="eyebrow"><a href="/pacientes/${p.id}?aba=prontuario">Prontuário · ${nm(p)}</a></p><h1>Evolução do processo</h1>
         <p class="muted">Só com os seus registros, mapas, as escalas e o humor do paciente. Só você vê.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/pacientes/${p.id}?aba=prontuario">Prontuário</a><a class="btn" href="/pacientes/${p.id}/sessao">Nova sessão</a></div></header>
-    ${evolPage(p, d, { consent, base: `/pacientes/${p.id}/evolucao` })}
+    ${evolPage(p, d, { consent, base: `/pacientes/${p.id}/evolucao`, ask })}
     <script src="/static/mindmap.js" defer></script>`,
   }));
+}
+r.get('/:id/evolucao', async (req, res, next) => {
+  const p = await one('SELECT * FROM patients WHERE id = ?', [int(req.params.id)]);
+  if (!p) return next();
+  await audit(req, 'prontuario-evolucao', `patient:${p.id}`);
+  return evolRender(req, res, p);
 });
 r.post('/:id/evolucao/:a', async (req, res, next) => {
   const p = await one('SELECT * FROM patients WHERE id = ?', [int(req.params.id)]);
   if (!p) return next();
   const back = `/pacientes/${p.id}/evolucao`;
   try {
+    if (req.params.a === 'perguntar') {
+      const qn = String(req.body.pergunta || '').trim().slice(0, 400);
+      if (qn.length < 5) throw new Error('Escreva a pergunta.');
+      if (!(await SessionAI.consentOf(p)).ok) throw new Error('Falta a autorização do paciente para uso de IA.');
+      const r2 = await Evol.ask(p, req.user.id, qn);
+      await audit(req, 'prontuario-pergunta-ia', `patient:${p.id}`);
+      return evolRender(req, res, p, { q: qn, ...r2 });
+    }
     if (req.params.a === 'objetivos') { await Evol.addGoal(p.id, req.user.id, req.body.title); res.flash('Objetivo adicionado.'); return res.redirect(back); }
     if (req.params.a === 'panorama') {
       if (!(await SessionAI.consentOf(p)).ok) throw new Error('Falta a autorização do paciente para uso de IA.');

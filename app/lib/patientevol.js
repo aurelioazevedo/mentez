@@ -134,3 +134,32 @@ export async function generateOverview(p, aid) {
   return { ok: true };
 }
 export async function removeOverview(pid, aid) { await migrate(); await q('DELETE FROM patient_overview WHERE patient_id = ? AND author_id = ?', [pid, aid]); }
+
+// ---------- “Pergunte ao prontuário”: resposta só a partir dos registros do profissional, com datas e trechos ----------
+const ASK = `Você ajuda uma(um) psicóloga(o) no Brasil a consultar os PRÓPRIOS registros de sessão de um paciente.
+Você recebe os registros (com datas, sem identificação) e uma pergunta. Responda SOMENTE com o que está escrito nos registros.
+Regras:
+- Se a resposta não estiver nos registros, diga exatamente: "Não encontrei isso nos seus registros." e deixe as fontes vazias.
+- Nunca invente, não diagnostique, não sugira CID, hipótese diagnóstica, medicação ou conduta clínica.
+- Cite as datas (dd/mm/aaaa) em que a informação aparece. Refira-se ao paciente como {paciente}; mantenha “Pessoa 1”, “Pessoa 2”… como estão.
+- Resposta curta e objetiva (até 6 frases), em português do Brasil.
+Responda só com um JSON válido: {"resposta": "...", "fontes": [{"data": "dd/mm/aaaa", "trecho": "citação curta e literal do registro"}]} (no máximo 6 fontes).`;
+export async function ask(p, aid, question) {
+  const recs = (await Rec.forPatient(p.id, aid, { asc: true })).filter((r) => r.kind === 'evolucao' || r.kind === 'anamnese').slice(-40);
+  if (!recs.length) return { ok: false, error: 'Ainda não há registros seus deste paciente para consultar.' };
+  const br = (d) => ymd(d).split('-').reverse().join('/');
+  const text = recs.map((r) => `### ${br(r.record_date)} (${r.kind === 'anamnese' ? 'anamnese' : 'sessão'})\n${r.demand ? `Demanda: ${r.demand}\n` : ''}${String(r.text || '').slice(0, 3000)}`).join('\n\n');
+  const masked = SMap.maskPeople(PsyDocs.pseudonymize(`${text}\n\n@@PERGUNTA@@ ${question}`, p));
+  const [body, qMasked] = masked.text.split('@@PERGUNTA@@');
+  const doc = await PsyDocs.aiConfig(); const k = await PsyDocs.aiKeyFor(doc, aid);
+  if (k.error) return { ok: false, error: k.error };
+  const w = await PsyDocs.aiWrite(k, ASK, `Registros (sem identificação), do mais antigo ao mais recente:\n"""\n${body.slice(-80000)}\n"""\n\nPergunta: ${String(qMasked || '').trim()}`, { effort: 'low' });
+  if (w.model) await PsyDocs.logUse(aid, k, 'pergunta', w.model, w.inTok, w.outTok, w.cost);
+  if (!w.ok) return { ok: false, error: w.refusal ? 'A IA não conseguiu responder a esta pergunta.' : w.error };
+  let j; try { j = JSON.parse(w.text.slice(w.text.indexOf('{'), w.text.lastIndexOf('}') + 1)); } catch { j = { resposta: w.text, fontes: [] }; }
+  const first = String(p.social_name || p.name || 'paciente').trim().split(/\s+/)[0];
+  const un = (s) => { let t = String(s || ''); for (const [tag, nm] of masked.back.sort((a, b) => b[0].length - a[0].length)) t = t.split(tag).join(nm); return t.replace(/\{paciente\}/g, first).slice(0, 1500); };
+  const byDate = new Map(recs.map((r) => [br(r.record_date), r.id]));
+  const fontes = (Array.isArray(j.fontes) ? j.fontes.slice(0, 6) : []).map((f) => ({ data: String(f.data || ''), trecho: un(f.trecho).slice(0, 400), recordId: byDate.get(String(f.data || '')) || null }));
+  return { ok: true, resposta: un(j.resposta), fontes, n: recs.length };
+}

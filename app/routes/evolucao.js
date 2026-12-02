@@ -44,10 +44,21 @@ function timelineSvg(d) {
   return `<svg viewBox="0 0 ${W} ${H}" class="ev-svg" role="img" aria-label="Linha do tempo de sessões, escalas e humor" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 }
 
-export function evolPage(p, d, { consent, base }) {
+export function evolPage(p, d, { consent, base, ask = null }) {
   const pr = d.prep; const ov = d.overview;
   const insts = [...new Set(d.scales.map((s) => s.inst))];
+  const SUG = ['Quando o sono apareceu pela primeira vez?', 'O que já foi combinado sobre a ansiedade?', 'O que mudou desde o início do acompanhamento?', 'Quais pessoas aparecem com mais frequência?'];
   return html`
+  <section class="card ev-ask" id="perguntar"><header class="ev-h"><h2>🔎 Pergunte ao prontuário <small class="muted">(IA)</small></h2><small class="muted">Responde só com o que está nos seus registros, com as datas</small></header>
+    ${consent.ok ? html`<form method="post" action="${base}/perguntar" class="ev-askf" data-busy="Procurando nos registros…"><input name="pergunta" maxlength="400" required placeholder="Ex.: Quando o paciente falou do pai pela última vez?" value="${ask?.q || ''}"><button class="btn">Perguntar</button></form>
+      ${!ask ? html`<p class="ev-sug">${SUG.map((x) => html`<button type="button" class="chip" data-ask="${x}">${x}</button>`)}</p>` : ''}`
+    : html`<p class="flash warn small">Precisa da autorização do paciente para uso de IA (aba Termos).</p>`}
+    ${ask ? (ask.ok ? html`<div class="ev-ans"><p>${ask.resposta}</p>
+        ${ask.fontes.length ? html`<ul class="ev-src">${ask.fontes.map((f) => html`<li>${f.recordId ? html`<a href="/pacientes/${p.id}/registros/${f.recordId}">${f.data}</a>` : html`<b>${f.data}</b>`} <q>${f.trecho}</q></li>`)}</ul>` : ''}
+        <p class="muted small">Consultou ${ask.n} registro(s). A resposta não fica guardada. Confira nos registros antes de usar: a IA pode errar.</p></div>`
+      : html`<p class="flash err small">${ask.error}</p>`) : ''}
+  </section>
+
   <section class="card ev-prep" id="preparar"><header class="ev-h"><h2>Preparar a próxima sessão</h2>${pr.last ? html`<small class="muted">Último registro: ${brDate(pr.last.date)}${pr.last.demand ? ` · ${pr.last.demand.slice(0, 90)}` : ''}</small>` : ''}</header>
     <div class="ev-prep-g">
       <div><h3>Combinados da última sessão</h3>${pr.combinados.length ? html`<ul>${pr.combinados.map((t) => html`<li>${t}</li>`)}</ul>` : html`<p class="muted small">${pr.lastMapDate ? 'Nenhum combinado no último mapa.' : 'Monte o mapa da última sessão para ver os combinados aqui.'}</p>`}</div>
