@@ -4,7 +4,7 @@ resumo: Cadastro, abas da ficha, responsável, convênio, WhatsApp e acesso ao p
 icone: users
 ordem: 4
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-03
 palavras: paciente, cadastro, ficha, cpf, nome social, responsável, menor, particular, convênio, carteirinha, whatsapp, autorizar mensagens, dados, arquivar
 ---
 # Pacientes e ficha do paciente
@@ -16,6 +16,9 @@ palavras: paciente, cadastro, ficha, cpf, nome social, responsável, menor, part
 4. Marque se o paciente **autoriza receber mensagens** no WhatsApp (sem isso, não saem lembretes).
 5. Para menores, cadastre o responsável.
 Novos contatos marcados pelo Zelo ou pelo agendamento on-line entram com cadastro básico: complete os dados depois.
+
+## Importar de outro sistema
+Muitos pacientes de uma vez? Use **Configurações → Importar dados** ([abrir](/configuracoes/importar)) com a planilha exportada do sistema antigo. Veja [Importar pacientes e profissionais](/ajuda/importar-dados).
 
 ## Abas da ficha
 - **Prontuário**: linha do tempo de evoluções, anamnese e documentos. Cada evolução é visível só para quem escreveu.

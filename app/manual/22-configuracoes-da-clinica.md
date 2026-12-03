@@ -4,7 +4,7 @@ resumo: Identidade, plano e assinatura, domínio próprio, Google Agenda, locaç
 icone: settings
 ordem: 22
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-03
 palavras: configurações, identidade, logo, cores, plano, assinatura, fatura, mudar plano, cancelar, domínio, google agenda, locação, aluguel de sala, monitoramento, dados de exemplo, demonstração
 ---
 # Configurações da clínica
@@ -22,6 +22,9 @@ Tudo fica na **engrenagem** do topo ([Configurações](/configuracoes)), com a s
 
 ## Google Agenda
 [Abrir](/configuracoes/google): sincronização com a agenda Google de cada profissional.
+
+## Importar dados
+[Abrir](/configuracoes/importar): pacientes e profissionais de outro sistema por planilha (Excel ou CSV), com prévia e sem duplicar cadastros. Veja [Importar pacientes e profissionais](/ajuda/importar-dados).
 
 ## Locação de espaços
 [Abrir](/configuracoes/locacao): aluguel de consultórios e salas por hora, período, diária ou plano mensal, integrado ao financeiro. Depois de ligado, aparece o menu **Locação**.

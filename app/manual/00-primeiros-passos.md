@@ -4,7 +4,7 @@ resumo: O que configurar no primeiro dia para a clínica funcionar redondo: iden
 icone: rocket
 ordem: 0
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-03
 palavras: começar, configurar, primeiro acesso, primeiro login, implantação, onboarding, checklist
 ---
 # Primeiros passos
@@ -41,7 +41,7 @@ Veja o passo a passo completo em [Zelo, o atendente virtual](/ajuda/zelo).
 
 ## 6. Pacientes
 - Cadastre em **Pacientes → + Novo paciente** ou direto na agenda, ao marcar a sessão.
-- Tem uma planilha de outro sistema? Abra um chamado em [Suporte](/suporte) para importar.
+- Tem uma planilha de outro sistema? Use **Configurações → Importar dados** ([abrir](/configuracoes/importar)) para trazer pacientes e equipe de uma vez.
 
 ## 7. Recomendados para a primeira semana
 - [Agendamento online](/configuracoes/agendamento-online): página para o paciente marcar sozinho.

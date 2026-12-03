@@ -134,6 +134,7 @@ export async function statusItems({ master = false } = {}) {
     { key: 'documentos', href: '/configuracoes/documentos', title: 'Documentos psicológicos', desc: 'Modelos de declaração, atestado, relatório, laudo e parecer (Res. CFP 06/2019), emitidos com assinatura eletrônica e código de verificação.', status: ['confirmada', '5 modelos editáveis'] },
     { key: 'termos', href: '/configuracoes/termos', title: 'Termos e documentos', desc: 'Termo de consentimento, contrato terapêutico e autorização de gravação/IA que o paciente aceita por link.', status: ['confirmada', 'Modelos editáveis · aceite com data, hora e IP'] },
     { key: 'formularios', href: '/configuracoes/formularios', title: 'Formulários de primeira consulta', desc: 'Pré-anamnese que o paciente responde antes da 1ª sessão (adulto, criança e casal), enviada pelo Zelo ou pela ficha.', status: ['confirmada', 'Adulto, criança e casal · respostas cifradas'] },
+    { key: 'importar', href: '/configuracoes/importar', title: 'Importar dados', desc: 'Pacientes e profissionais de outro sistema por planilha (Excel ou CSV), com prévia, sem duplicar quem já está cadastrado.', status: ['confirmada', 'Excel (.xlsx) ou CSV'] },
     { key: 'privacidade', href: '/configuracoes/privacidade', title: 'Privacidade e LGPD', desc: 'Prazo de guarda do prontuário, limpeza automática de contatos antigos do CRM e anonimização.', status: ['confirmada', 'Prontuário: mínimo 5 anos (CFP)'] },
     {
       key: 'acessos', href: '/configuracoes/acessos', title: 'Registro de acessos',
