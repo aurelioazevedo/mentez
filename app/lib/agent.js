@@ -1215,6 +1215,7 @@ async function smartConverse(c, conv, history, dryRun, forceSecondary = false) {
         if (!(account || outage)) throw rateErr || e;
       } else if (!transient(e)) throw rateErr || e;
       if (i < slots.length - 1) console.error(`agent: ${Slot.describe(x)} indisponível, usando ${Slot.describe(slots[i + 1])} —`, e.message);
+      else if (i > 0) console.error(`agent: reserva ${Slot.describe(x)} também falhou —`, e.message);
     }
   }
   throw rateErr || lastErr;
