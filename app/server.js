@@ -95,6 +95,8 @@ import * as BemBlog from './lib/bemblog.js';
 import * as BemAudio from './lib/bemaudio.js';
 import * as Agent from './lib/agent.js';
 import { router as bemRouter } from './routes/bem.js';
+import { router as mzBlogRouter } from './routes/mentezblog.js';
+import { isSiteHost as isMentezSite } from './lib/bemblog.js';
 import { admin as bemAdmin } from './routes/bemadmin.js';
 import * as SitePub from './routes/sitepub.js';
 import { admin as siteAdmin } from './routes/siteadmin.js';
@@ -143,7 +145,7 @@ app.get('/_mentez/tls', (req, res, next) => {
     return fetch(`${process.env.MENTEZ_DEV_INTERNAL || 'http://app-dev:3000'}/_mentez/tls?domain=${encodeURIComponent(dom)}`, { signal: AbortSignal.timeout(5000) })
       .then((r) => res.sendStatus(r.ok ? 200 : 404), () => res.sendStatus(404));
   }
-  Tenancy.allowCertificate(req.query.domain).then(async (ok) => res.sendStatus(ok || Dir.isHost(req.query.domain) || await Sites.allowCertificate(req.query.domain) ? 200 : 404), () => res.sendStatus(404));
+  Tenancy.allowCertificate(req.query.domain).then(async (ok) => res.sendStatus(ok || Dir.isHost(req.query.domain) || isMentezSite(req.query.domain) || await Sites.allowCertificate(req.query.domain) ? 200 : 404), () => res.sendStatus(404));
 });
 app.get('/_mentez/saude', (_req, res) => res.json({ ok: true })); // verificação do contêiner
 // WhatsApp da Mentez (instância da plataforma): mensagens recebidas → conversas no Painel. Só pela rede interna.
@@ -163,6 +165,8 @@ app.use((req, res, next) => {
   req.mzSlug = m[1]; req.url = m[2];
   next();
 });
+// Blog da Mentez (mentez.com.br/blog; o resto do site institucional é estático, servido pelo Caddy)
+app.use((req, res, next) => (Tenancy.multi() && isMentezSite(req.hostname) ? mzBlogRouter(req, res, next) : next()));
 // Bem-Estar Mental (bemestarmental.com.br): diretório de psicólogos
 app.use((req, res, next) => (Tenancy.multi() && Dir.isHost(req.hostname) ? bemRouter(req, res, next) : next()));
 // Sites das clínicas (Marketing → Site): <nome>.bemestarmental.com.br ou domínio próprio do site

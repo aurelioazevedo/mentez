@@ -8,6 +8,10 @@ import * as Agent from './agent.js';
 import { slugify, TEMAS as DIR_TEMAS } from './directory.js';
 import { risks } from './mktai.js';
 
+// Site institucional da Mentez (mentez.com.br): os artigos para profissionais moram em /blog de lá
+export const siteHosts = () => new Set(String(process.env.MENTEZ_SITE_HOSTS ?? 'mentez.com.br').toLowerCase().split(/[\s,]+/).filter(Boolean));
+export const isSiteHost = (h) => siteHosts().has(String(h || '').toLowerCase().replace(/:\d+$/, ''));
+export const mentezSite = () => `https://${[...siteHosts()][0] || 'mentez.com.br'}`;
 export const TEMAS_PAC = { geral: 'Saúde mental', terapia: 'Terapia e psicologia', ...DIR_TEMAS };
 // Blog para profissionais (atrai psicólogos pelo Google e leva à Mentez)
 export const TEMAS_PRO = { gestao: 'Gestão do consultório', marketing: 'Marketing ético', etica: 'Ética, CFP e LGPD', online: 'Atendimento on-line', financas: 'Finanças do psicólogo', carreira: 'Carreira e prática clínica' };

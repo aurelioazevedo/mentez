@@ -202,7 +202,7 @@ export function mount(handle, { need, layout, log }) {
       <header class="ph"><div><p class="eyebrow"><a href="${P}">Blog</a></p><h1>${p.title}</h1>
         <p class="muted"><span class="badge b-${BADGE[p.status]}">${Blog.ST[p.status]}</span> ${p.status === 'fila' ? `· publica ${when(p.publish_at)}` : ''}${p.status === 'publicado' ? `· publicado ${when(p.published_at)}` : ''}
           ${words ? ` · ${num(words)} palavras` : ''}${Number(p.cost) ? ` · ${usd(p.cost)} (${num(p.in_tok)} + ${num(p.out_tok)} tokens${p.model ? `, ${p.model}` : ''})` : ''}</p></div>
-        <div class="ph-actions">${live ? html`<a class="btn ghost" href="${portal()}/blog/${p.slug}" target="_blank" rel="noopener">Ver no site</a>` : ''}</div></header>
+        <div class="ph-actions">${live ? html`<a class="btn ghost" href="${p.audience === 'profissional' ? Blog.mentezSite() : portal()}/blog/${p.slug}" target="_blank" rel="noopener">Ver no site</a>` : ''}</div></header>
       ${p.error ? html`<p class="flash err">${p.error}</p>` : ''}${p.risks ? html`<p class="flash err">Atenção ao revisar: ${p.risks}</p>` : ''}
       <div class="actions">
         ${['revisao', 'erro'].includes(p.status) && p.body ? html`<form method="post" action="${P}/${p.id}/aprovar"><button class="btn">Aprovar e agendar</button></form>` : ''}

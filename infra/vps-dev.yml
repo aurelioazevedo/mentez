@@ -18,9 +18,12 @@ services:
       MENTEZ_INTERNAL_URL: http://app-dev:3000
       MENTEZ_FILES_DIR: /data/files
       MENTEZ_BEM_HOSTS: bem.dev.mentez.com.br # Bem-Estar Mental no ambiente de testes
+      MENTEZ_SITE_HOSTS: site.dev.mentez.com.br # site da Mentez (blog e páginas estáticas) no ambiente de testes
+      MENTEZ_SITE_DIR: /srv/mentez
       MENTEZ_TTS_URL: http://tts-dev:8000 # serviço de voz próprio dos testes (só vozes Piper; as Kokoro ficam na produção)
     volumes:
       - /opt/mentez-dev/files:/data/files:ro
+      - /opt/mentez-dev/src/infra/site/mentez:/srv/mentez:ro
     networks: [default, prod]
     mem_limit: 768m
     depends_on:

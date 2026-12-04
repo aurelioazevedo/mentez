@@ -275,9 +275,11 @@ router.get('/', async (req, res, next) => {
 const COVERS = ['#03756F,#047A74', '#5B3FCF,#7356E0', '#1E3663,#3A5A99', '#9E3A60,#B54B72', '#8A4F0E,#A35E15', '#1F6E45,#2A8452']; // texto branco com contraste ≥ 4,5:1
 const coverOf = (tema) => COVERS[[...String(tema)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COVERS.length];
 const dateBR = (d) => new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
-const postCard = (p) => html`<article class="post"><a class="post__cover${p.img ? ' post__cover--img' : ''}" href="/blog/${p.slug}" style="--g:${coverOf(p.tema)}" tabindex="-1" aria-hidden="true">${p.img ? html`<img class="post__img" src="/blog/img/${p.id}-s.webp?v=${p.img.v}" alt="" width="480" height="${Math.round(480 * p.img.h / p.img.w)}" loading="lazy" decoding="async">` : ''}<span>${Blog.TEMAS[p.tema] || ''}</span></a>
-  <div class="post__body"><p class="post__meta"><a href="/blog/tema/${p.tema}">${Blog.TEMAS[p.tema] || ''}</a>${p.len ? ` · ${Math.max(1, Math.round(p.len / 1150))} min de leitura` : ''}</p>
-  <h3><a href="/blog/${p.slug}">${p.title}</a></h3>${p.excerpt ? html`<p>${p.excerpt}</p>` : ''}</div></article>`;
+// artigos para profissionais moram no site da Mentez (mentez.com.br/blog)
+const postHref = (p) => (p.audience === 'profissional' ? `${Blog.mentezSite()}/blog/${p.slug}` : `/blog/${p.slug}`);
+const postCard = (p) => html`<article class="post"><a class="post__cover${p.img ? ' post__cover--img' : ''}" href="${postHref(p)}" style="--g:${coverOf(p.tema)}" tabindex="-1" aria-hidden="true">${p.img ? html`<img class="post__img" src="/blog/img/${p.id}-s.webp?v=${p.img.v}" alt="" width="480" height="${Math.round(480 * p.img.h / p.img.w)}" loading="lazy" decoding="async">` : ''}<span>${Blog.TEMAS[p.tema] || ''}</span></a>
+  <div class="post__body"><p class="post__meta"><a href="${p.audience === 'profissional' ? `${Blog.mentezSite()}/blog/tema/${p.tema}` : `/blog/tema/${p.tema}`}">${Blog.TEMAS[p.tema] || ''}</a>${p.len ? ` · ${Math.max(1, Math.round(p.len / 1150))} min de leitura` : ''}</p>
+  <h3><a href="${postHref(p)}">${p.title}</a></h3>${p.excerpt ? html`<p>${p.excerpt}</p>` : ''}</div></article>`;
 // junta a foto (se houver) a cada artigo da lista
 async function withImgs(posts) { const m = await BI.infoMany(posts.map((p) => p.id).filter(Boolean)).catch(() => new Map()); for (const p of posts) p.img = m.get(p.id) || null; return posts; }
 const PER_PAGE = 12;
@@ -299,10 +301,11 @@ async function blogList(req, res, tema, audience = null) {
   return shell(req, { title: `${tema ? `${label} · Blog` : 'Blog'} | ${B}${page > 1 ? ` · página ${page}` : ''}`, desc: tema ? `Artigos sobre ${label.toLowerCase()} para entender o que você sente e saber quando procurar um psicólogo.` : 'Artigos sobre saúde mental, terapia e bem-estar, escritos para quem busca informação confiável e acolhedora.', body, active: 'blog', canonical: `${base}${page > 1 ? `?pagina=${page}` : ''}` });
 }
 router.get('/blog', async (req, res, next) => { try { const s = await blogList(req, res, null); return s ? send(res, s) : next(); } catch (e) { next(e); } });
-router.get('/blog/profissionais', async (req, res, next) => { try { const s = await blogList(req, res, null, 'profissional'); return s ? send(res, s) : next(); } catch (e) { next(e); } });
-router.get('/blog/tema/:tema', async (req, res, next) => { try { if (!Blog.TEMAS[req.params.tema]) return next(); const s = await blogList(req, res, req.params.tema); return s ? send(res, s) : next(); } catch (e) { next(e); } });
+// endereços antigos do blog para profissionais: agora no site da Mentez
+router.get('/blog/profissionais', (req, res) => res.redirect(301, `${Blog.mentezSite()}/blog`));
+router.get('/blog/tema/:tema', async (req, res, next) => { try { if (Blog.TEMAS_PRO[req.params.tema]) return res.redirect(301, `${Blog.mentezSite()}/blog/tema/${req.params.tema}`); if (!Blog.TEMAS[req.params.tema]) return next(); const s = await blogList(req, res, req.params.tema); return s ? send(res, s) : next(); } catch (e) { next(e); } });
 // perguntas frequentes do fim do artigo (### pergunta + resposta) para o Google
-function faqOf(body) {
+export function faqOf(body) {
   const m = /^##\s+Perguntas frequentes\s*$([\s\S]*)/im.exec(String(body || '')); if (!m) return [];
   const out = []; let cur = null;
   for (const l of m[1].split('\n')) {
@@ -330,6 +333,7 @@ router.post('/blog/x', express.text({ type: () => true, limit: '1kb' }), (req, r
 router.get('/blog/:slug', async (req, res, next) => {
   try {
     const p = await Blog.bySlug(req.params.slug); if (!p) return next();
+    if (p.audience === 'profissional') return res.redirect(301, `${Blog.mentezSite()}/blog/${p.slug}`);
     const temaDir = Dir.TEMAS[p.tema] ? p.tema : '';
     const [rel, found, img] = await Promise.all([Blog.related(p, 3).then(withImgs), Dir.search({ tema: temaDir, online: true }, { limit: 3 }), BI.infoOf(p.id).catch(() => null)]);
     const credit = BI.creditOf(img);
@@ -406,7 +410,7 @@ router.get('/para-profissionais', async (req, res) => {
       <ul class="ticks"><li>Agenda com lembretes e confirmação pelo WhatsApp</li><li>Agendamento on-line e atendente virtual no WhatsApp</li><li>Teleconsulta própria, sem instalar nada</li><li>Prontuário seguro, documentos e recibos</li><li>Financeiro, Pix e nota fiscal</li><li>Site profissional e landing pages</li></ul>
       <p><a class="btn btn--lg" href="https://mentez.com.br" target="_blank" rel="noopener">Conhecer a Mentez</a></p></div>
       <div class="mentez__card"><b>Com a Mentez no ${B}</b><p>Seu perfil mostra os <b>horários livres de verdade</b> e o botão “Agendar”, que leva direto à sua agenda. É o que mais converte visitas em pacientes.</p></div></div></section>
-    ${proPosts.length ? html`<section class="sec"><div class="wrap"><div class="sec__head"><h2>Do blog para profissionais</h2><a href="/blog/profissionais">Ver todos os artigos</a></div><div class="posts">${proPosts.map(postCard)}</div></div></section>` : ''}
+    ${proPosts.length ? html`<section class="sec"><div class="wrap"><div class="sec__head"><h2>Do blog para profissionais</h2><a href="${Blog.mentezSite()}/blog">Ver todos os artigos</a></div><div class="posts">${proPosts.map(postCard)}</div></div></section>` : ''}
     <section class="sec sec--alt"><div class="wrap faq"><h2>Dúvidas</h2>
       <details><summary>O ${B} cobra comissão das sessões?</summary><p>Não. O paciente agenda e paga direto com você. Os planos de destaque têm valor fixo por mês, sem fidelidade.</p></details>
       <details><summary>Quanto tempo leva para o perfil aparecer?</summary><p>A equipe confere o CRP no cadastro do Conselho em até 2 dias úteis. Depois disso, o perfil aparece na busca com o selo de verificado.</p></details>
@@ -661,8 +665,8 @@ router.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent:
 router.get('/sitemap.xml', async (req, res) => {
   const h = `https://${req.hostname}`;
   const profs = await T.pq("SELECT slug, updated_at, city_slug, online, temas FROM dir_profiles WHERE status = 'ativo'");
-  const urls = new Set(['/', '/psicologos', '/psicologos/online', '/para-profissionais', '/blog', '/blog/profissionais']);
-  const posts = await T.pq("SELECT slug, tema, updated_at FROM bem_posts WHERE status = 'publicado' OR (status = 'fila' AND publish_at <= NOW())").catch(() => []);
+  const urls = new Set(['/', '/psicologos', '/psicologos/online', '/para-profissionais', '/blog']);
+  const posts = await T.pq("SELECT slug, tema, updated_at FROM bem_posts WHERE (status = 'publicado' OR (status = 'fila' AND publish_at <= NOW())) AND audience <> 'profissional'").catch(() => []); // os de profissionais estão no mapa do site da Mentez
   for (const t of new Set(posts.map((x) => x.tema))) urls.add(`/blog/tema/${t}`);
   for (const p of profs) { if (p.city_slug) urls.add(`/psicologos/${p.city_slug}`); for (const t of Dir.list(p.temas)) { if (p.city_slug) urls.add(`/psicologos/${p.city_slug}/${t}`); if (p.online) urls.add(`/psicologos/online/${t}`); } }
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...urls].map((u) => `<url><loc>${h}${u}</loc></url>`).join('')}${profs.map((p) => `<url><loc>${h}/p/${p.slug}</loc><lastmod>${new Date(p.updated_at).toISOString().slice(0, 10)}</lastmod></url>`).join('')}${posts.map((p) => `<url><loc>${h}/blog/${p.slug}</loc><lastmod>${new Date(p.updated_at).toISOString().slice(0, 10)}</lastmod></url>`).join('')}</urlset>`);

@@ -4,8 +4,8 @@ resumo: Seu perfil no diretório bemestarmental.com.br, temas, abordagens, horá
 icone: heart
 ordem: 15
 publico: equipe
-atualizado: 2026-12-01
-palavras: bem-estar mental, portal, diretório, perfil, ser encontrado, temas, abordagens, destaque, bronze, prata, ouro, crp verificado, blog bem-estar
+atualizado: 2026-12-04
+palavras: bem-estar mental, portal, diretório, perfil, ser encontrado, temas, abordagens, destaque, bronze, prata, ouro, crp verificado, blog bem-estar, blog da mentez, artigos para psicólogos, importar artigo
 ---
 # Bem-Estar Mental (portal de psicólogos)
 
@@ -38,3 +38,7 @@ Com o Zelo ligado (e o chat da web ativado), visitantes conversam com ele no seu
 
 ## Estatísticas
 Visualizações, cliques em agendar, WhatsApp e site aparecem na mesma tela.
+
+## Blog do portal e blog da Mentez
+- Os artigos para pacientes ficam no blog do portal ([bemestarmental.com.br/blog](https://bemestarmental.com.br/blog)). Dá para trazê-los para o blog do seu site em Marketing → Site → Blog → **Importar do Bem-Estar Mental**. Veja [Site, blog e landing pages](/ajuda/site-e-landing-pages).
+- Os artigos para psicólogos (gestão, marketing ético, finanças, LGPD, atendimento on-line) ficam no blog da Mentez: [mentez.com.br/blog](https://mentez.com.br/blog). Os endereços antigos no portal levam para lá automaticamente.

@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://mentez.com.br/sitemap.xml
+Sitemap: https://mentez.com.br/blog/sitemap.xml
