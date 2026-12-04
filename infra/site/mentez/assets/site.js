@@ -126,3 +126,35 @@ document.querySelectorAll('[data-year]').forEach((el) => { el.textContent = new 
   const run = () => document.querySelectorAll('a[href*="/criar-conta"]').forEach(add);
   run(); document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href*="/criar-conta"]'); if (a) add(a); }, true);
 })();
+
+// Zelo: história em 5 etapas — a etapa no meio da tela comanda o mascote, o anel e os cartões
+document.querySelectorAll('[data-zs]').forEach((box) => {
+  const sec = box.closest('.zs'); const stage = box.querySelector('.zs-stage'); const inner = box.querySelector('.zs-in');
+  const steps = [...box.querySelectorAll('.zs-step')]; const tabs = [...box.querySelectorAll('[data-go]')]; const count = box.querySelector('.zs-count b');
+  const set = (n) => {
+    stage.dataset.step = n; stage.style.setProperty('--s', n - 1);
+    steps.forEach((s) => s.classList.toggle('on', s.dataset.n === String(n)));
+    tabs.forEach((t) => (t.dataset.go === String(n) ? t.setAttribute('aria-current', 'step') : t.removeAttribute('aria-current')));
+    if (count) count.textContent = String(n).padStart(2, '0');
+  };
+  const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; inner.style.setProperty('--k', Math.min(1, (w - 8) / 560, (h - 8) / 560).toFixed(3)); };
+  fit(); addEventListener('resize', fit, { passive: true });
+  set(1);
+  tabs.forEach((t) => t.addEventListener('click', () => {
+    const s = steps[Number(t.dataset.go) - 1]; if (!s) return;
+    const mobile = !matchMedia('(min-width: 960px)').matches;
+    const y = s.getBoundingClientRect().top + scrollY - (mobile ? 72 + stage.clientHeight - 10 : innerHeight * .3);
+    scrollTo({ top: y, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }));
+  // a etapa “ativa” é a que cruza a linha de leitura (no celular, logo abaixo do palco fixo)
+  const pick = () => {
+    const mobile = !matchMedia('(min-width: 960px)').matches;
+    const line = mobile ? 72 + stage.clientHeight + 40 : innerHeight * .5;
+    let cur = steps[0];
+    for (const s of steps) if (s.getBoundingClientRect().top <= line) cur = s;
+    if (stage.dataset.step !== cur.dataset.n) set(Number(cur.dataset.n));
+  };
+  let raf = 0; addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; pick(); }); }, { passive: true }); pick();
+  // animações contínuas só enquanto a seção está na tela
+  if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => sec.classList.toggle('live', e.isIntersecting)).observe(sec); else sec.classList.add('live');
+});

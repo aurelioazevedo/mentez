@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=7">
+<link rel="stylesheet" href="/assets/site.css?v=8">
 <link rel="preload" as="image" href="/img/agenda.webp">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Mentez","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","url":"https://mentez.com.br","description":"Sistema de gestão para psicólogos e clínicas de psicologia: agenda, prontuário, documentos, financeiro, convênios e atendente de IA no WhatsApp.","offers":{"@type":"Offer","price":"39","priceCurrency":"BRL"}}</script>
 </head>
@@ -113,34 +113,86 @@
 </section>
 
 <!-- ============ ZELO ============ -->
-<section class="pad dark" id="zelo">
-  <div class="wrap zelo">
-    <div class="zelo-txt rv">
+<section class="pad dark zs" id="zelo" aria-labelledby="zs-title">
+  <div class="wrap">
+    <header class="zs-head rv">
       <span class="kick">Conheça o Zelo</span>
-      <h2 class="h-l" style="margin-top:22px">Seu atendente no WhatsApp. <span class="s">Gentil, rápido e com limites.</span></h2>
+      <h2 class="h-l" id="zs-title">Seu atendente no WhatsApp. <span class="s">Gentil, rápido e com limites.</span></h2>
       <p class="lede">O Zelo responde quem chama o consultório a qualquer hora, do jeito que uma boa recepção responderia: mensagens curtas, uma pergunta por vez, sem robô de menu numerado.</p>
-      <ul class="zelo-list">
-        <li><b>Agenda, remarca e cancela</b> direto na sua agenda, dentro das suas regras — inclusive para um familiar.</li>
-        <li><b>Entende mensagem de voz</b> — o paciente fala, o Zelo transcreve e responde.</li>
-        <li><b>Confirma pelo lembrete</b> e, se o paciente precisar, oferece novos horários na hora.</li>
-        <li><b>Envia o Pix</b> quando o paciente pergunta quanto deve, com o código e o QR code.</li>
-        <li><b>Lista de espera</b>: avisa quando abre uma vaga e o paciente confirma com um “sim”.</li>
-        <li><b>Sabe a hora de chamar você</b>: assunto clínico, reclamação ou sinal de risco vai para a equipe, e a orientação de emergência (CVV 188 e SAMU 192) aparece na hora.</li>
-      </ul>
-      <p class="zelo-note">Não faz atendimento psicológico, não dá orientação clínica e se apresenta como assistente virtual. Você escolhe o provedor de IA, as permissões e pode assumir a conversa quando quiser.</p>
-    </div>
-    <div class="zelo-phone rv" style="--d:120ms" role="img" aria-label="Exemplo de conversa do Zelo no WhatsApp, com mensagem de voz e envio de Pix">
-      <img class="zelo-face" src="/img/assistente.png" alt="" width="96" height="96">
-      <div class="zchat">
-        <header><i></i><div>Clínica Vida<small>Zelo · digitando…</small></div></header>
-        <div class="msg voice"><span class="pl"></span><span class="wave"></span><em>0:07</em><time>08:14</time></div>
-        <div class="msg me">Oi, Pedro! Entendi: você quer trocar a sessão de amanhã. Tenho quinta às 10h ou sexta às 18h. Qual fica melhor?<time>08:14</time></div>
-        <div class="msg">sexta 18h<time>08:15</time></div>
-        <div class="msg me">Feito! Sexta às 18h com o Dr. Rafael. Quer que eu já envie o Pix da sessão de dezembro?<time>08:15</time></div>
-        <div class="msg">pode mandar<time>08:16</time></div>
-        <div class="msg me pix"><b>Pix · R$ 180,00</b><span>00020126…br.gov.bcb.pix</span><time>08:16</time></div>
+    </header>
+    <div class="zs-story" data-zs>
+      <div class="zs-stage" data-step="1" aria-hidden="true">
+        <div class="zs-in">
+          <div class="zs-glow"></div>
+          <svg class="zs-flow" viewBox="0 0 520 520"><circle cx="260" cy="260" r="214"/><circle class="dash" cx="260" cy="260" r="214"/></svg>
+          <div class="zs-ring">
+            <span class="zs-node" style="--i:0"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></b></span>
+            <span class="zs-node" style="--i:1"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/></svg></b></span>
+            <span class="zs-node" style="--i:2"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></b></span>
+            <span class="zs-node" style="--i:3"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></b></span>
+            <span class="zs-node" style="--i:4"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 11a4 4 0 1 0-8 0"/><circle cx="12" cy="7" r="0"/><path d="M4 21a8 8 0 0 1 16 0"/><circle cx="12" cy="8" r="4"/></svg></b></span>
+          </div>
+          <svg class="zs-bot" viewBox="0 0 240 270">
+            <defs>
+              <linearGradient id="zbH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5EF0E4"/><stop offset=".55" stop-color="#1BC7BC"/><stop offset="1" stop-color="#0B8F8C"/></linearGradient>
+              <linearGradient id="zbB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EAFBFA"/><stop offset="1" stop-color="#9FD9DA"/></linearGradient>
+              <linearGradient id="zbV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#142A57"/><stop offset="1" stop-color="#07173A"/></linearGradient>
+              <linearGradient id="zbP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A08CF2"/><stop offset="1" stop-color="#6A4FD8"/></linearGradient>
+              <radialGradient id="zbE"><stop offset="0" stop-color="#E8FFFD"/><stop offset=".6" stop-color="#7DF5EC"/><stop offset="1" stop-color="#2BD4CA"/></radialGradient>
+            </defs>
+            <ellipse class="zb-shadow" cx="120" cy="258" rx="58" ry="8" fill="#000" opacity=".35"/>
+            <g class="zb-all">
+              <g class="zb-arm-l"><path d="M58 172c-20 6-30 24-26 44 2 9 13 11 18 4l16-28z" fill="url(#zbH)"/><circle cx="36" cy="214" r="12" fill="url(#zbP)"/></g>
+              <g class="zb-arm-r"><path d="M182 172c18-6 30-26 32-46 1-9-9-13-15-6l-26 34z" fill="url(#zbH)"/><circle cx="208" cy="122" r="13" fill="url(#zbP)"/></g>
+              <path d="M70 170c0-14 22-24 50-24s50 10 50 24v40c0 22-22 36-50 36s-50-14-50-36z" fill="url(#zbB)"/>
+              <path d="M82 214c10 10 24 15 38 15s28-5 38-15" fill="none" stroke="#7FC9CB" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+              <path d="M106 198v-20l14 12 14-12v20" fill="none" stroke="url(#zbP)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="104" y="136" width="32" height="18" rx="8" fill="#0B8F8C"/>
+              <g class="zb-head">
+                <g class="zb-ant"><path d="M70 40l-8-22" stroke="#6A4FD8" stroke-width="6" stroke-linecap="round"/><circle class="zb-ant-tip" cx="61" cy="16" r="8" fill="#A08CF2"/><path d="M170 40l8-22" stroke="#6A4FD8" stroke-width="6" stroke-linecap="round"/><circle class="zb-ant-tip" cx="179" cy="16" r="8" fill="#A08CF2"/></g>
+                <rect x="30" y="68" width="24" height="50" rx="12" fill="url(#zbP)"/><rect x="186" y="68" width="24" height="50" rx="12" fill="url(#zbP)"/>
+                <rect x="40" y="30" width="160" height="116" rx="52" fill="url(#zbH)"/>
+                <path d="M60 46c18-12 40-16 60-16" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".45" fill="none"/>
+                <path d="M109 54V41l11 8 11-8v13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="56" y="62" width="128" height="72" rx="34" fill="url(#zbV)"/>
+                <g class="zb-face">
+                  <g class="zb-eyes"><ellipse class="zb-eye" cx="96" cy="94" rx="9" ry="12" fill="url(#zbE)"/><ellipse class="zb-eye" cx="144" cy="94" rx="9" ry="12" fill="url(#zbE)"/></g>
+                  <g class="zb-happy"><path d="M86 98q10-12 20 0M134 98q10-12 20 0" stroke="#7DF5EC" stroke-width="5" stroke-linecap="round" fill="none"/></g>
+                  <path class="zb-mouth" d="M108 114q12 10 24 0" stroke="#7DF5EC" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+                  <ellipse cx="78" cy="114" rx="7" ry="4" fill="#F27BB5" opacity=".55"/><ellipse cx="162" cy="114" rx="7" ry="4" fill="#F27BB5" opacity=".55"/>
+                </g>
+              </g>
+              <g class="zb-fx">
+                <g class="fx-sound"><path d="M222 70q10 14 0 28M232 62q16 22 0 44" stroke="#7DF5EC" stroke-width="4" stroke-linecap="round" fill="none"/></g>
+                <g class="fx-think"><circle cx="196" cy="34" r="5" fill="#C3CDE0"/><circle cx="210" cy="20" r="7" fill="#C3CDE0"/><circle cx="226" cy="6" r="9" fill="#C3CDE0"/></g>
+                <g class="fx-stars"><path d="M210 40l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#FFD66B"/><path d="M28 50l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#FFD66B"/></g>
+                <g class="fx-heart"><path d="M214 40c-6-9-20-5-18 6 1 7 11 13 18 19 7-6 17-12 18-19 2-11-12-15-18-6z" fill="#F27BB5"/></g>
+              </g>
+            </g>
+          </svg>
+          <!-- cartões de cada etapa -->
+          <div class="zc zc-1a"><div class="zc-wa"><span class="pl"></span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><em>0:07</em></div><small>Mensagem de voz · 23:48</small></div>
+          <div class="zc zc-1b"><b>Fora do expediente</b><small>Respondido em segundos</small></div>
+          <div class="zc zc-2a"><small class="lbl">Transcrição</small><p class="typing">“Oi! Queria trocar minha sessão de amanhã, pode ser?”</p></div>
+          <div class="zc zc-2b"><span class="tag">Paciente: Pedro</span><span class="tag v">Pedido: remarcar</span></div>
+          <div class="zc zc-3a"><small class="lbl">Horários livres · sua escala</small><div class="slots"><span>Qua 08:00</span><span class="hit">Qui 10:00</span><span>Qui 15:00</span><span class="off">Sex 09:00</span><span class="hit">Sex 18:00</span><span class="off">Sáb —</span></div></div>
+          <div class="zc zc-4a"><span class="ok">✓</span><div><b>Sessão marcada</b><small>Sex 18:00 · Dr. Rafael</small></div></div>
+          <div class="zc zc-4b"><b>Pix · R$ 180,00</b><small class="mono">00020126…br.gov.bcb.pix</small></div>
+          <div class="zc zc-4c"><span class="tag">Termos enviados</span><span class="tag v">Lembrete agendado</span></div>
+          <div class="zc zc-5a"><span class="bell">🔔</span><div><b>Conversa transferida</b><small>Dra. Ana, alguém precisa de você</small></div></div>
+          <div class="zc zc-5b"><b>Em risco: CVV 188 · SAMU 192</b><small>A orientação aparece na hora</small></div>
+        </div>
       </div>
+      <ol class="zs-steps">
+        <li class="zs-step" data-n="1"><span class="zs-num">01 · Chega</span><h3>O paciente chama a qualquer hora.</h3><p>Texto ou mensagem de voz, de madrugada ou enquanto você está em sessão. O Zelo responde na hora, com mensagens curtas e uma pergunta por vez.</p></li>
+        <li class="zs-step" data-n="2"><span class="zs-num">02 · Entende</span><h3>Entende o que a pessoa precisa.</h3><p>Transcreve o áudio, reconhece se é paciente ou contato novo e identifica o pedido: marcar, remarcar, cancelar ou tirar uma dúvida.</p></li>
+        <li class="zs-step" data-n="3"><span class="zs-num">03 · Consulta</span><h3>Consulta a sua escala de verdade.</h3><p>Oferece dois ou três horários livres, respeitando a duração da sessão, as modalidades e os prazos que você definiu. Nunca inventa horário.</p></li>
+        <li class="zs-step" data-n="4"><span class="zs-num">04 · Resolve</span><h3>Agenda e cuida do resto.</h3><p>Marca na agenda (inclusive para um familiar), envia os termos e a pré-anamnese, confirma pelo lembrete, avisa a lista de espera e manda o Pix quando o paciente pede.</p></li>
+        <li class="zs-step" data-n="5"><span class="zs-num">05 · Chama você</span><h3>Sabe a hora de chamar você.</h3><p>Assunto clínico, reclamação ou sinal de risco vai para a equipe, com aviso no celular. Em risco, a orientação de emergência aparece na hora.</p></li>
+      </ol>
+      <nav class="zs-tabs" aria-label="Etapas do Zelo"><button type="button" data-go="1">Chega</button><button type="button" data-go="2">Entende</button><button type="button" data-go="3">Consulta</button><button type="button" data-go="4">Resolve</button><button type="button" data-go="5">Chama você</button><span class="zs-count"><b>01</b> / 05</span></nav>
     </div>
+    <p class="zelo-note rv">Não faz atendimento psicológico, não dá orientação clínica e se apresenta como assistente virtual. Você escolhe o provedor de IA, as permissões (inclusive valor social) e pode assumir a conversa quando quiser.</p>
   </div>
 </section>
 
@@ -408,6 +460,6 @@
     <div class="legal"><span>© <span data-year>2026</span> Mentez. Feito no Brasil. Fotos: Pexels.</span><span>Em crise? CVV 188 · SAMU 192</span></div>
   </div>
 </footer>
-<script src="/assets/site.js?v=4" defer></script>
+<script src="/assets/site.js?v=5" defer></script>
 </body>
 </html>
