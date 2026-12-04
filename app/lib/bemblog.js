@@ -144,6 +144,17 @@ const LIVE = "status = 'publicado' OR (status = 'fila' AND publish_at <= NOW())"
 export const published = ({ tema = null, limit = 12, offset = 0, audience = 'paciente' } = {}) => T.pq(`SELECT id, slug, title, tema, audience, excerpt, COALESCE(published_at, publish_at) published_at, CHAR_LENGTH(body) len FROM bem_posts
   WHERE (${LIVE}) AND audience = ? ${tema ? 'AND tema = ?' : ''} ORDER BY COALESCE(published_at, publish_at) DESC, id DESC LIMIT ? OFFSET ?`, tema ? [audience, tema, limit, offset] : [audience, limit, offset]);
 export const countPublished = async (tema = null, audience = 'paciente') => Number((await T.pone(`SELECT COUNT(*) n FROM bem_posts WHERE (${LIVE}) AND audience = ? ${tema ? 'AND tema = ?' : ''}`, tema ? [audience, tema] : [audience]))?.n || 0);
+// Para os sites das clínicas: busca nos artigos de pacientes já no ar
+export async function searchLive({ text = '', tema = null, limit = 20, offset = 0 } = {}) {
+  const w = [`(${LIVE})`, "audience = 'paciente'"]; const a = [];
+  if (tema) { w.push('tema = ?'); a.push(tema); }
+  if (text) { w.push('(title LIKE ? OR excerpt LIKE ? OR keyword LIKE ?)'); a.push(`%${text}%`, `%${text}%`, `%${text}%`); }
+  const [rows, n] = await Promise.all([
+    T.pq(`SELECT id, slug, title, tema, excerpt, COALESCE(published_at, publish_at) published_at, CHAR_LENGTH(body) len FROM bem_posts WHERE ${w.join(' AND ')} ORDER BY COALESCE(published_at, publish_at) DESC LIMIT ? OFFSET ?`, [...a, limit, offset]),
+    T.pone(`SELECT COUNT(*) n FROM bem_posts WHERE ${w.join(' AND ')}`, a)]);
+  return { rows, total: Number(n?.n || 0) };
+}
+export const liveById = (id) => T.pone(`SELECT * FROM bem_posts WHERE id = ? AND audience = 'paciente' AND (${LIVE})`, [id]);
 export const bySlug = (slug) => T.pone(`SELECT *, COALESCE(published_at, publish_at) pub FROM bem_posts WHERE slug = ? AND (${LIVE})`, [slug]);
 export const related = (p, n = 3) => T.pq(`SELECT id, slug, title, tema, audience, excerpt FROM bem_posts WHERE (${LIVE}) AND id <> ? AND audience = ? ORDER BY tema = ? DESC, COALESCE(published_at, publish_at) DESC LIMIT ?`, [p.id, p.audience || 'paciente', p.tema, n]);
 export const temasLive = async (audience = 'paciente') => (await T.pq(`SELECT tema, COUNT(*) n FROM bem_posts WHERE (${LIVE}) AND audience = ? GROUP BY tema ORDER BY n DESC`, [audience])).filter((r) => TEMAS[r.tema]);

@@ -4,8 +4,8 @@ resumo: Criar o site da clínica com modelos prontos, blog com IA, landing pages
 icone: globe
 ordem: 14
 publico: equipe
-atualizado: 2026-12-01
-palavras: site, página, layout, modelo, blog, artigo, landing page, formulário, domínio, seo, google, publicar, visitas, teste a/b, material gratuito, evento
+atualizado: 2026-12-04
+palavras: site, página, layout, modelo, blog, artigo, landing page, formulário, domínio, seo, google, publicar, visitas, teste a/b, material gratuito, evento, bem-estar mental, importar artigo, adaptar com ia
 ---
 # Site, blog e landing pages
 
@@ -19,6 +19,12 @@ palavras: site, página, layout, modelo, blog, artigo, landing page, formulário
 ## Blog
 - Escreva ou peça um rascunho à IA; revise antes de publicar.
 - Cada artigo ganha página própria e entra no mapa do site para o Google.
+
+## Importar artigos do Bem-Estar Mental
+- Em Marketing → Site → Blog, clique em **📚 Importar do Bem-Estar Mental**. Busque por palavra ou tema; **Ler** abre o artigo no portal.
+- **✨ Adaptar com IA** (recomendado): a IA reescreve o texto no seu tom, com chamada para agendar. Vira um artigo seu, que conta para o seu site no Google.
+- **Usar como está**: o texto igual ao do portal, com o crédito “Publicado originalmente no portal Bem-Estar Mental”. O Google é avisado de que o original é do portal, então esse artigo não ajuda o seu site nas buscas.
+- Os dois entram como **rascunho**, com foto de capa automática. Revise e publique. Artigos já importados aparecem marcados na lista.
 
 ## Foto de capa grátis
 - O rascunho escrito pela IA e o artigo publicado sem capa recebem uma foto automaticamente, ligada a quem o artigo fala (adolescentes, pais, casal…) e ao tema (ansiedade, luto…), sem repetir fotos já usadas. A escolha automática usa só acervos profissionais (Pexels e Pixabay).

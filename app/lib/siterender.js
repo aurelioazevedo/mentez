@@ -204,7 +204,7 @@ export function render(site, ctx) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 ${desc ? `<meta name="description" content="${esc(desc)}">` : ''}
-${ctx.preview ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${esc(ctx.siteUrl)}/${esc(pg?.path ?? ctx.path ?? '')}">`}
+${ctx.preview ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${esc(pg?.canonical || `${ctx.siteUrl}/${pg?.path ?? ctx.path ?? ''}`)}">`}
 <meta property="og:type" content="${pg?.type || 'website'}"><meta property="og:title" content="${esc(title)}">${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}${ctx.siteUrl ? `<meta property="og:url" content="${esc(ctx.siteUrl)}/${esc(pg?.path ?? ctx.path ?? '')}">` : ''}${(pg?.share || share) ? `<meta property="og:image" content="${esc(pg?.share || share)}"><meta name="twitter:card" content="summary_large_image">` : ''}
 ${site.seo.google && !ctx.preview ? `<meta name="google-site-verification" content="${esc(site.seo.google)}">` : ''}
 <meta name="theme-color" content="${esc(pal.bg)}">
@@ -320,6 +320,7 @@ export function blogPost(p, related, ctx, md, extra = '') {
       <aside class="article__cta"><p><b>Precisa conversar sobre isso?</b> O acompanhamento psicológico ajuda a entender o que você sente e a encontrar caminhos.</p>
         <p class="article__btns">${ctx.bookingOn ? html`<a class="btn" href="/#agendamento">Agendar consulta${ico('arrow', 'i btn__i')}</a>` : ''}${waUrl ? html`<a class="btn btn--ghost" href="${waUrl}" target="_blank" rel="noopener">${ico('wa', 'i btn__i')}Falar no WhatsApp</a>` : ''}</p></aside>
       <p class="article__share"><a href="${share}" target="_blank" rel="noopener">${ico('wa', 'i')}Compartilhar no WhatsApp</a></p>
+      ${p.source_url ? html`<p class="article__note">Publicado originalmente no portal <a href="${p.source_url}" target="_blank" rel="noopener">Bem-Estar Mental</a>.</p>` : ''}
       <p class="article__note">Este conteúdo é informativo e não substitui o atendimento profissional. Em crise ou emergência, ligue 188 (CVV) ou 192 (SAMU).</p>
       ${raw(extra)}
     </div></article>

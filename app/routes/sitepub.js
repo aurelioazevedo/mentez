@@ -127,7 +127,7 @@ export async function handle(req, res, next) {
       if (!live) return res.status(404).end();
       const u = await Sites.siteUrl(); const d = String(site.at ? new Date(site.at).toISOString() : new Date().toISOString()).slice(0, 10);
       const lps = (await Sites.landings()).filter((x) => x.live);
-      const posts = await Blog.published(500);
+      const posts = (await Blog.published(500)).filter((x) => !x.source_url); // cópias com crédito ao portal ficam fora do mapa
       return res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${u}/</loc><lastmod>${d}</lastmod></url>${lps.map((x) => `<url><loc>${u}/${x.path}</loc></url>`).join('')}${posts.length ? `<url><loc>${u}/blog</loc></url>` : ''}${posts.map((x) => `<url><loc>${u}/blog/${x.slug}</loc><lastmod>${new Date(x.updated_at).toISOString().slice(0, 10)}</lastmod></url>`).join('')}<url><loc>${u}/politica-de-privacidade</loc></url></urlset>`);
     }
     if (!live) return res.status(site ? 403 : 200).set('Cache-Control', 'no-store').type('html').send(simple(site ? 'Site temporariamente indisponível' : 'Site em construção', site ? 'Este site está fora do ar no momento. Para falar com o consultório, use os contatos que você já tem.' : 'Em breve, um novo site por aqui.', b));
@@ -145,7 +145,7 @@ export async function handle(req, res, next) {
       const related = (await Blog.published(4)).filter((x) => x.id !== post.id).slice(0, 3);
       const cm = post.cover && ctx.mediaMap.get(Number(post.cover));
       const share = cm && cm.kind === 'img' ? `${ctx.siteUrl}${ctx.media(cm.id, cm.v, '16x9', 1600)}` : '';
-      ctx.page = { blog: true, type: 'article', path: `blog/${post.slug}`, title: `${post.title} · ${b.who || b.name}`, desc: post.seo || post.excerpt || '', share,
+      ctx.page = { blog: true, type: 'article', path: `blog/${post.slug}`, canonical: post.source_url || null, title: `${post.title} · ${b.who || b.name}`, desc: post.seo || post.excerpt || '', share,
         ld: { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: post.title, description: post.seo || post.excerpt || undefined, image: share || undefined, datePublished: new Date(post.published_at).toISOString(), dateModified: new Date(post.updated_at).toISOString(), author: { '@type': 'Person', name: post.author || b.who || b.name }, publisher: { '@type': 'Organization', name: b.name || b.who }, mainEntityOfPage: `${ctx.siteUrl}/blog/${post.slug}` },
         main: R.blogPost(post, related, ctx, Blog.md) };
       return res.set('Cache-Control', 'public, max-age=60').type('html').send(R.render(site, ctx));

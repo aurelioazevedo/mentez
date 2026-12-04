@@ -2842,6 +2842,14 @@ body.tele-body { background: var(--tv-d, #0b0f17); color: #eef2f7; }
 .site-slug__in { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .site-slug__in input { width: 220px; }
 .site-dom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+.bem-imp li { padding: 12px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.bem-imp li > span:first-child { flex: 1 1 320px; min-width: 0; }
+.bem-imp li a.badge { display: inline-block !important; width: auto !important; padding: 2px 10px; margin: 4px 0 2px; align-self: flex-start; }
+.bem-imp li > .actions .btn-sm { line-height: 1.2; }
+.bem-imp li > .actions { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bem-imp li > .actions form { margin: 0; display: inline; }
+.bem-imp li > .actions .btn { width: auto; min-width: 0; }
+@media (max-width: 640px) { .bem-imp li > .actions { width: 100%; justify-content: flex-start; } }
 .site-dns { padding: 12px 14px; border-radius: 12px; background: var(--soft, rgba(0,0,0,.03)); }
 .site-dns table { margin: 6px 0; }
 .site-serp { display: grid; gap: 2px; max-width: 600px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-family: Arial, sans-serif; }

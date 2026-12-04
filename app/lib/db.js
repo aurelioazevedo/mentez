@@ -1552,6 +1552,9 @@ const COLUMNS = [
   ['patients', 'fee_review', 'TINYINT(1) NOT NULL DEFAULT 0'],
   ['payments', 'fee_type', "ENUM('padrao','social','voluntario') NULL"],
   ['payments', 'ref_amount', 'DECIMAL(10,2) NULL'],
+  // Blog do site: artigo trazido do portal Bem-Estar Mental (original com crédito e canonical, ou adaptado com IA)
+  ['site_posts', 'bem_id', 'INT NULL'],
+  ['site_posts', 'source_url', 'VARCHAR(300) NULL'],
 ];
 
 export async function getSetting(k) {

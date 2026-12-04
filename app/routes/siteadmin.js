@@ -12,6 +12,7 @@ import * as Blog from '../lib/siteblog.js';
 import * as SAI from '../lib/siteai.js';
 import * as Import from '../lib/siteimport.js';
 import * as Stock from '../lib/stock.js';
+import * as BemBlog from '../lib/bemblog.js';
 import { page, html, raw, brDateTime, VERSION } from '../lib/html.js';
 import { router, send, str } from '../lib/router.js';
 
@@ -404,6 +405,7 @@ admin.post('/ia/secao', express.json({ limit: '20kb' }), async (req, res) => {
 const postForm = async (req, p) => {
   const media = await Sites.mediaList(); const base = await Sites.siteUrl();
   return html`<form method="post" action="${B}/blog/${p.id || 'novo'}" class="stack site-post">
+    ${p.source_url ? html`<p class="flash warn">📚 Texto do portal Bem-Estar Mental, usado como está. O site mostra o crédito ao portal e avisa o Google de que o original é de lá (este artigo não conta para o seu site nas buscas). Quer um artigo seu? Use <a href="${B}/blog/bem">Adaptar com IA</a>.</p>` : p.bem_id ? html`<p class="muted small">📚 Adaptado de um artigo do Bem-Estar Mental. Revise antes de publicar.</p>` : ''}
     <section class="card stack">
       <label class="fld"><span>Título</span><input name="title" value="${p.title || ''}" maxlength="160" required></label>
       <label class="fld"><span>Resumo <small class="muted">(aparece na lista de artigos e ao compartilhar)</small></span><textarea name="excerpt" rows="2" maxlength="300">${p.excerpt || ''}</textarea></label>
@@ -432,7 +434,7 @@ admin.get('/blog', async (req, res) => {
       <div class="form-grid"><label class="fld"><span>Tema</span><input name="topic" required maxlength="300" placeholder="Ex.: Como diferenciar ansiedade normal de um transtorno de ansiedade"></label>
         <label class="fld"><span>Para quem <small class="muted">(opcional)</small></span><input name="audience" maxlength="200" placeholder="Ex.: mães de primeira viagem"></label>
         <label class="fld"><span>Tom</span><select name="tone">${Object.entries(SAI.TONES).map(([k, l]) => html`<option value="${k}" ${k === 'claro' ? raw('selected') : ''}>${l}</option>`)}</select></label></div>
-      <div class="actions"><button class="btn" data-busy="Escrevendo… pode levar até 1 minuto">Escrever rascunho</button><a class="btn ghost" href="${B}/blog/novo">Escrever do zero</a></div></form>
+      <div class="actions"><button class="btn" data-busy="Escrevendo… pode levar até 1 minuto">Escrever rascunho</button><a class="btn ghost" href="${B}/blog/novo">Escrever do zero</a><a class="btn ghost" href="${B}/blog/bem">📚 Importar do Bem-Estar Mental</a></div></form>
     <section class="card"><h2>Artigos</h2>
       ${posts.length ? html`<ul class="list">${posts.map((p) => html`<li class="site-dom"><span><a href="${B}/blog/${p.id}"><b>${p.title}</b></a> ${p.status === 'publicado' ? html`<span class="badge b-realizada">Publicado</span>` : html`<span class="badge b-agendada">Rascunho</span>`}<br><small class="muted">${p.published_at ? brDateTime(p.published_at) : 'não publicado'}${p.author ? ` · ${p.author}` : ''}</small></span>
         <span class="actions">${p.status === 'publicado' ? html`<a class="btn ghost btn-sm" href="${base}/blog/${p.slug}" target="_blank" rel="noopener">Abrir</a>` : ''}<a class="btn btn-sm" href="${B}/blog/${p.id}">Editar</a></span></li>`)}</ul>` : html`<p class="muted">Nenhum artigo ainda. O link “Blog” aparece no menu do site quando o primeiro artigo for publicado.</p>`}
@@ -446,6 +448,44 @@ admin.post('/blog/ia', async (req, res) => {
   await autoCover(p).catch((e) => console.error('capa automática:', e.message));
   res.flash(`Rascunho escrito pela IA. Revise com atenção antes de publicar${r.risks?.length ? ` (atenção: ${r.risks.join(', ')})` : ''}.`, r.risks?.length ? 'warn' : 'ok').redirect(`${B}/blog/${p.id}`);
 });
+// Importar artigos do portal Bem-Estar Mental
+admin.get('/blog/bem', async (req, res) => {
+  const text = str(req.query.q, 80); const tema = BemBlog.TEMAS_PAC[req.query.tema] ? req.query.tema : null;
+  const pg = Math.max(1, parseInt(req.query.pagina, 10) || 1); const PER = 15;
+  const [{ rows, total }, done, temas] = await Promise.all([BemBlog.searchLive({ text, tema, limit: PER, offset: (pg - 1) * PER }), Blog.importedBem(), BemBlog.temasLive('paciente')]);
+  const pages = Math.ceil(total / PER); const qs = (o) => new URLSearchParams({ ...(text ? { q: text } : {}), ...(tema ? { tema } : {}), ...o }).toString();
+  const bemUrl = Blog.BEM_URL();
+  send(res, await shell(req, 'blog', 'Importar do Bem-Estar Mental', html`
+    <section class="card stack"><h2>📚 Artigos do Bem-Estar Mental</h2>
+      <p class="muted small">Traga artigos do portal para o blog do seu site. Eles entram como <b>rascunho</b>, para você revisar antes de publicar. Duas formas:</p>
+      <ul class="muted small"><li><b>Adaptar com IA</b> (recomendado): a IA reescreve o texto no seu tom, com chamada para agendar. Vira um artigo seu, que ajuda o seu site a aparecer no Google.</li>
+        <li><b>Usar como está</b>: o texto igual ao do portal, com o crédito “Publicado originalmente no Bem-Estar Mental”. O Google é avisado de que o original é do portal, então este artigo não conta para o seu site nas buscas.</li></ul>
+      <form method="get" class="filters"><input type="search" name="q" value="${text}" placeholder="Buscar por tema ou palavra"><select name="tema" data-autosubmit><option value="">Todos os temas</option>${temas.map((t) => html`<option value="${t.tema}" ${t.tema === tema ? raw('selected') : ''}>${BemBlog.TEMAS_PAC[t.tema] || t.tema} (${t.n})</option>`)}</select><button class="btn ghost">Buscar</button></form>
+      ${rows.length ? html`<ul class="list bem-imp">${rows.map((p) => html`<li class="site-dom"><span><b>${p.title}</b> <small class="muted">· ${BemBlog.TEMAS_PAC[p.tema] || p.tema} · ${Math.max(1, Math.round(Number(p.len || 0) / 1100))} min</small>${done.has(p.id) ? html` <a class="badge b-realizada" href="${B}/blog/${done.get(p.id)}">já importado</a>` : ''}<br><small class="muted">${p.excerpt || ''}</small></span>
+        <span class="actions"><a class="btn ghost btn-sm" href="${bemUrl}/blog/${p.slug}" target="_blank" rel="noopener">Ler</a>
+          <form method="post" action="${B}/blog/bem/${p.id}" class="inline"><input type="hidden" name="mode" value="ia"><input type="hidden" name="tone" value="acolhedor"><button class="btn btn-sm" data-busy="Adaptando… até 1 minuto">✨ Adaptar com IA</button></form>
+          <form method="post" action="${B}/blog/bem/${p.id}" class="inline"><input type="hidden" name="mode" value="original"><button class="btn ghost btn-sm">Usar como está</button></form></span></li>`)}</ul>`
+        : html`<p class="muted">Nenhum artigo encontrado.</p>`}
+      ${pages > 1 ? html`<p class="actions">${pg > 1 ? html`<a class="btn ghost btn-sm" href="?${qs({ pagina: pg - 1 })}">← Anteriores</a>` : ''}<span class="muted small">Página ${pg} de ${pages}</span>${pg < pages ? html`<a class="btn ghost btn-sm" href="?${qs({ pagina: pg + 1 })}">Próximos →</a>` : ''}</p>` : ''}
+      <div class="actions"><a class="btn ghost" href="${B}/blog">Voltar ao blog</a></div></section>`));
+});
+admin.post('/blog/bem/:id', async (req, res) => {
+  const bp = await BemBlog.liveById(Number(req.params.id));
+  if (!bp) return res.flash('Artigo não encontrado no portal.', 'err').redirect(`${B}/blog/bem`);
+  const mode = req.body.mode === 'ia' ? 'ia' : 'original';
+  let ai = null;
+  if (mode === 'ia') {
+    ai = await SAI.adaptPost({ title: bp.title, body: bp.body, tone: str(req.body.tone, 20), userId: req.user.id });
+    if (!ai.ok) return res.flash(ai.error || 'Não foi possível adaptar agora.', 'err').redirect(`${B}/blog/bem`);
+  }
+  try {
+    const p = await Blog.importBem(bp, { mode, ai }, req.user.id);
+    await audit(req, 'site-blog-bem', `${p.id} bem:${bp.id} ${mode}`);
+    await autoCover(p).catch((e) => console.error('capa automática:', e.message));
+    res.flash(mode === 'ia' ? `Artigo adaptado pela IA e salvo como rascunho. Revise com atenção antes de publicar${ai.risks?.length ? ` (atenção: ${ai.risks.join(', ')})` : ''}.` : 'Artigo importado como rascunho, com o crédito ao Bem-Estar Mental. Revise e publique.', ai?.risks?.length ? 'warn' : 'ok').redirect(`${B}/blog/${p.id}`);
+  } catch (e) { res.flash(e.message, 'err').redirect(`${B}/blog/bem`); }
+});
+
 admin.get('/blog/novo', async (req, res) => send(res, await shell(req, 'blog', 'Novo artigo', await postForm(req, { status: 'rascunho' }))));
 admin.get('/blog/:id', async (req, res, next) => {
   const p = await Blog.byId(Number(req.params.id)); if (!p) return next();

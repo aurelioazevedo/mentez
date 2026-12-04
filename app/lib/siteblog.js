@@ -4,7 +4,7 @@ import { esc } from './html.js';
 import * as Sites from './sites.js';
 
 export const list = () => q('SELECT p.id, p.slug, p.title, p.excerpt, p.cover, p.status, p.published_at, p.updated_at, u.name author FROM site_posts p LEFT JOIN users u ON u.id = p.author_id ORDER BY COALESCE(p.published_at, p.created_at) DESC');
-export const published = (limit = 50) => q("SELECT p.id, p.slug, p.title, p.excerpt, p.seo, p.body, p.cover, p.published_at, p.updated_at, u.name author FROM site_posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.status = 'publicado' AND p.published_at <= NOW() ORDER BY p.published_at DESC LIMIT ?", [limit]);
+export const published = (limit = 50) => q("SELECT p.id, p.slug, p.title, p.excerpt, p.seo, p.body, p.cover, p.published_at, p.updated_at, p.source_url, u.name author FROM site_posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.status = 'publicado' AND p.published_at <= NOW() ORDER BY p.published_at DESC LIMIT ?", [limit]);
 export const bySlug = (slug) => one("SELECT p.*, u.name author FROM site_posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.slug = ? AND p.status = 'publicado' AND p.published_at <= NOW()", [slug]);
 export const byId = (id) => one('SELECT * FROM site_posts WHERE id = ?', [id]);
 export const count = async () => Number((await one("SELECT COUNT(*) n FROM site_posts WHERE status = 'publicado' AND published_at <= NOW()"))?.n || 0);
@@ -25,6 +25,19 @@ export async function save(id, b, userId) {
   Sites.cache.clear();
   return byId(id);
 }
+// Artigos do portal Bem-Estar Mental (só os de pacientes, já publicados) para trazer ao blog do site
+export const BEM_URL = () => `https://${process.env.BEM_HOST || 'bemestarmental.com.br'}`;
+export const importedBem = async () => new Map((await q('SELECT bem_id, id FROM site_posts WHERE bem_id IS NOT NULL')).map((r) => [Number(r.bem_id), r.id]));
+// Links internos do portal (/psicologos…) viram links completos para o portal
+export const absLinks = (body) => String(body || '').replace(/\]\((\/[^)\s]*)\)/g, (m, path) => `](${BEM_URL()}${path})`);
+export async function importBem(bp, { mode, ai = null }, userId) {
+  const orig = mode !== 'ia';
+  const src = orig ? { title: bp.title, excerpt: bp.excerpt, seo: bp.seo, body: absLinks(bp.body) } : ai;
+  const p = await save(null, { title: src.title, excerpt: src.excerpt, seo: src.seo, body: src.body, status: 'rascunho' }, userId);
+  await q('UPDATE site_posts SET bem_id = ?, source_url = ? WHERE id = ?', [bp.id, orig ? `${BEM_URL()}/blog/${bp.slug}` : null, p.id]);
+  return byId(p.id);
+}
+
 export async function setCover(id, mediaId) { await q('UPDATE site_posts SET cover = ? WHERE id = ?', [mediaId || null, id]); Sites.cache.clear(); }
 export async function remove(id) { await q('DELETE FROM site_posts WHERE id = ?', [id]); Sites.cache.clear(); }
 
