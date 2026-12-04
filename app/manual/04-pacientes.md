@@ -4,8 +4,8 @@ resumo: Cadastro, abas da ficha, responsável, convênio, WhatsApp e acesso ao p
 icone: users
 ordem: 4
 publico: equipe
-atualizado: 2026-12-03
-palavras: paciente, cadastro, ficha, cpf, nome social, responsável, menor, particular, convênio, carteirinha, whatsapp, autorizar mensagens, dados, arquivar
+atualizado: 2026-12-04
+palavras: paciente, cadastro, ficha, cpf, nome social, responsável, menor, particular, convênio, carteirinha, whatsapp, autorizar mensagens, dados, arquivar, valor social, voluntário, gratuito, desconto, valor reduzido
 ---
 # Pacientes e ficha do paciente
 
@@ -16,6 +16,14 @@ palavras: paciente, cadastro, ficha, cpf, nome social, responsável, menor, part
 4. Marque se o paciente **autoriza receber mensagens** no WhatsApp (sem isso, não saem lembretes).
 5. Para menores, cadastre o responsável.
 Novos contatos marcados pelo Zelo ou pelo agendamento on-line entram com cadastro básico: complete os dados depois.
+
+## Valor social e atendimento voluntário
+No cadastro (paciente particular), em **Valor do atendimento**, escolha:
+- **Valor padrão**: o valor da sessão do profissional.
+- **Valor social**: valor reduzido. O sistema sugere o valor social do profissional, e dá para mudar em cada paciente.
+- **Voluntário (gratuito)**: sem cobrança. As sessões aparecem no financeiro com R$ 0,00 e não geram cobrança nem recibo.
+
+Os valores sugeridos e o limite de vagas são definidos por profissional em **Conta → Valores do atendimento** (ou, pela administração, em **Usuários** → o profissional). Se as vagas acabarem, o cadastro avisa. A lista de **Pacientes** tem filtro por valor social, voluntário e **Para conferir** (pacientes que o Zelo agendou com valor especial: abra a ficha e clique em **Conferido**).
 
 ## Importar de outro sistema
 Muitos pacientes de uma vez? Use **Configurações → Importar dados** ([abrir](/configuracoes/importar)) com a planilha exportada do sistema antigo. Veja [Importar pacientes e profissionais](/ajuda/importar-dados).

@@ -21,7 +21,7 @@ const colOf = (st) => (['agendada', 'confirmada'].includes(st) ? 'agendado' : st
 const methodSel = (name = 'method') => html`<select name="${name}" aria-label="Forma de pagamento">${METHODS.map((m) => html`<option value="${m}">${label(m)}</option>`)}</select>`;
 
 async function loadAppt(req, id) {
-  const a = await one(`SELECT a.*, p.name, p.social_name, p.owner_id, p.phone, p.whatsapp_optin, p.session_fee FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?`, [id]);
+  const a = await one(`SELECT a.*, p.name, p.social_name, p.owner_id, p.phone, p.whatsapp_optin, p.session_fee, p.fee_type FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?`, [id]);
   if (!a) return null;
   if (ownOnly(req.user) && a.owner_id !== req.user.id) throw forbidden();
   return a;
@@ -36,7 +36,7 @@ r.get('/', async (req, res) => {
   const pros = own ? [{ id: req.user.id, name: req.user.name, title: req.user.title }] : await q("SELECT id, name, title FROM users WHERE active = 1 AND role IN ('admin','psicologo') AND attends = 1 ORDER BY name");
   const prof = own ? req.user.id : int(req.query.prof) || null;
   const where = prof ? ' AND p.owner_id = ? ' : ' '; const params = prof ? [prof] : [];
-  const rows = await q(`SELECT a.*, p.name, p.social_name, p.owner_id, p.phone, p.whatsapp_optin, p.session_fee, u.name pro, u.title pro_title,
+  const rows = await q(`SELECT a.*, p.name, p.social_name, p.owner_id, p.phone, p.whatsapp_optin, p.session_fee, p.fee_type, u.name pro, u.title pro_title,
       (SELECT i.name FROM patient_plans pp JOIN insurers i ON i.id = pp.insurer_id WHERE pp.id = a.plan_id) ins_name,
       x.id pay_id, x.amount pay_amount, x.paid_at pay_paid, x.method pay_method, x.receiver pay_receiver, x.charged_at pay_charged
     FROM appointments a JOIN patients p ON p.id = a.patient_id LEFT JOIN users u ON u.id = p.owner_id
@@ -53,6 +53,7 @@ r.get('/', async (req, res) => {
 
   const payChip = (a) => {
     if (a.package_id) return html`<span class="badge b-confirmada">Pacote</span>`;
+    if (a.fee_type === 'voluntario' && !a.plan_id) return html`<span class="badge b-confirmada">Voluntário · sem cobrança</span>`;
     if (a.plan_id && !a.pay_id) return html`<span class="badge b-confirmada">Convênio · ${a.ins_name || ''}</span>`; // sem coparticipação: nada a cobrar do paciente
     if (!a.pay_id) return ['aguardando', 'em_atendimento', 'realizada'].includes(a.status) && !Number(a.session_fee) ? html`<span class="badge b-cancelada">Sem valor na ficha</span>` : '';
     const st = Fin.payState({ paid_at: a.pay_paid, receiver: a.pay_receiver });
@@ -295,6 +296,7 @@ r.post('/:id/iniciar', async (req, res, next) => {
 // financeiro que diz “Pago” recebeu direto (passa a ser “direto ao profissional”, como na chegada).
 async function payJson(req, a) {
   const x = await payOf(a.id);
+  if (x && x.fee_type === 'voluntario' && !(Number(x.amount) > 0)) return { pay: null, ask: false, info: 'Atendimento voluntário: sem cobrança.' };
   if (!x) return { pay: null, ask: false, info: a.package_id ? 'Sessão de pacote: nada a cobrar agora.' : a.plan_id ? 'Sessão pelo convênio: o valor vem da operadora.' : !Number(a.session_fee) ? 'Sem valor da sessão na ficha: nada a cobrar.' : '' };
   const canAct = x.receiver === 'profissional' ? (x.professional_id === req.user.id || can(req.user, 'financeiro')) : (can(req.user, 'financeiro') || x.professional_id === req.user.id);
   return { pay: { id: x.id, amount: Number(x.amount), amountText: money(x.amount), receiver: x.receiver, paid: !!x.paid_at, method: x.method ? label(x.method) : '' }, ask: !x.paid_at && canAct };

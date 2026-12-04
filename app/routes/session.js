@@ -159,6 +159,6 @@ export async function timeline(req, p) {
 // Resposta da finalização para a tela da sessão: situação do pagamento e se esta pessoa pode registrá-lo
 export async function payInfo(req, apptId) {
   const x = await one("SELECT * FROM payments WHERE appointment_id = ? AND origin IN ('sessao','falta') ORDER BY id DESC LIMIT 1", [apptId]);
-  if (!x) return null;
+  if (!x || (x.fee_type === 'voluntario' && !(Number(x.amount) > 0))) return null; // voluntário: nada a cobrar
   return { id: x.id, amount: Number(x.amount), amountText: money(x.amount), receiver: x.receiver, paid: !!x.paid_at, method: x.method ? label(x.method) : '' };
 }

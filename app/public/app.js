@@ -1412,6 +1412,25 @@ function initRecordForm() {
       location.reload();
     });
   });
+  // Valor do atendimento (paciente): sugere o valor do profissional e esconde o valor no voluntário
+  document.querySelectorAll('[data-fee-type]').forEach((box) => {
+    if (box.dataset.ftInit) return; box.dataset.ftInit = '1';
+    const form = box.closest('form'); const fee = form?.querySelector('[name="session_fee"]'); if (!fee) return;
+    const feeBox = form.querySelector('[data-fee-box]'); const owner = form.querySelector('select[name="owner_id"]');
+    const fmt = (v) => (v === '' || v == null ? '' : Number(v).toFixed(2).replace('.', ','));
+    const sug = () => { const o = owner?.selectedOptions[0]; const src = o || box; return { padrao: fmt(src.dataset.fee), social: fmt(src.dataset.social) }; };
+    const upd = (user) => {
+      const t = form.querySelector('[name="fee_type"]:checked')?.value || 'padrao';
+      if (feeBox) feeBox.hidden = t === 'voluntario';
+      if (!user || t === 'voluntario') return;
+      const s = sug(); const cur = fee.value.trim();
+      // troca o valor só se estiver vazio ou ainda for a sugestão anterior
+      if (s[t] && (!cur || Object.values(s).includes(cur))) fee.value = s[t];
+    };
+    form.querySelectorAll('[name="fee_type"]').forEach((r) => r.addEventListener('change', () => upd(true)));
+    owner?.addEventListener('change', () => upd(true));
+    upd(false);
+  });
   // Mostrar campos conforme uma escolha (ex.: Convênio → selecionar o convênio)
   document.querySelectorAll('[data-show-when]').forEach((el) => {
     if (el.dataset.swInit) return; el.dataset.swInit = '1';

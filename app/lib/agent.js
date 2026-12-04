@@ -22,6 +22,7 @@ import * as Live from './live.js';
 import * as Waitlist from './waitlist.js';
 import * as AP from './aiproviders.js';
 import * as Slot from './aislot.js';
+import * as Fee from './feetype.js';
 
 // Modelos do Claude oferecidos na configuração (preço por milhão de tokens, US$).
 // O Haiku é o padrão: ~40× mais barato que o Opus e suficiente para atendimento e agenda.
@@ -232,6 +233,7 @@ ${c.waitlistOn ? `- Lista de espera: se nenhum horário livre servir para a pess
 - RISCO: se houver qualquer sinal de risco à vida (ideação suicida, autolesão, violência, crise grave), responda com acolhimento, oriente a ligar agora para o CVV 188 (24h, gratuito) ou SAMU 192, ou ir ao pronto-socorro mais próximo; em situação de violência contra a mulher, Ligue 180. Em seguida use transferir_para_humano com urgente = true.
 - Transfira também para humano: reclamações, questões financeiras específicas, pedidos de documentos/relatórios/laudos, assuntos fora do seu escopo, ou quando você não tiver certeza.
 - Mensagens de voz chegam transcritas, marcadas com [Mensagem de voz]: responda normalmente, como se fosse texto (se a transcrição parecer cortada ou sem sentido, peça com gentileza para repetir). Imagem ou arquivo: diga que por aqui você só consegue ler texto e ouvir áudios.
+- Valor social e atendimento gratuito: siga SEMPRE o que o "Contexto atual" diz sobre o que está liberado. Nunca invente desconto, valor social ou gratuidade; o sistema recusa o que o(a) profissional não autorizou.
 - Pagamentos: ${c.canCharge ? 'se a pessoa perguntar quanto deve, como pagar ou pedir o Pix, use minhas_pendencias e, com o ok dela, enviar_cobranca. Fale só dos valores do próprio contato. Dúvidas sobre valores cobrados, descontos ou reembolso: transfira para humano.' : 'questões de pagamento: transfira para humano.'}
 
 ## Estilo (converse como uma pessoa da recepção, não como um robô)
@@ -282,9 +284,10 @@ const TOOLS = [
         hora: { type: 'string', description: 'HH:MM (24h)' },
         modalidade: { type: 'string', enum: ['online', 'presencial'] },
         nome_completo: { type: ['string', 'null'], description: 'Obrigatório se o contato ainda não for paciente; senão null.' },
+        valor_atendimento: { type: 'string', enum: ['padrao', 'social', 'voluntario'], description: "Quase sempre 'padrao'. 'social' (valor reduzido) ou 'voluntario' (gratuito) só se a pessoa pedir E o Contexto disser que o(a) profissional oferece isso pelo atendente virtual." },
         profissional_id: { type: ['integer', 'null'] },
       },
-      required: ['data', 'hora', 'modalidade', 'nome_completo', 'profissional_id'],
+      required: ['data', 'hora', 'modalidade', 'nome_completo', 'valor_atendimento', 'profissional_id'],
     },
   },
   {
@@ -300,9 +303,10 @@ const TOOLS = [
         nome_completo_paciente: { type: 'string', description: 'Nome e sobrenome de quem será atendido(a).' },
         whatsapp_paciente: { type: ['string', 'null'], description: 'WhatsApp de quem será atendido(a), com DDD; null se não informado (os lembretes vão para o contato).' },
         relacao: { type: 'string', description: 'Relação com o contato, ex.: esposa, marido, mãe, filho, amiga.' },
+        valor_atendimento: { type: 'string', enum: ['padrao', 'social', 'voluntario'], description: "Quase sempre 'padrao'. 'social' (valor reduzido) ou 'voluntario' (gratuito) só se a pessoa pedir E o Contexto disser que o(a) profissional oferece isso pelo atendente virtual." },
         profissional_id: { type: ['integer', 'null'] },
       },
-      required: ['data', 'hora', 'modalidade', 'nome_completo_paciente', 'whatsapp_paciente', 'relacao', 'profissional_id'],
+      required: ['data', 'hora', 'modalidade', 'nome_completo_paciente', 'whatsapp_paciente', 'relacao', 'valor_atendimento', 'profissional_id'],
     },
   },
   {
@@ -602,6 +606,8 @@ async function runTool0(name, input, ctx) {
       const owner = p?.owner_id || (await resolvePro(c, { ...conv, patient_id: null }, input.profissional_id));
       const modBad = await modalityError(owner, input.modalidade);
       if (modBad) return { ok: false, erro: modBad };
+      const fc = await feeCheck(owner, input.valor_atendimento, p ? await one('SELECT fee_type FROM patients WHERE id = ?', [p.id]) : null);
+      if (!fc.ok) return { ok: false, erro: fc.erro };
       const start = `${input.data} ${input.hora}:00`;
       const dur = await durOf(c, owner);
       const bad = await validSlot(c, owner, start, dur);
@@ -610,15 +616,15 @@ async function runTool0(name, input, ctx) {
       const lembretes = whats ? 'no WhatsApp da pessoa atendida' : 'neste WhatsApp (do contato)';
       if (ctx.dryRun) return { ok: true, simulacao: true, sessao_id: 0, paciente: nome, quando, modalidade: input.modalidade, duracao_min: dur, lembretes };
       if (!p) {
-        const ins = await q('INSERT INTO patients (owner_id, name, phone, modality, status, whatsapp_optin, responsible_name, responsible_phone, notes_enc) VALUES (?,?,?,?,?,1,?,?,?)',
-          [owner, nome.slice(0, 160), fmtBR(whats || conv.phone), input.modalidade, 'ativo', requesterName, fmtBR(conv.phone),
+        const ins = await q('INSERT INTO patients (owner_id, name, phone, modality, status, whatsapp_optin, fee_type, session_fee, fee_review, responsible_name, responsible_phone, notes_enc) VALUES (?,?,?,?,?,1,?,?,?,?,?,?)',
+          [owner, nome.slice(0, 160), fmtBR(whats || conv.phone), input.modalidade, 'ativo', fc.t, await Fee.feeFor(owner, fc.t, null), fc.t === 'padrao' ? 0 : 1, requesterName, fmtBR(conv.phone),
             encrypt(`Cadastro criado pelo atendente virtual (${conv.channel === 'web' ? 'chat do site' : 'WhatsApp'}) em ${brDate(todayLocal())}, a pedido de ${requesterName || 'contato'} — ${fmtBR(conv.phone)}${relacao ? ` (${relacao})` : ''}. ${whats ? '' : 'Telefone do cadastro é o de quem agendou. '}Completar dados e termo de consentimento com a própria pessoa atendida.`)]);
         p = { id: ins.insertId, name: nome, social_name: null, owner_id: owner };
       } else if (!ids.includes(p.id)) {
         await q('UPDATE patients SET responsible_name = COALESCE(responsible_name, ?), responsible_phone = COALESCE(responsible_phone, ?) WHERE id = ?', [requesterName, fmtBR(conv.phone), p.id]);
       }
       const ins = await q("INSERT INTO appointments (patient_id, starts_at, duration_min, modality, created_via) VALUES (?,?,?,?, 'agente')", [p.id, start, dur, input.modalidade]);
-      afterChange(c, ins.insertId, owner, `📅 Atendente virtual agendou (a pedido de ${requesterName || fmtBR(conv.phone)}${relacao ? `, ${relacao}` : ''})`, p, start, true);
+      afterChange(c, ins.insertId, owner, `📅 Atendente virtual agendou${feeTag(fc.t)} (a pedido de ${requesterName || fmtBR(conv.phone)}${relacao ? `, ${relacao}` : ''})`, p, start, true);
       // Quem será atendido(a) tem WhatsApp próprio: recebe a confirmação do agendamento.
       if (whats) WA.sendBookingToPatient([ins.insertId], null).catch(() => {});
       // CRM: o card é de quem está conversando; avança para “Agendado”.
@@ -629,20 +635,31 @@ async function runTool0(name, input, ctx) {
       if (ctx.dryRun) {
         const owner = await resolvePro(c, conv, input.profissional_id);
         const dur0 = await durOf(c, owner);
-        const bad = (await modalityError(owner, input.modalidade)) || (isYmd(input.data) && isHm(input.hora) ? await validSlot(c, owner, `${input.data} ${input.hora}:00`, dur0) : 'Data ou hora em formato inválido.');
+        const fc0 = await feeCheck(owner, input.valor_atendimento, conv.patient_id ? await one('SELECT fee_type FROM patients WHERE id = ?', [conv.patient_id]) : null);
+        const bad = (await modalityError(owner, input.modalidade)) || (fc0.ok ? null : fc0.erro) || (isYmd(input.data) && isHm(input.hora) ? await validSlot(c, owner, `${input.data} ${input.hora}:00`, dur0) : 'Data ou hora em formato inválido.');
         return bad ? { ok: false, erro: bad } : { ok: true, simulacao: true, sessao_id: 0, quando: `${weekday(input.data)} ${brDate(input.data)} às ${input.hora}`, modalidade: input.modalidade, duracao_min: dur0 };
       }
       if (!c.canBook) return { ok: false, erro: 'Agendamento pelo atendente virtual está desativado. Transfira para humano.' };
       if (!isYmd(input.data) || !isHm(input.hora)) return { ok: false, erro: 'Data ou hora em formato inválido.' };
       let patientId = conv.patient_id;
-      if (!patientId) {
+      let fcT = null;
+      if (patientId) {
+        const cur = await one('SELECT fee_type, owner_id FROM patients WHERE id = ?', [patientId]);
+        const fc = await feeCheck(cur?.owner_id, input.valor_atendimento, cur || { fee_type: 'padrao' });
+        if (!fc.ok) return { ok: false, erro: fc.erro };
+      } else {
         if (!c.answerNew) return { ok: false, erro: 'Novos contatos não podem agendar por aqui. Transfira para humano.' };
         const nome = properName(input.nome_completo);
         if (nome.split(/\s+/).length < 2) return { ok: false, erro: 'Preciso do nome completo da pessoa (nome e sobrenome) antes de agendar.' };
         if (!typedName(ctx.history, nome)) return { ok: false, erro: NOT_TYPED };
         const owner = await resolvePro(c, conv, input.profissional_id);
-        const ins = await q('INSERT INTO patients (owner_id, name, phone, modality, status, whatsapp_optin, notes_enc) VALUES (?,?,?,?,?,1,?)',
-          [owner, nome.slice(0, 160), fmtBR(conv.phone), input.modalidade, 'ativo', encrypt(`Cadastro criado pelo atendente virtual (WhatsApp) em ${brDate(todayLocal())}. Completar dados e termo de consentimento.`)]);
+        const modBad0 = await modalityError(owner, input.modalidade);
+        if (modBad0) return { ok: false, erro: modBad0 };
+        const fc = await feeCheck(owner, input.valor_atendimento, null);
+        if (!fc.ok) return { ok: false, erro: fc.erro };
+        fcT = fc.t;
+        const ins = await q('INSERT INTO patients (owner_id, name, phone, modality, status, whatsapp_optin, fee_type, session_fee, fee_review, notes_enc) VALUES (?,?,?,?,?,1,?,?,?,?)',
+          [owner, nome.slice(0, 160), fmtBR(conv.phone), input.modalidade, 'ativo', fc.t, await Fee.feeFor(owner, fc.t, null), fc.t === 'padrao' ? 0 : 1, encrypt(`Cadastro criado pelo atendente virtual (WhatsApp) em ${brDate(todayLocal())}. Completar dados e termo de consentimento.`)]);
         patientId = ins.insertId;
         await q('UPDATE agent_conversations SET patient_id = ? WHERE id = ?', [patientId, conv.id]);
         conv.patient_id = patientId;
@@ -656,7 +673,7 @@ async function runTool0(name, input, ctx) {
       const bad = await validSlot(c, owner, start, dur);
       if (bad) return { ok: false, erro: bad };
       const ins = await q("INSERT INTO appointments (patient_id, starts_at, duration_min, modality, created_via) VALUES (?,?,?,?, 'agente')", [p.id, start, dur, input.modalidade]);
-      afterChange(c, ins.insertId, owner, '📅 Atendente virtual agendou', p, start, true);
+      afterChange(c, ins.insertId, owner, `📅 Atendente virtual agendou${feeTag(fcT)}`, p, start, true);
       // Liga o card do CRM ao paciente (pode ter acabado de ser cadastrado) antes de mover a etapa.
       try { await CRM.cardFor({ phone: conv.phone, patientId: p.id }); } catch (e) { console.error('crm', e.message); }
       CRM.onAppointment(p.id);
@@ -875,6 +892,23 @@ async function ownAppt(conv, id) {
     WHERE a.id = ? AND a.patient_id IN (?) AND a.status IN ('agendada','confirmada') AND a.starts_at > NOW()`, [Number(id), ids]);
 }
 
+// Valor social / voluntário: só com autorização do(a) profissional e vaga livre. Paciente já cadastrado não muda de valor por aqui.
+async function feeCheck(owner, tipo, patient) {
+  const t = Fee.typeOf(tipo);
+  const nome = t === 'social' ? 'valor social' : 'atendimento voluntário (gratuito)';
+  if (patient) {
+    if (t === 'padrao' || patient.fee_type === t) return { ok: true, t: null };
+    return { ok: false, erro: `O valor deste(a) paciente só pode ser mudado pela equipe. Não prometa ${nome}: diga que vai verificar com a equipe e use transferir_para_humano (ou agende com valor_atendimento "padrao", se a pessoa preferir).` };
+  }
+  if (t === 'padrao') return { ok: true, t };
+  const cfg = await Fee.proCfg(owner);
+  if (!(t === 'social' ? cfg.zeloSocial : cfg.zeloVolunteer)) return { ok: false, erro: `Este(a) profissional não oferece ${nome} pelo atendente virtual. Não prometa nem negocie valores: diga que vai verificar com a equipe e use transferir_para_humano.` };
+  const free = await Fee.free(owner, t, cfg);
+  if (free !== null && free <= 0) return { ok: false, erro: `Sem vagas de ${nome} com este(a) profissional no momento. Explique com delicadeza e ofereça transferir para a equipe ou agendar com o valor padrão, se a pessoa quiser.` };
+  return { ok: true, t };
+}
+const feeTag = (t) => (t === 'social' ? ' (valor social — conferir)' : t === 'voluntario' ? ' (voluntário — conferir)' : '');
+
 // Depois de agendar/remarcar/cancelar: Google Agenda, push e aviso ao profissional.
 export function afterChange(c, apptId, ownerId, title, p, start, sendPro) {
   Live.emit(['agenda', 'crm', 'pacientes']);
@@ -882,6 +916,21 @@ export function afterChange(c, apptId, ownerId, title, p, start, sendPro) {
   const n = String(p.social_name || p.name).trim().split(/\s+/);
   notify(ownerId, { title, body: `${n[0]}${n.length > 1 ? ` ${n[n.length - 1][0]}.` : ''} — ${weekday(start.slice(0, 10))} ${brDate(start).slice(0, 5)} às ${start.slice(11, 16)}`, url: `/agenda/${apptId}`, tag: `appt-${apptId}` });
   if (sendPro && c.notifyProWhatsApp) WA.sendBookingToProfessional([apptId], null).catch(() => {});
+}
+
+// O que cada profissional autorizou o atendente virtual a oferecer (valor social / voluntário) e as vagas
+async function feeContext(pros) {
+  const offers = [];
+  for (const u of pros) {
+    const cfg = await Fee.proCfg(u.id);
+    const parts = [];
+    if (cfg.zeloSocial && cfg.feeSocial > 0) { const f = await Fee.free(u.id, 'social', cfg); parts.push(f === 0 ? 'valor social: sem vagas agora' : `valor social de ${Fee.moneyOr(cfg.feeSocial)} por sessão${f !== null ? ` (${f} vaga(s))` : ''}`); }
+    if (cfg.zeloVolunteer) { const f = await Fee.free(u.id, 'voluntario', cfg); parts.push(f === 0 ? 'atendimento voluntário: sem vagas agora' : `atendimento voluntário gratuito${f !== null ? ` (${f} vaga(s))` : ''}`); }
+    if (parts.length) offers.push(`${u.display} (id ${u.id}): ${parts.join('; ')}`);
+  }
+  return offers.length
+    ? `Valor social / atendimento gratuito que você PODE oferecer a novos pacientes (só se a pessoa pedir ou disser que não pode pagar o valor cheio; use valor_atendimento ao agendar): ${offers.join(' · ')}. Fora disso, não ofereça nem prometa: transfira para humano.`
+    : 'Valor social e atendimento gratuito: NÃO estão liberados para você. Se a pessoa pedir desconto, valor social ou atendimento gratuito, não prometa nem negocie: diga com acolhimento que vai verificar com a equipe e use transferir_para_humano. Agende sempre com valor_atendimento "padrao".';
 }
 
 // ---------- contexto por turno (vai como mensagem de sistema, não no prompt fixo) ----------
@@ -905,6 +954,7 @@ async function contextMessage(c, conv, extra) {
   const pros = await professionals();
   if (pros.length > 1) lines.push(`Profissionais: ${pros.map((u) => `${u.display} (id ${u.id}; atende ${modsText(u.modalities)})`).join('; ')}.`);
   else if (pros.length === 1 && String(pros[0].modalities || '').split(',').filter(Boolean).length === 1) lines.push(`${pros[0].display} atende apenas ${modsText(pros[0].modalities)}.`);
+  lines.push(await feeContext(pros));
   if (conv.last_slots) { try { const sl = JSON.parse(conv.last_slots); if (sl.length) lines.push(`Horários livres oferecidos na última consulta (confira com consultar_horarios se passou muito tempo): ${sl.join('; ')}.`); } catch { /* ignora */ } }
   if (conv.phone && !String(conv.phone).startsWith('55000')) { const wl = await Waitlist.contextFor(conv.phone); if (wl) lines.push(wl); }
   // O que foi conversado com a equipe enquanto o atendente estava pausado (vale uma vez, ao retomar)

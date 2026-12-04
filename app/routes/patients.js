@@ -33,6 +33,7 @@ import * as Ins from '../lib/insurance.js';
 import { sessionPage, timeline, recordForm } from './session.js';
 import { staffCard as portalCard } from './portal.js';
 import { can, ownOnly, patientScope, canSeePatient, requirePerm, forbidden, isClinician } from '../lib/perm.js';
+import * as Fee from '../lib/feetype.js';
 
 const r = router();
 
@@ -51,7 +52,7 @@ r.all(['/:id/registros', '/:id/registros/:rid', '/:id/registros/:rid/mapa', '/:i
 
 // Profissionais que atendem (+ o responsável atual, para não trocar sem querer ao editar)
 async function clinicians(keepId = 0) {
-  return q("SELECT id, name, role FROM users WHERE active = 1 AND role IN ('admin','psicologo') AND (attends = 1 OR id = ?) ORDER BY name", [keepId || 0]);
+  return q("SELECT id, name, role, fee_default, fee_social FROM users WHERE active = 1 AND role IN ('admin','psicologo') AND (attends = 1 OR id = ?) ORDER BY name", [keepId || 0]);
 }
 const nm = (p) => p.social_name || p.name;
 
@@ -70,6 +71,8 @@ r.get('/', async (req, res) => {
   const sc = patientScope(req.user);
   const where = ['1=1' + sc.sql], params = [...sc.params];
   if (status !== 'todos') { where.push('p.status = ?'); params.push(status); }
+  const tipo = ['social', 'voluntario', 'conferir'].includes(req.query.tipo) ? req.query.tipo : '';
+  if (tipo === 'conferir') where.push('p.fee_review = 1'); else if (tipo) { where.push('p.fee_type = ?'); params.push(tipo); }
   if (busca) { where.push('(p.name LIKE ? OR p.social_name LIKE ? OR p.phone LIKE ?)'); params.push(`%${busca}%`, `%${busca}%`, `%${busca}%`); }
   const rows = await q(`SELECT p.*,
       (SELECT MIN(starts_at) FROM appointments a WHERE a.patient_id = p.id AND a.starts_at >= ? AND a.status IN ('agendada','confirmada')) proxima,
@@ -84,13 +87,14 @@ r.get('/', async (req, res) => {
     <form class="filters" method="get">
       <input type="search" name="q" value="${busca}" placeholder="Buscar por nome ou telefone">
       <select name="status">${['ativo', 'pausa', 'alta', 'inativo', 'todos'].map((s) => html`<option value="${s}" ${s === status ? raw('selected') : ''}>${s === 'todos' ? 'Todos' : label(s)}</option>`)}</select>
+      <select name="tipo"><option value="">Todos os valores</option>${[['social', 'Valor social'], ['voluntario', 'Voluntário'], ['conferir', 'Para conferir (Zelo)']].map(([k, l]) => html`<option value="${k}" ${k === tipo ? raw('selected') : ''}>${l}</option>`)}</select>
       <button class="btn ghost">Filtrar</button>
     </form>
     <section class="card flush">
       ${rows.length ? html`<div class="tbl-wrap"><table class="tbl hover">
         <thead><tr><th>Nome</th><th>Contato</th>${ownOnly(req.user) ? '' : html`<th>Responsável</th>`}<th>Modalidade</th><th>Última sessão</th><th>Próxima</th><th>Situação</th></tr></thead>
         <tbody>${rows.map((p) => html`<tr data-href="/pacientes/${p.id}">
-          <td><a href="/pacientes/${p.id}"><b>${nm(p)}</b></a>${p.social_name ? html`<small class="muted"> (${p.name})</small>` : ''}</td>
+          <td><a href="/pacientes/${p.id}"><b>${nm(p)}</b></a>${p.social_name ? html`<small class="muted"> (${p.name})</small>` : ''} ${Fee.badge(p.fee_type)}${p.fee_review ? html` <span class="badge b-falta" title="Agendado pelo Zelo com valor especial">conferir</span>` : ''}</td>
           <td>${p.phone || '—'}</td>${ownOnly(req.user) ? '' : html`<td>${p.responsavel || '—'}</td>`}<td>${label(p.modality)}</td>
           <td>${p.ultima ? brDate(p.ultima) : '—'}</td><td>${p.proxima ? brDateTime(p.proxima) : '—'}</td><td>${badge(p.status)}</td></tr>`)}</tbody>
       </table></div>` : html`<p class="muted pad">Nenhum paciente encontrado.</p>`}
@@ -115,7 +119,7 @@ function form(req, p = {}, action, docs = [], ins = { list: [], plan: null }) {
     <label class="fld span2"><span>Contato de emergência (nome, vínculo e telefone)</span><input name="emergency" maxlength="300" value="${p.emergency || ''}"></label>
     <h2 class="span2">Atendimento</h2>
     <label class="fld"><span>Modalidade</span>${sel('modality', ['online', 'presencial', 'hibrido'], p.modality || 'online')}</label>
-    ${ownOnly(req.user) ? '' : html`<label class="fld"><span>Psicólogo(a) responsável</span><select name="owner_id">${docs.map((d) => html`<option value="${d.id}" ${d.id === (p.owner_id || req.user.id) ? raw('selected') : ''}>${d.name}</option>`)}</select></label>`}
+    ${ownOnly(req.user) ? '' : html`<label class="fld"><span>Psicólogo(a) responsável</span><select name="owner_id">${docs.map((d) => html`<option value="${d.id}" data-fee="${d.fee_default ?? ''}" data-social="${d.fee_social ?? ''}" ${d.id === (p.owner_id || req.user.id) ? raw('selected') : ''}>${d.name}</option>`)}</select></label>`}
     <label class="fld"><span>Situação</span>${sel('status', ['ativo', 'pausa', 'alta', 'inativo'], p.status || 'ativo')}</label>
     <fieldset class="fld span2 pay-kind" data-pay-kind><legend>Tipo de atendimento</legend>
       <div class="seg-radio"><label><input type="radio" name="pay_kind" value="particular" ${p.pay_kind !== 'convenio' ? raw('checked') : ''}><span>Particular</span></label><label><input type="radio" name="pay_kind" value="convenio" ${p.pay_kind === 'convenio' ? raw('checked') : ''}><span>Convênio</span></label></div>
@@ -128,7 +132,8 @@ function form(req, p = {}, action, docs = [], ins = { list: [], plan: null }) {
       <p class="span2 muted small">Autorizações e guias ficam na aba Convênio da ficha.</p>`
       : html`<p class="span2 flash info">Nenhum convênio credenciado ainda. ${can(req.user, 'usuarios') ? html`<a class="link" href="/configuracoes/convenios">Ligar os convênios em Configurações → Convênios</a>.` : 'Peça à administração para ligar em Configurações → Convênios.'}</p>`}
     </div>
-    <label class="fld"><span>Valor da sessão (R$)</span><input name="session_fee" inputmode="decimal" value="${p.session_fee ? String(p.session_fee).replace('.', ',') : ''}" placeholder="0,00"></label>
+    ${feeTypeField(req, p, docs)}
+    <label class="fld" data-fee-box><span>Valor da sessão (R$)</span><input name="session_fee" inputmode="decimal" value="${p.session_fee ? String(p.session_fee).replace('.', ',') : ''}" placeholder="0,00"></label>
     <label class="fld"><span>Responsável financeiro (se outra pessoa paga)</span><input name="payer_name" maxlength="160" value="${p.payer_name || ''}" placeholder="Nome de quem paga"></label>
     <label class="fld"><span>CPF do responsável financeiro</span><input name="payer_cpf" maxlength="18" value="${p.payer_cpf ? docFmt(p.payer_cpf) : ''}" placeholder="Para o recibo / Receita Saúde" autocomplete="off" inputmode="numeric" data-mask="doc"></label>
     <label class="fld"><span>Onde o paciente paga</span><select name="pay_to"><option value="clinica" ${p.pay_to !== 'profissional' ? raw('selected') : ''}>Na clínica</option><option value="profissional" ${p.pay_to === 'profissional' ? raw('selected') : ''}>Direto ao profissional</option></select></label>
@@ -142,6 +147,24 @@ function form(req, p = {}, action, docs = [], ins = { list: [], plan: null }) {
     <label class="fld span2"><span>Observações administrativas (criptografadas)</span><textarea name="notes" rows="3">${p.notes || ''}</textarea></label>
     <div class="span2 actions"><button class="btn" type="submit">Salvar</button><a class="btn ghost" href="${p.id ? `/pacientes/${p.id}` : '/pacientes'}">Cancelar</a></div>
   </form>`;
+}
+
+// Valor do atendimento (particular): padrão, social ou voluntário. O valor sugerido vem do(a) profissional.
+function feeTypeField(req, p, docs) {
+  const ft = Fee.typeOf(p.fee_type);
+  const me = ownOnly(req.user) ? docs.find((d) => d.id === req.user.id) : null;
+  return html`<fieldset class="fld span2" data-fee-type ${me ? raw(`data-fee="${me.fee_default ?? ''}" data-social="${me.fee_social ?? ''}"`) : ''}><legend>Valor do atendimento</legend>
+      <div class="seg-radio">${Object.entries(Fee.TYPES).map(([k, l]) => html`<label><input type="radio" name="fee_type" value="${k}" ${k === ft ? raw('checked') : ''}><span>${l}</span></label>`)}</div>
+      <small class="muted" data-fee-hint>Valor social: o valor sugerido é o do(a) profissional e pode ser mudado aqui. Voluntário: sem cobrança, mas as sessões aparecem no financeiro. Em sessões pelo convênio vale o valor do convênio.</small>
+    </fieldset>`;
+}
+// Aplica o tipo: valor do profissional quando vazio, voluntário sem valor, e respeita as vagas
+async function applyFeeType(d, exceptId = 0, prev = null) {
+  d.fee_type = Fee.typeOf(d.fee_type);
+  d.session_fee = await Fee.feeFor(d.owner_id, d.fee_type, d.session_fee);
+  const counts = ['ativo', 'pausa'].includes(d.status);
+  const changed = !prev || prev.fee_type !== d.fee_type || prev.owner_id !== d.owner_id || !['ativo', 'pausa'].includes(prev.status);
+  return counts && changed ? Fee.capError(d.owner_id, d.fee_type, exceptId) : null;
 }
 
 // Particular ou convênio: dados do formulário a partir da carteirinha padrão do paciente
@@ -183,7 +206,7 @@ function readBody(b, prevConsent, owner) {
     cpf_enc: encrypt(cpfFmt(str(b.cpf, 20))), address_enc: encrypt(str(b.address, 300)), emergency_enc: encrypt(str(b.emergency, 300)),
     modality: ['online', 'presencial', 'hibrido'].includes(b.modality) ? b.modality : 'online',
     status: ['ativo', 'pausa', 'alta', 'inativo'].includes(b.status) ? b.status : 'ativo',
-    session_fee: dec(b.session_fee),
+    session_fee: dec(b.session_fee), fee_type: Fee.typeOf(b.fee_type), fee_review: 0,
     pay_to: b.pay_to === 'profissional' ? 'profissional' : 'clinica',
     payer_name: str(b.payer_name, 160) || null,
     payer_cpf_enc: str(b.payer_name, 160) && str(b.payer_cpf, 20) ? encrypt(docFmt(str(b.payer_cpf, 20))) : null,
@@ -205,6 +228,7 @@ r.post('/rapido', async (req, res) => {
   const d = readBody({ name: b.name, phone: b.phone, email: b.email, modality: b.modality, whatsapp_optin: b.whatsapp_optin, email_optin: b.email_optin }, null, await ownerFrom(req));
   if (!d.name || d.name.length < 3) return res.status(400).json({ ok: false, error: 'Informe o nome do paciente.' });
   if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return res.status(400).json({ ok: false, error: 'E-mail inválido.' });
+  await applyFeeType(d);
   const cols = Object.keys(d);
   const out = await q(`INSERT INTO patients (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`, Object.values(d));
   await audit(req, 'paciente-criar', `patient:${out.insertId} (agenda)`);
@@ -214,6 +238,7 @@ r.post('/novo', async (req, res) => {
   const d = readBody(req.body, null, await ownerFrom(req));
   if (!d.name) return res.flash('Informe o nome.', 'err').redirect('/pacientes/novo');
   const errs = docErrors(req.body);
+  const capErr = await applyFeeType(d); if (capErr) errs.push(capErr);
   if (errs.length) return formAgain(req, res, { ...req.body, consent_at: d.consent_at, owner_id: d.owner_id, session_fee: d.session_fee, whatsapp_optin: d.whatsapp_optin, email_optin: d.email_optin, sms_optin: d.sms_optin, birthday_optin: d.birthday_optin, react_optin: d.react_optin, survey_optin: d.survey_optin }, '/pacientes/novo', errs, 'Novo paciente');
   const cols = Object.keys(d);
   const out = await q(`INSERT INTO patients (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`, Object.values(d));
@@ -247,11 +272,12 @@ r.get('/:id/editar', async (req, res, next) => {
 });
 
 r.post('/:id/editar', async (req, res, next) => {
-  const p = await one('SELECT id, consent_at, owner_id FROM patients WHERE id = ?', [int(req.params.id)]);
+  const p = await one('SELECT id, consent_at, owner_id, fee_type, status FROM patients WHERE id = ?', [int(req.params.id)]);
   if (!p) return next();
   const d = readBody(req.body, p.consent_at, await ownerFrom(req, p.owner_id));
   if (!d.name) return res.flash('Informe o nome.', 'err').redirect(`/pacientes/${p.id}/editar`);
   const errs = docErrors(req.body);
+  const capErr = await applyFeeType(d, p.id, p); if (capErr) errs.push(capErr);
   if (errs.length) return formAgain(req, res, { ...req.body, id: p.id, consent_at: d.consent_at, owner_id: d.owner_id, session_fee: d.session_fee, whatsapp_optin: d.whatsapp_optin, email_optin: d.email_optin, sms_optin: d.sms_optin, birthday_optin: d.birthday_optin, react_optin: d.react_optin, survey_optin: d.survey_optin }, `/pacientes/${p.id}/editar`, errs, 'Editar paciente');
   await q(`UPDATE patients SET ${Object.keys(d).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...Object.values(d), p.id]);
   await audit(req, 'paciente-editar', `patient:${p.id}`);
@@ -293,7 +319,7 @@ r.get('/:id', async (req, res, next) => {
     title: nm(p), active: 'pacientes',
     body: html`
     <header class="ph"><div><p class="eyebrow">${label(p.status)} · ${label(p.modality)} · ${ins.fields.pay_kind === 'convenio' ? `Convênio ${ins.list.find((i) => i.id === ins.fields.insurer_id)?.name || ''}` : 'Particular'}${p.birth_date ? ` · ${age(p.birth_date)}` : ''}${owner ? ` · resp. ${owner.name}` : ''}</p><h1>${nm(p)}</h1>
-      ${p.social_name ? html`<p class="muted">Nome civil: ${p.name}</p>` : ''}</div>
+      ${p.social_name ? html`<p class="muted">Nome civil: ${p.name}</p>` : ''}${p.fee_type !== 'padrao' ? html`<p>${Fee.badge(p.fee_type)}</p>` : ''}</div>
       <div class="ph-actions">
         ${clin && isClinician(req.user.role) ? html`<a class="btn" href="/pacientes/${p.id}/sessao">Sessão / registro</a>` : ''}
         <a class="btn ${clin && isClinician(req.user.role) ? 'ghost' : ''}" href="/agenda/nova?paciente=${p.id}">+ Agendar</a>
@@ -302,6 +328,7 @@ r.get('/:id', async (req, res, next) => {
         <a class="btn ghost" href="/pacientes/${p.id}/editar">Editar</a>
       </div></header>
 
+    ${p.fee_review ? html`<div class="flash warn">Cadastrado pelo Zelo com <b>${Fee.TYPES[p.fee_type] || 'valor especial'}</b>. Confira se o atendimento se encaixa nos critérios. <form method="post" action="/pacientes/${p.id}/conferido" class="inline"><button class="btn small">Conferido</button></form> <a class="link" href="/pacientes/${p.id}/editar">Mudar o valor</a></div>` : ''}
     <section class="kpis small">
       <div class="kpi"><span>Sessões realizadas</span><b>${done}</b></div>
       <div class="kpi"><span>Próxima sessão</span><b>${upcoming[0] ? brDateTime(upcoming[0].starts_at) : '—'}</b></div>
@@ -416,7 +443,7 @@ r.get('/:id', async (req, res, next) => {
       <dt>Emergência</dt><dd>${p.emergency || '—'}</dd>
       <dt>Responsável</dt><dd>${owner ? owner.name : '—'}</dd>
       <dt>Tipo de atendimento</dt><dd>${ins.fields.pay_kind === 'convenio' ? `Convênio · ${ins.list.find((i) => i.id === ins.fields.insurer_id)?.name || ''}${ins.fields.card ? ` · carteirinha ${Ins.maskCard(ins.fields.card)}` : ''}` : 'Particular'}</dd>
-      <dt>Valor da sessão</dt><dd>${money(p.session_fee)} · paga ${p.pay_to === 'profissional' ? 'direto ao profissional' : 'na clínica'}</dd>
+      <dt>Valor da sessão</dt><dd>${p.fee_type === 'voluntario' ? 'Voluntário (gratuito)' : money(p.session_fee)}${p.fee_type === 'social' ? ' (valor social)' : ''} · paga ${p.pay_to === 'profissional' ? 'direto ao profissional' : 'na clínica'}</dd>
       ${p.payer_name ? html`<dt>Responsável financeiro</dt><dd>${p.payer_name}${p.payer_cpf ? ` · ${String(p.payer_cpf).replace(/\D/g, '').length === 14 ? 'CNPJ' : 'CPF'} ${docFmt(p.payer_cpf)}` : ''}</dd>` : ''}
       <dt>Consentimento/LGPD</dt><dd>${p.consent_at ? brDate(p.consent_at) : 'não registrado'}</dd>
       <dt>Observações</dt><dd class="pre">${p.notes || '—'}</dd>
@@ -448,6 +475,14 @@ r.get('/:id/sessao', async (req, res, next) => {
   send(res, page(req, { title: `Sessão · ${nm(p)}`, active: 'pacientes', live: 'sessao', body: await sessionPage(req, p, { apptId: int(req.query.a), auto: req.query.auto === '1', fim: req.query.fim === '1' }) }));
 });
 // Rascunho salvo sozinho (a cada pausa na digitação)
+r.post('/:id/conferido', async (req, res, next) => {
+  const p = await one('SELECT id FROM patients WHERE id = ?', [int(req.params.id)]);
+  if (!p) return next();
+  await q('UPDATE patients SET fee_review = 0 WHERE id = ?', [p.id]);
+  await audit(req, 'paciente-valor-conferido', `patient:${p.id}`);
+  res.flash('Valor do atendimento conferido.').redirect(`/pacientes/${p.id}`);
+});
+
 r.post('/:id/rascunho', express.json({ limit: '600kb' }), async (req, res) => {
   const p = await one('SELECT id FROM patients WHERE id = ?', [int(req.params.id)]);
   if (!p) return res.status(404).json({ ok: false, error: 'Paciente não encontrado.' });

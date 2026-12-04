@@ -156,7 +156,8 @@ export async function onAppointmentStatus(a, userId = null) {
     await q('UPDATE appointments SET package_id = NULL WHERE id = ?', [appt.id]);
     appt.package_id = null;
   }
-  if (charged && !charged.paid_at && !charged.settlement_id
+  const gratis = charged && charged.fee_type === 'voluntario' && !(Number(charged.amount) > 0) && !charged.settlement_id; // voluntário: registro “quitado” de R$ 0
+  if (charged && (gratis || (!charged.paid_at && !charged.settlement_id))
     && ((charged.origin === 'sessao' && !live) || (charged.origin === 'falta' && !chargeFalta))) {
     await logPay(charged, 'cancelado', userId, `Sessão passou para “${st}”`);
     await q('DELETE FROM payments WHERE id = ?', [charged.id]);
@@ -171,21 +172,33 @@ export async function onAppointmentStatus(a, userId = null) {
     await q('UPDATE appointments SET package_id = ? WHERE id = ?', [pk.id, appt.id]);
     return;
   }
-  const p = await one('SELECT session_fee, owner_id, pay_to FROM patients WHERE id = ?', [appt.patient_id]);
-  if (!p?.session_fee) return;
+  const p = await one('SELECT p.session_fee, p.owner_id, p.pay_to, p.fee_type, u.fee_default FROM patients p LEFT JOIN users u ON u.id = p.owner_id WHERE p.id = ?', [appt.patient_id]);
+  if (!p) return;
+  const ft = p.fee_type || 'padrao';
+  const ref = p.fee_default != null ? r2(p.fee_default) : null; // valor cheio do profissional, para mostrar o que foi abatido
+  const d = appt.starts_at.slice(0, 10); const br = d.split('-').reverse().join('/');
+  const r = await rule(p.owner_id);
+  if (ft === 'voluntario') {
+    // Gratuito: não cobra (nem falta), mas fica registrado no financeiro como sessão de R$ 0,00 já quitada
+    if (!live) return;
+    const ins = await q("INSERT IGNORE INTO payments (patient_id, appointment_id, description, amount, due_date, paid_at, professional_id, receiver, issuer, origin, fee_type, ref_amount) VALUES (?,?,?,0,?,?,?,?,?,'sessao','voluntario',?)",
+      [appt.patient_id, appt.id, `Atendimento voluntário — gratuito (${br})`, d, d, p.owner_id, p.pay_to, r.receipt_by, ref]);
+    if (ins.affectedRows) await logPay(ins.insertId, 'criado', userId, 'Atendimento voluntário: sem cobrança');
+    return;
+  }
+  if (!p.session_fee) return;
   const amount = live ? r2(p.session_fee) : noShowAmount(p.session_fee, pol);
   if (amount <= 0) return;
-  const r = await rule(p.owner_id);
-  const d = appt.starts_at.slice(0, 10); const br = d.split('-').reverse().join('/');
-  const ins = await q('INSERT IGNORE INTO payments (patient_id, appointment_id, description, amount, due_date, professional_id, receiver, issuer, origin) VALUES (?,?,?,?,?,?,?,?,?)',
-    [appt.patient_id, appt.id, live ? `Sessão de psicoterapia (${br})` : `Falta sem aviso prévio (${br})`, amount, d, p.owner_id, p.pay_to, r.receipt_by, live ? 'sessao' : 'falta']);
-  if (ins.affectedRows) await logPay(ins.insertId, 'criado', userId, live ? 'Sessão' : 'Falta sem aviso'); // índice único: nunca duas cobranças da mesma sessão
+  const refAmt = live && ft === 'social' && ref > amount ? ref : null;
+  const ins = await q('INSERT IGNORE INTO payments (patient_id, appointment_id, description, amount, due_date, professional_id, receiver, issuer, origin, fee_type, ref_amount) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    [appt.patient_id, appt.id, live ? `Sessão de psicoterapia${ft === 'social' ? ' — valor social' : ''} (${br})` : `Falta sem aviso prévio (${br})`, amount, d, p.owner_id, p.pay_to, r.receipt_by, live ? 'sessao' : 'falta', ft, refAmt]);
+  if (ins.affectedRows) await logPay(ins.insertId, 'criado', userId, live ? (ft === 'social' ? 'Sessão (valor social)' : 'Sessão') : 'Falta sem aviso'); // índice único: nunca duas cobranças da mesma sessão
 }
 
 // ---------- relatório para Receita Saúde / Carnê-Leão ----------
 // Recebimentos pagos no mês, com beneficiário (paciente) e pagador (responsável financeiro, se houver).
 export async function report(ym, { profId = null, issuer = null } = {}) {
-  const where = ["x.paid_at IS NOT NULL", "DATE_FORMAT(x.paid_at,'%Y-%m') = ?", "x.origin <> 'convenio'"]; const args = [ym]; // o que a operadora paga não é recibo de paciente (Receita Saúde)
+  const where = ["x.paid_at IS NOT NULL", "DATE_FORMAT(x.paid_at,'%Y-%m') = ?", "x.origin <> 'convenio'", 'x.amount > 0']; const args = [ym]; // o que a operadora paga não é recibo de paciente (Receita Saúde)
   if (profId) { where.push('x.professional_id = ?'); args.push(profId); }
   if (issuer) { where.push(`${ISSUER_SQL} = ?`); args.push(issuer); }
   const rows = await q(`SELECT x.id, x.paid_at, x.amount, x.method, x.description, x.professional_id, x.patient_id, x.rs_issued_at, x.receiver, ${ISSUER_SQL} issuer_eff,

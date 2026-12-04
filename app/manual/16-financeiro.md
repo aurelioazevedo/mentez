@@ -4,8 +4,8 @@ resumo: Recebimentos dos pacientes, contas, pacotes, cobrança online com Pix e 
 icone: wallet
 ordem: 16
 publico: equipe
-atualizado: 2026-12-01
-palavras: financeiro, pagamento, receber, pix, boleto, cartão, cobrança, recibo, receita saúde, nota fiscal, nfs-e, pacote, conciliação, extrato, repasse, acerto, despesa, conta a pagar, fluxo de caixa, inadimplência
+atualizado: 2026-12-04
+palavras: financeiro, pagamento, receber, pix, boleto, cartão, cobrança, recibo, receita saúde, nota fiscal, nfs-e, pacote, conciliação, extrato, repasse, acerto, despesa, conta a pagar, fluxo de caixa, inadimplência, valor social, voluntário, gratuito, abatido
 ---
 # Financeiro
 
@@ -16,6 +16,12 @@ O psicólogo vê **Minhas finanças**; a administração vê a clínica toda.
 ## Receber de um paciente
 1. Ao finalizar a sessão, registre o pagamento (Pix, dinheiro, cartão, transferência) ou deixe em aberto.
 2. Para dar baixa depois: **Financeiro → Pacientes** ([abrir](/financeiro/receber)) → o lançamento → **Receber**.
+
+## Valor social e atendimento voluntário
+- Sessão de paciente com **valor social** gera o lançamento com o valor social e guarda o valor padrão do profissional, para mostrar quanto foi abatido.
+- Sessão **voluntária** gera um lançamento de R$ 0,00 marcado **Gratuito**: não cobra, não tem recibo e falta não é cobrada.
+- Em **Financeiro → Pacientes**, use os filtros **Valor social** e **Voluntário**.
+- Em **Financeiro → Relatórios → Valor social e voluntário** ([abrir](/financeiro/relatorios?ver=social)) veja, por mês e por profissional, as sessões padrão, sociais (cobrado e abatido) e voluntárias (valor não cobrado), com planilha CSV.
 
 ## Emitir recibo
 1. **Financeiro → Pacientes** → o pagamento recebido → **Recibo**.

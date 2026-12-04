@@ -407,7 +407,7 @@ r.post('/pagamentos/:id/paguei', async (req, res) => {
 });
 r.get('/recibos/:id', async (req, res, next) => {
   if (!req.ppc.showReceipts) return next();
-  const x = await one("SELECT x.*, p.name, p.cpf_enc FROM payments x JOIN patients p ON p.id = x.patient_id WHERE x.id = ? AND x.patient_id = ? AND x.paid_at IS NOT NULL AND x.origin <> 'convenio'", [int(req.params.id), req.pp.p.id]);
+  const x = await one("SELECT x.*, p.name, p.cpf_enc FROM payments x JOIN patients p ON p.id = x.patient_id WHERE x.id = ? AND x.patient_id = ? AND x.paid_at IS NOT NULL AND x.origin <> 'convenio' AND x.amount > 0", [int(req.params.id), req.pp.p.id]);
   if (!x) return next();
   await q('INSERT INTO audit_log (user_id, action, target) VALUES (NULL, ?, ?)', ['portal-recibo', `payment:${x.id}`]);
   send(res, await receiptPage(x, req));

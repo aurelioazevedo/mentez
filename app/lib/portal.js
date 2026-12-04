@@ -127,7 +127,7 @@ export const past = (pid) => q("SELECT * FROM appointments WHERE patient_id = ? 
 export const ownAppt = (pid, id) => one("SELECT a.*, p.name, p.social_name, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ? AND a.patient_id = ? AND a.status IN ('agendada','confirmada') AND a.starts_at > NOW()", [id, pid]);
 // o que o convênio paga não aparece para o paciente
 export const openPayments = (pid) => q("SELECT * FROM payments WHERE patient_id = ? AND paid_at IS NULL AND origin <> 'convenio' ORDER BY due_date, id", [pid]);
-export const paidPayments = (pid) => q("SELECT * FROM payments WHERE patient_id = ? AND paid_at IS NOT NULL AND origin <> 'convenio' ORDER BY paid_at DESC, id DESC LIMIT 40", [pid]);
+export const paidPayments = (pid) => q("SELECT * FROM payments WHERE patient_id = ? AND paid_at IS NOT NULL AND origin <> 'convenio' AND amount > 0 ORDER BY paid_at DESC, id DESC LIMIT 40", [pid]);
 export const terms = (pid) => q("SELECT * FROM consent_links WHERE patient_id = ? AND status IN ('pendente','aceito','recusado') ORDER BY id DESC LIMIT 20", [pid]);
 export const exercises = (pid) => q("SELECT * FROM assignments WHERE patient_id = ? AND (expires_at > NOW() OR status IN ('respondido','revisado')) ORDER BY created_at DESC LIMIT 30", [pid]);
 

@@ -7,6 +7,7 @@ import { q, one, audit } from '../lib/db.js';
 import { page, html, raw, brDateTime, avatar, themeOf, logoTag, appLogo, menuUi, MENU_UI } from '../lib/html.js';
 import { router, send } from '../lib/router.js';
 import { can, ROLES, homeFor, isClinician } from '../lib/perm.js';
+import * as Fee from '../lib/feetype.js';
 import { bare } from '../lib/html.js';
 import { accountCard } from './google.js';
 import * as PUSH from '../lib/push.js';
@@ -139,6 +140,7 @@ r.get('/', async (req, res) => {
         <label class="fld"><span>Chave Pix</span><input name="pix_key" value="${myRule.pix_key}" maxlength="140" autocomplete="off"></label>
         <div class="span2 actions"><button class="btn">Salvar chave Pix</button></div>
       </form></section>` : ''}
+    ${isClinician(req.user.role) && u.attends ? Fee.cfgForm(u, '/conta/valores', true) : ''}
     <section class="card" id="aparencia"><h2>Aparência</h2>
       <form method="post" action="/conta/tema" class="stack">
         <div class="theme-pick">${[['claro', '☀️ Claro (padrão)'], ['escuro', '🌙 Escuro'], ['auto', '🖥️ Automático (segue o aparelho)']].map(([v, l]) => html`<label><input type="radio" name="tema" value="${v}" ${({ dark: 'escuro', light: 'claro', auto: 'auto' })[themeOf(req)] === v ? raw('checked') : ''} data-autosubmit-check><span>${l}</span></label>`)}</div>
@@ -278,6 +280,15 @@ r.post('/certificado/remover', async (req, res) => {
 });
 
 // ---------- tema (claro / escuro / automático) ----------
+r.post('/valores', async (req, res) => {
+  const u = await one('SELECT id, role, attends FROM users WHERE id = ?', [req.user.id]);
+  if (!isClinician(u.role) || !u.attends) return res.redirect('/conta');
+  const out = await Fee.saveCfg(u.id, req.body);
+  if (!out.ok) return res.flash(out.error, 'err').redirect('/conta#valores');
+  await audit(req, 'conta-valores', `user:${u.id}`);
+  res.flash('Valores do atendimento salvos.').redirect('/conta#valores');
+});
+
 r.post('/pix', async (req, res) => {
   if (!hasPix(req.user)) return res.status(403).send('Sem permissão');
   const type = KEY_TYPES[req.body.pix_type] ? req.body.pix_type : null;

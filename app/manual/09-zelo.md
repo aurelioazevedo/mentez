@@ -4,8 +4,8 @@ resumo: Como ligar e configurar o Zelo no WhatsApp, no site e no portal; o que e
 icone: bot
 ordem: 9
 publico: equipe
-atualizado: 2026-12-01
-palavras: zelo, atendente virtual, ia, robô, chatbot, inteligência artificial, whatsapp, agendar automático, transferir, humano, simulador, provedor, chave api, claude, groq, painel do zelo, conversas, chat do site
+atualizado: 2026-12-04
+palavras: zelo, atendente virtual, ia, robô, chatbot, inteligência artificial, whatsapp, agendar automático, transferir, humano, simulador, provedor, chave api, claude, groq, painel do zelo, conversas, chat do site, valor social, gratuito, desconto
 ---
 # Zelo, o atendente virtual
 
@@ -27,6 +27,11 @@ O Zelo conversa com pacientes e interessados pelo WhatsApp (e pelo chat do site 
 - Registra contatos novos no CRM (sem detalhes clínicos).
 - Retoma com gentileza, uma única vez, quem viu horários e não marcou.
 - Agenda para outra pessoa (cônjuge, familiar), com o nome completo de quem será atendido.
+
+## Valor social e atendimento gratuito
+Por padrão o Zelo **nunca** oferece nem aceita valor social ou atendimento gratuito: se a pessoa pedir, ele diz que vai verificar e transfere para a equipe. O próprio sistema recusa o agendamento, mesmo que a IA tente.
+Para liberar, o profissional marca em **Conta → Valores do atendimento** ([abrir](/conta#valores)): **O Zelo pode oferecer valor social** e/ou **O Zelo pode agendar atendimento voluntário**, com o valor social e o limite de vagas.
+Com a opção ligada, o Zelo só oferece a quem pedir, só para novos pacientes e só enquanto houver vaga. O paciente fica marcado **para conferir** na ficha, e o aviso do agendamento mostra o tipo. Paciente que já existe não muda de valor pelo Zelo.
 
 ## Quando ele transfere para a equipe
 Sinal de risco (sempre, com urgência), assunto clínico, pedido da pessoa, reclamação, financeiro complexo, documentos, menor de idade e qualquer coisa fora do que ele faz. A equipe recebe notificação; com o **atendimento humano pelo celular** ligado, os operadores recebem a conversa no WhatsApp e respondem por lá.

@@ -715,7 +715,7 @@ r.post('/:id/excluir', async (req, res, next) => {
   const a = await one('SELECT a.*, p.session_fee, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?', [int(req.params.id)]);
   if (!a) return next();
   const back = safeBack(req.body.back, '/agenda');
-  if (await one('SELECT id FROM payments WHERE appointment_id = ? AND (paid_at IS NOT NULL OR settlement_id IS NOT NULL)', [a.id])) return res.flash('Esta sessão tem pagamento recebido — cancele em vez de excluir.', 'err').redirect(back);
+  if (await one('SELECT id FROM payments WHERE appointment_id = ? AND ((paid_at IS NOT NULL AND amount > 0) OR settlement_id IS NOT NULL)', [a.id])) return res.flash('Esta sessão tem pagamento recebido — cancele em vez de excluir.', 'err').redirect(back);
   let freed = null;
   if (a.status !== 'cancelada') { await q("UPDATE appointments SET status = 'cancelada' WHERE id = ?", [a.id]); await autoPayment({ ...a, status: 'cancelada' }); }
   if (['agendada', 'confirmada'].includes(a.status)) freed = await Waitlist.slotFreed({ ...a, id: null }, req.user.id);

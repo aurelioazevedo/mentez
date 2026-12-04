@@ -23,6 +23,7 @@ import { KEY_TYPES, normalizeKey } from '../lib/pix.js';
 import express from 'express';
 import QRCode from 'qrcode';
 import { todayLocal, isYmd, isYm, addMonths, addDays, monthName, longDate, extenso } from '../lib/time.js';
+import * as Fee from '../lib/feetype.js';
 
 const r = router();
 const nm = (p) => p.social_name || p.name;
@@ -133,11 +134,13 @@ r.get('/receber', async (req, res) => {
   if (status === 'aberto') where += ' AND x.paid_at IS NULL';
   if (status === 'atrasado') { where = 'x.paid_at IS NULL AND x.due_date < ?'; params[0] = today; }
   if (prof) { where += ' AND x.professional_id = ?'; params.push(prof); }
+  const tipo = ['social', 'voluntario'].includes(req.query.tipo) ? req.query.tipo : '';
+  if (tipo) { where += ' AND x.fee_type = ?'; params.push(tipo); }
   const rows = await q(`SELECT x.*, p.name, p.social_name, u.name pro FROM payments x JOIN patients p ON p.id = x.patient_id LEFT JOIN users u ON u.id = x.professional_id WHERE ${where} ORDER BY x.due_date, x.id`, params);
   const sum = (f) => rows.filter(f).reduce((s, x) => s + Number(x.amount), 0);
   const patients = await q(`SELECT id, name, social_name, session_fee FROM patients WHERE status <> 'inativo' ${all ? '' : 'AND owner_id = ?'} ORDER BY name`, all ? [] : [req.user.id]);
   const pros = all ? await professionals() : [];
-  const qs = (o) => new URLSearchParams({ mes: ym, status, ...(prof && all ? { prof } : {}), ...o }).toString();
+  const qs = (o) => new URLSearchParams({ mes: ym, status, ...(prof && all ? { prof } : {}), ...(tipo ? { tipo } : {}), ...o }).toString();
   const waOn = WA.ready(await WA.config());
   const lateN = rows.filter((x) => !x.paid_at && dt(x.due_date) < today).length;
   send(res, page(req, {
@@ -150,7 +153,7 @@ r.get('/receber', async (req, res) => {
       <div class="kpi"><span>Recebido</span><b>${money(sum((x) => x.paid_at))}</b><small>${money(sum((x) => x.paid_at && x.receiver === 'clinica'))} na clínica · ${money(sum((x) => x.paid_at && x.receiver === 'profissional'))} direto</small></div>
       <div class="kpi"><span>Em aberto</span><b>${money(sum((x) => !x.paid_at && dt(x.due_date) >= today))}</b></div>
       <div class="kpi"><span>Atrasado</span><b>${money(sum((x) => !x.paid_at && dt(x.due_date) < today))}</b></div>
-      <div class="kpi"><span>Lançamentos</span><b>${rows.length}</b></div>
+      <div class="kpi"><span>Lançamentos</span><b>${rows.length}</b>${rows.some((x) => x.fee_type === 'social' || x.fee_type === 'voluntario') ? html`<small>${rows.filter((x) => x.fee_type === 'social').length} com valor social · ${rows.filter((x) => x.fee_type === 'voluntario').length} voluntário(s)</small>` : ''}</div>
     </section>
     <details class="card fin-new"><summary><b>+ Novo lançamento avulso</b> <span class="muted small">(sessões realizadas já geram a cobrança sozinhas; pacotes ficam na aba Pacotes)</span></summary>
       <form method="post" action="/financeiro/novo" class="form-grid">
@@ -162,14 +165,15 @@ r.get('/receber', async (req, res) => {
       </form></details>
     <form class="filters" method="get"><input type="hidden" name="mes" value="${ym}">
       ${['todos', 'pago', 'aberto', 'atrasado'].map((s) => html`<a class="chip ${s === status ? 'on' : ''}" href="?${qs({ status: s })}">${{ todos: 'Todos', pago: 'Pagos', aberto: 'Em aberto', atrasado: 'Atrasados' }[s]}</a>`)}
+      ${[['social', 'Valor social'], ['voluntario', 'Voluntário']].map(([k, l]) => html`<a class="chip ${tipo === k ? 'on' : ''}" href="?${qs({ tipo: tipo === k ? '' : k })}">${l}</a>`)}
       ${all ? html`<select name="prof" data-autosubmit><option value="">Todos os profissionais</option>${pros.map((u) => html`<option value="${u.id}" ${prof === u.id ? raw('selected') : ''}>${u.name}</option>`)}</select><input type="hidden" name="status" value="${status}">` : ''}
     </form>
     ${status === 'atrasado' && waOn && lateN ? html`<form method="post" action="/financeiro/receber/cobrar-atrasados" class="bulk-charge" data-confirm="Enviar cobrança pelo WhatsApp para os pacientes em atraso que autorizaram mensagens? (no máximo 30, um a cada ~5 segundos; quem já foi cobrado nos últimos 3 dias fica de fora)">${prof && all ? html`<input type="hidden" name="prof" value="${prof}">` : ''}<button class="btn">💬 Cobrar atrasados pelo WhatsApp (${lateN})</button></form>` : ''}
     <section class="card flush">${rows.length ? html`<div class="tbl-wrap"><table class="tbl hover"><thead><tr><th>Vencimento</th><th>Paciente</th><th>Descrição</th>${all ? html`<th>Profissional</th>` : ''}<th>Valor</th><th>Recebe</th><th>Situação</th><th></th></tr></thead>
-      <tbody>${rows.map((x) => html`<tr data-href="/financeiro/${x.id}"><td>${brDate(x.due_date)}</td><td><a href="/pacientes/${x.patient_id}?aba=financeiro">${nm(x)}</a></td><td>${x.description}${x.package_id ? html` <span class="badge b-confirmada">pacote</span>` : ''}${x.origin === 'falta' ? html` <span class="badge b-falta">falta</span>` : ''}${x.charged_at && !x.paid_at ? html` <span class="badge b-agendada" title="Cobrança enviada em ${brDate(x.charged_at)}">💬 cobrado</span>` : ''}${x.informed_at && !x.paid_at ? html` <span class="badge b-confirmada" title="O paciente avisou pelo portal em ${brDateTime(x.informed_at)}">✓ paciente informou</span>` : ''}</td>${all ? html`<td>${x.pro ? x.pro.split(' ')[0] : '—'}</td>` : ''}<td>${money(x.amount)}</td>
+      <tbody>${rows.map((x) => html`<tr data-href="/financeiro/${x.id}"><td>${brDate(x.due_date)}</td><td><a href="/pacientes/${x.patient_id}?aba=financeiro">${nm(x)}</a></td><td>${x.description}${x.package_id ? html` <span class="badge b-confirmada">pacote</span>` : ''}${x.origin === 'falta' ? html` <span class="badge b-falta">falta</span>` : ''} ${Fee.badge(x.fee_type)}${x.charged_at && !x.paid_at ? html` <span class="badge b-agendada" title="Cobrança enviada em ${brDate(x.charged_at)}">💬 cobrado</span>` : ''}${x.informed_at && !x.paid_at ? html` <span class="badge b-confirmada" title="O paciente avisou pelo portal em ${brDateTime(x.informed_at)}">✓ paciente informou</span>` : ''}</td>${all ? html`<td>${x.pro ? x.pro.split(' ')[0] : '—'}</td>` : ''}<td>${money(x.amount)}</td>
         <td><span class="badge ${x.receiver === 'clinica' ? 'b-confirmada' : 'b-agendada'}">${RECV[x.receiver]}</span></td>
-        <td>${x.paid_at ? html`<span class="badge b-realizada">Pago ${brDate(x.paid_at)} · ${label(x.method)}</span>` : statusBadge(null, dt(x.due_date), today)}${x.settlement_id ? html` <span class="badge b-cancelada" title="Já incluído num acerto fechado">acertado</span>` : ''}</td>
-        <td>${x.paid_at ? html`<a class="link small" href="/financeiro/${x.id}/recibo" target="_blank">recibo</a>` : html`<a class="link small" href="/financeiro/${x.id}">receber</a>`}</td></tr>`)}</tbody></table></div>`
+        <td>${x.fee_type === 'voluntario' && !(Number(x.amount) > 0) ? html`<span class="badge b-confirmada">Gratuito</span>` : x.paid_at ? html`<span class="badge b-realizada">Pago ${brDate(x.paid_at)} · ${label(x.method)}</span>` : statusBadge(null, dt(x.due_date), today)}${x.settlement_id ? html` <span class="badge b-cancelada" title="Já incluído num acerto fechado">acertado</span>` : ''}</td>
+        <td>${!(Number(x.amount) > 0) ? '' : x.paid_at ? html`<a class="link small" href="/financeiro/${x.id}/recibo" target="_blank">recibo</a>` : html`<a class="link small" href="/financeiro/${x.id}">receber</a>`}</td></tr>`)}</tbody></table></div>`
       : html`<p class="muted pad">Nenhum lançamento.</p>`}</section>`,
   }));
 });
@@ -510,6 +514,7 @@ r.get('/relatorios', async (req, res) => {
   const ym = isYm(req.query.mes) ? req.query.mes : addMonths(todayLocal().slice(0, 7), -1);
   const issuer = ['profissional', 'clinica'].includes(req.query.emissor) ? req.query.emissor : 'profissional';
   const prof = all ? int(req.query.prof) : req.user.id;
+  if (req.query.ver === 'social') return socialReport(req, res, { all, ym, prof });
   const rows = await Fin.report(ym, { profId: prof || null, issuer });
   if (req.query.formato === 'csv') {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -531,6 +536,7 @@ r.get('/relatorios', async (req, res) => {
     <div class="filters">
       <a class="chip ${issuer === 'profissional' ? 'on' : ''}" href="?${qs({ emissor: 'profissional' })}">Recibos de pessoa física (Receita Saúde / Carnê-Leão)</a>
       <a class="chip ${issuer === 'clinica' ? 'on' : ''}" href="?${qs({ emissor: 'clinica' })}">Recebimentos da clínica (nota fiscal)</a>
+      <a class="chip" href="?${qs({ ver: 'social' })}">Valor social e voluntário</a>
       <a class="chip rs-chip" href="/financeiro/receita-saude?mes=${ym}${prof && all ? `&prof=${prof}` : ''}">✨ Assistente do Receita Saúde</a>
       ${all ? html`<form method="get" class="inline"><input type="hidden" name="mes" value="${ym}"><input type="hidden" name="emissor" value="${issuer}"><select name="prof" data-autosubmit><option value="">Todos os profissionais</option>${pros.map((u) => html`<option value="${u.id}" ${prof === u.id ? raw('selected') : ''}>${u.name}</option>`)}</select></form>` : ''}
     </div>
@@ -545,6 +551,45 @@ r.get('/relatorios', async (req, res) => {
       : html`<p class="muted pad">Nenhum recebimento neste mês.</p>`}</section>`,
   }));
 });
+
+// Sessões com valor padrão, social e voluntário (gratuito) do mês, por profissional
+async function socialReport(req, res, { all, ym, prof }) {
+  const sum = await Fee.summary(ym, prof || null);
+  const det = await q(`SELECT x.id, x.due_date, x.amount, x.ref_amount, x.fee_type, x.paid_at, p.name, p.social_name, u.name pro FROM payments x JOIN patients p ON p.id = x.patient_id LEFT JOIN users u ON u.id = x.professional_id
+    WHERE x.origin = 'sessao' AND x.fee_type IN ('social','voluntario') AND DATE_FORMAT(x.due_date,'%Y-%m') = ? ${prof ? 'AND x.professional_id = ?' : ''} ORDER BY x.due_date, x.id`, prof ? [ym, prof] : [ym]);
+  const byPro = {};
+  for (const r0 of sum) { const k = r0.pro || '—'; const o = (byPro[k] ||= { padrao: { n: 0, v: 0 }, social: { n: 0, v: 0, off: 0 }, voluntario: { n: 0, off: 0 } }); const t = o[r0.t] || o.padrao; t.n += r0.n; if ('v' in t) t.v += r0.v; if ('off' in t) t.off += r0.off; }
+  const tot = Object.values(byPro).reduce((a, o) => ({ sn: a.sn + o.social.n, sv: a.sv + o.social.v, soff: a.soff + o.social.off, vn: a.vn + o.voluntario.n, voff: a.voff + o.voluntario.off, pn: a.pn + o.padrao.n }), { sn: 0, sv: 0, soff: 0, vn: 0, voff: 0, pn: 0 });
+  if (req.query.formato === 'csv') {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`; const brv = (v) => Number(v || 0).toFixed(2).replace('.', ',');
+    const head = ['Data', 'Profissional', 'Paciente', 'Tipo', 'Valor cobrado', 'Valor de referência', 'Valor abatido (não cobrado)'];
+    const lines = det.map((x) => [brDate(x.due_date), x.pro || '', x.social_name || x.name, Fee.TYPES[x.fee_type], brv(x.amount), x.ref_amount == null ? '' : brv(x.ref_amount), x.ref_amount == null ? '' : brv(Math.max(Number(x.ref_amount) - Number(x.amount), 0))]);
+    await audit(req, 'financeiro-relatorio-social-csv', ym);
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="social-voluntario-${ym}.csv"` });
+    return res.send('\ufeff' + [head, ...lines].map((l) => l.map(esc).join(';')).join('\r\n'));
+  }
+  const pros = all ? await professionals() : [];
+  const qs = (o) => new URLSearchParams({ mes: ym, ver: 'social', ...(prof && all ? { prof } : {}), ...o }).toString();
+  send(res, page(req, {
+    title: 'Financeiro · Social e voluntário', active: 'financeiro',
+    body: html`<header class="ph"><div><p class="eyebrow">${monthName(ym)}</p><h1>Valor social e atendimento voluntário</h1></div>
+      <div class="ph-actions"><a class="btn ghost" href="?${qs({ mes: addMonths(ym, -1) })}">←</a><a class="btn ghost" href="?${qs({ mes: addMonths(ym, 1) })}">→</a><a class="btn" href="?${qs({ formato: 'csv' })}">⬇ Baixar planilha (CSV)</a></div></header>
+    ${tabs(req, 'relatorios', scopeOf(req))}
+    <div class="filters"><a class="chip" href="/financeiro/relatorios?mes=${ym}">← Recibos e recebimentos</a>
+      ${all ? html`<form method="get" class="inline"><input type="hidden" name="mes" value="${ym}"><input type="hidden" name="ver" value="social"><select name="prof" data-autosubmit><option value="">Todos os profissionais</option>${pros.map((u) => html`<option value="${u.id}" ${prof === u.id ? raw('selected') : ''}>${u.name}</option>`)}</select></form>` : ''}</div>
+    <p class="muted small">Sessões realizadas no mês (lançamentos de sessão). “Abatido” é a diferença para o valor padrão do(a) profissional; no voluntário, é o valor que deixou de ser cobrado. Sessões voluntárias não geram cobrança nem recibo.</p>
+    <section class="kpis">
+      <div class="kpi"><span>Sessões com valor social</span><b>${tot.sn}</b><small>${money(tot.sv)} cobrados · ${money(tot.soff)} abatidos</small></div>
+      <div class="kpi"><span>Sessões voluntárias</span><b>${tot.vn}</b><small>${money(tot.voff)} não cobrados</small></div>
+      <div class="kpi"><span>Sessões com valor padrão</span><b>${tot.pn}</b></div>
+    </section>
+    <section class="card flush">${Object.keys(byPro).length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Profissional</th><th>Padrão</th><th>Social</th><th>Cobrado (social)</th><th>Abatido (social)</th><th>Voluntário</th><th>Não cobrado (voluntário)</th></tr></thead>
+      <tbody>${Object.entries(byPro).map(([k, o]) => html`<tr><td>${k}</td><td>${o.padrao.n}</td><td>${o.social.n}</td><td>${money(o.social.v)}</td><td>${money(o.social.off)}</td><td>${o.voluntario.n}</td><td>${money(o.voluntario.off)}</td></tr>`)}</tbody></table></div>`
+      : html`<p class="muted pad">Nenhuma sessão lançada neste mês.</p>`}</section>
+    ${det.length ? html`<section class="card flush"><h2 class="pad-h">Sessões sociais e voluntárias</h2><div class="tbl-wrap"><table class="tbl hover"><thead><tr><th>Data</th>${all ? html`<th>Profissional</th>` : ''}<th>Paciente</th><th>Tipo</th><th>Cobrado</th><th>Referência</th></tr></thead>
+      <tbody>${det.map((x) => html`<tr data-href="/financeiro/${x.id}"><td>${brDate(x.due_date)}</td>${all ? html`<td>${x.pro ? x.pro.split(' ')[0] : '—'}</td>` : ''}<td>${x.social_name || x.name}</td><td>${Fee.badge(x.fee_type)}</td><td>${money(x.amount)}</td><td>${Fee.moneyOr(x.ref_amount)}</td></tr>`)}</tbody></table></div></section>` : ''}`,
+  }));
+}
 
 // =====================================================================
 // Assistente do Receita Saúde: recibo por recibo, com os dados prontos para copiar
@@ -993,10 +1038,12 @@ r.get('/:id', async (req, res, next) => {
   send(res, page(req, {
     title: 'Lançamento', active: 'financeiro',
     body: html`<header class="ph"><div><p class="eyebrow">Recebimento · ${nm(x)}${x.pro ? ` · ${proName({ name: x.pro, title: x.pro_title })}` : ''}</p><h1>${money(x.amount)}</h1></div>
-      <div class="ph-actions">${x.paid_at && !conv ? html`<a class="btn" href="/financeiro/${x.id}/recibo" target="_blank">Emitir recibo</a>` : ''}
-        ${x.paid_at && !conv && waOn && x.whatsapp_optin ? html`<form method="post" action="/financeiro/${x.id}/whatsapp"><button class="btn ghost">Enviar confirmação pelo WhatsApp</button></form>` : ''}
+      <div class="ph-actions">${x.paid_at && !conv && Number(x.amount) > 0 ? html`<a class="btn" href="/financeiro/${x.id}/recibo" target="_blank">Emitir recibo</a>` : ''}
+        ${x.paid_at && !conv && Number(x.amount) > 0 && waOn && x.whatsapp_optin ? html`<form method="post" action="/financeiro/${x.id}/whatsapp"><button class="btn ghost">Enviar confirmação pelo WhatsApp</button></form>` : ''}
         ${!x.paid_at && !conv && waOn && x.whatsapp_optin && x.phone ? html`<form method="post" action="/financeiro/${x.id}/cobrar" data-confirm="Enviar a cobrança de ${money(x.amount)} para ${nm(x)} pelo WhatsApp?"><button class="btn">💬 Cobrar pelo WhatsApp</button></form>` : ''}</div></header>
     ${conv ? html`<div class="flash info">A receber do convênio <b>${conv.name}</b> (pagamento da operadora, previsto para ${brDate(x.due_date)}). Não é cobrado do paciente. Quando a operadora pagar, registre o recebimento abaixo.</div>` : ''}
+    ${x.fee_type === 'voluntario' ? html`<div class="flash info">Atendimento <b>voluntário (gratuito)</b>: sem cobrança e sem recibo. Fica registrado para o relatório de atendimentos sociais${x.ref_amount != null ? ` (valor de referência ${money(x.ref_amount)})` : ''}.</div>` : ''}
+    ${x.fee_type === 'social' ? html`<div class="flash info">Sessão com <b>valor social</b>${x.ref_amount != null ? ` (valor padrão ${money(x.ref_amount)}; abatido ${money(Math.max(Number(x.ref_amount) - Number(x.amount), 0))})` : ''}.</div>` : ''}
     ${x.origin === 'falta' ? html`<div class="flash warn">Cobrança de falta gerada pela política do consultório. Se a falta for desmarcada na agenda, esta cobrança é removida automaticamente (enquanto não for paga).</div>` : ''}
     ${x.charged_at ? html`<p class="muted small">Cobrança enviada pelo WhatsApp em ${brDate(x.charged_at)} às ${String(x.charged_at).slice(11, 16)}.</p>` : ''}
     ${pix ? html`<section class="card pix-card"><img src="${raw(qr)}" alt="QR code Pix" width="180" height="180">
@@ -1091,7 +1138,7 @@ r.post('/:id/excluir', async (req, res, next) => {
 // ---------- recibo em papel timbrado (emitido pela clínica ou pelo profissional) ----------
 r.get('/:id/recibo', async (req, res, next) => {
   const x = await one('SELECT x.*, p.name, p.cpf_enc FROM payments x JOIN patients p ON p.id = x.patient_id WHERE x.id = ?', [int(req.params.id)]);
-  if (!x || !x.paid_at || x.origin === 'convenio') return next(); // convênio: não há recibo ao paciente
+  if (!x || !x.paid_at || x.origin === 'convenio' || !(Number(x.amount) > 0)) return next(); // convênio: não há recibo ao paciente; voluntário (R$ 0) também não
   if (!payVisible(req, x)) return next(forbidden());
   await audit(req, 'recibo-emitir', `payment:${x.id}`);
   send(res, await receiptPage(x, req));

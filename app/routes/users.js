@@ -10,6 +10,7 @@ import { router, send, int, str } from '../lib/router.js';
 import { ROLES, ROLE_KEYS, PERM_LABELS, isClinician, TITLES, proTitle, proName } from '../lib/perm.js';
 import { isYmd } from '../lib/time.js';
 import { syncLater, futureIds } from '../lib/google.js';
+import * as Fee from '../lib/feetype.js';
 
 const r = router();
 
@@ -151,6 +152,7 @@ r.get('/:id', async (req, res, next) => {
     <header class="ph"><div><p class="eyebrow">${ROLES[u.role]?.label} · ${u.active ? 'ativo' : 'desativado'}</p><h1>${u.name}</h1>
       <p class="muted">Criado em ${brDate(u.created_at)} · último acesso ${u.last_login_at ? brDateTime(u.last_login_at) : 'nunca'}</p></div></header>
     ${form(u, `/usuarios/${u.id}`, false)}
+    ${isClinician(u.role) && u.attends ? Fee.cfgForm(u, `/usuarios/${u.id}/valores`, false) : ''}
     <div class="grid2">
       <section class="card"><h2>Segurança</h2>
         <p>Verificação em duas etapas: ${u.totp_enabled ? html`<span class="badge b-realizada">Ativa</span>` : html`<span class="badge b-agendada">Não ativada</span>`}</p>
@@ -201,6 +203,15 @@ r.post('/:id', async (req, res, next) => {
   await audit(req, roleChanged ? 'usuario-perfil' : 'usuario-editar', `user:${u.id}${roleChanged ? ` ${u.role}→${d.role}` : ''}`);
   if (roleChanged && u.id === req.user.id) return res.flash('Seu perfil foi alterado. Entre novamente.').redirect('/login');
   res.flash(roleChanged ? 'Perfil alterado. As sessões abertas deste usuário foram encerradas.' : 'Dados atualizados.').redirect(`/usuarios/${u.id}`);
+});
+
+r.post('/:id/valores', async (req, res, next) => {
+  const u = await one('SELECT id FROM users WHERE id = ?', [int(req.params.id)]);
+  if (!u) return next();
+  const out = await Fee.saveCfg(u.id, req.body);
+  if (!out.ok) return res.flash(out.error, 'err').redirect(`/usuarios/${u.id}#valores`);
+  await audit(req, 'usuario-valores', `user:${u.id}`);
+  res.flash('Valores do atendimento salvos.').redirect(`/usuarios/${u.id}#valores`);
 });
 
 r.post('/:id/senha', async (req, res, next) => {

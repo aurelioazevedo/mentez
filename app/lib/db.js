@@ -1541,6 +1541,17 @@ const COLUMNS = [
   // “Seu dia”: resumo da manhã de cada profissional (canais, horário, dias) e o último envio
   ['users', 'brief_cfg', 'VARCHAR(255) NULL'],
   ['users', 'brief_last', 'DATE NULL'],
+  // Valor do atendimento: padrão, social (reduzido) ou voluntário (gratuito); o Zelo só oferece o que o profissional autorizar
+  ['users', 'fee_default', 'DECIMAL(10,2) NULL'],
+  ['users', 'fee_social', 'DECIMAL(10,2) NULL'],
+  ['users', 'zelo_social', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  ['users', 'zelo_volunteer', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  ['users', 'cap_social', 'SMALLINT NULL'],
+  ['users', 'cap_volunteer', 'SMALLINT NULL'],
+  ['patients', 'fee_type', "ENUM('padrao','social','voluntario') NOT NULL DEFAULT 'padrao'"],
+  ['patients', 'fee_review', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  ['payments', 'fee_type', "ENUM('padrao','social','voluntario') NULL"],
+  ['payments', 'ref_amount', 'DECIMAL(10,2) NULL'],
 ];
 
 export async function getSetting(k) {
