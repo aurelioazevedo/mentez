@@ -16,7 +16,7 @@ palavras: pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmi
 4. Clique em **Finalizar**: a sessão fica como realizada e você registra o pagamento (ou deixa em aberto).
 
 ## Jogos da Brinquedoteca na sessão
-Jogos registrados com **📝 Registrar** (na teleconsulta ou no consultório) aparecem no quadro **Brinquedoteca nesta sessão**. **Inserir no registro** coloca o resumo no texto da evolução. Veja [Brinquedoteca](/ajuda/brinquedoteca).
+Jogos registrados com **📝 Registrar** (na teleconsulta ou no consultório) aparecem no quadro **Brinquedoteca nesta sessão**. **Inserir no registro** coloca o resumo no texto da evolução. No prontuário, eles também aparecem na linha do tempo, num cartão **🧸 Brinquedoteca** por dia (só para quem jogou). Veja [Brinquedoteca](/ajuda/brinquedoteca).
 
 ## Sigilo
 - Cada evolução é visível **só para o profissional que escreveu**, inclusive para administradores.

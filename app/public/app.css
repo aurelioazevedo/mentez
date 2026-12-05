@@ -2026,6 +2026,10 @@ label.ask-opt:has(input:focus-visible) { outline: 2px solid var(--terracota); ou
 .ptl-item { position: relative; margin-bottom: 14px; }
 .ptl-dot { position: absolute; left: -26px; top: 22px; width: 14px; height: 14px; border-radius: 50%; background: var(--card); border: 3px solid var(--terracota); box-shadow: 0 0 0 4px var(--bg); }
 .ptl-item.k-anamnese .ptl-dot { border-color: var(--musgo); } .ptl-item.k-observacao .ptl-dot, .ptl-item.k-documento .ptl-dot { border-color: var(--creme-deep); }
+.ptl-item.k-jogo .ptl-dot { border-color: var(--terracota-l, #e8b9a5); border-style: dashed; }
+.ptl-play { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.ptl-play li { border-left: 3px solid var(--terracota-l, #e8b9a5); padding: 2px 0 2px 12px; }
+.ptl-play p { margin: 4px 0 0; font-size: .92rem; }
 .ptl-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow); transition: box-shadow .2s, transform .2s; }
 .ptl-card:hover { box-shadow: 0 2px 4px rgba(71, 41, 28, .06), 0 14px 32px rgba(71, 41, 28, .1); }
 .ptl-h { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -3532,3 +3536,9 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 @keyframes bq-nod { 40% { transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .bq-mascot img, .bq-mascot p, .bq-mc-in, .bq-mc.fl .bq-mc-in, .bq-mc.unfl .bq-mc-in, .bq-mc.ok .bq-mc-front, .bq-emo.on .bq-face { animation: none !important; transition: none !important; } }
 @media (max-width: 560px) { .bq-mascot img { width: 56px; height: 56px; } .bq-mascot p { font-size: 13.5px; } .bq-lv { width: 160px; } }
+.tele-mhelp { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.tele-mhelp[hidden] { display: none; }
+.tele-mhelp .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, .4); }
+.bq-page:fullscreen { overflow: auto; padding: 18px; border-radius: 0; border: 0; background: var(--bq-bg); }
+.bq-page:-webkit-full-screen { overflow: auto; padding: 18px; border-radius: 0; border: 0; background: #fffaf2; width: 100%; height: 100%; }
+.bq-page:fullscreen .bq-mem, .bq-page:fullscreen .bq-c4, .bq-page:fullscreen .bq-dm { width: min(640px, 100%, 70vh); }

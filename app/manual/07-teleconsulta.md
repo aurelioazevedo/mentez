@@ -5,7 +5,7 @@ icone: video
 ordem: 7
 publico: equipe
 atualizado: 2026-12-05
-palavras: teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+palavras: câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -20,6 +20,13 @@ palavras: teleconsulta, online, on-line, vídeo, chamada, sala de espera, google
 
 ## Jogos com crianças (Brinquedoteca)
 Na sala própria da Mentez, o botão **Jogos** abre a Brinquedoteca: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Brinquedoteca](/ajuda/brinquedoteca).
+
+## Câmera e microfone bloqueados
+Se a câmera ou o microfone não funcionar, a sala mostra o motivo e o que fazer, com **Tentar de novo** e **Entrar sem câmera e microfone** (você ainda vê e ouve a outra pessoa).
+- **Permissão negada no navegador (Chrome no celular ou computador):** toque no cadeado ao lado do endereço → **Permissões** → libere Câmera e Microfone e recarregue a página.
+- **App instalado no Android:** segure o ícone do app → **Informações do app** → **Permissões** → libere Câmera e Microfone. Se não aparecer, faça isso no app do Chrome (Configurações → Configurações do site → Câmera/Microfone).
+- **iPhone:** Ajustes → Safari (ou o navegador usado) → Câmera e Microfone → **Perguntar** ou **Permitir**. Use o Safari: navegadores dentro do Instagram, Facebook ou WhatsApp costumam bloquear a câmera; abra o link no Safari ou no Chrome.
+- **Câmera em uso:** feche outros apps ou abas que usam a câmera (Meet, WhatsApp, outra aba da sala). Num mesmo aparelho só uma pessoa usa a câmera por vez — para testar, entre como profissional num aparelho e como paciente em outro.
 
 ## Dicas
 - Sessões on-line sem link aparecem como pendência no **Seu dia**.

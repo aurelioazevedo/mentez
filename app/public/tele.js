@@ -18,17 +18,56 @@
   const post = (msg) => { chain = chain.then(() => send1(msg)); return chain; };
   let fails = 0;
 
+  // Câmera e microfone: diz o motivo exato quando falha (permissão negada, em uso por outro app, sem aparelho,
+  // navegador de dentro de outro app) e como resolver em cada aparelho. Se nada funcionar, dá para entrar só vendo e ouvindo.
+  const UA = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(UA);
+  const isApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; // app instalado (PWA)
+  const inApp = /Instagram|FBAN|FBAV|Line\/|; wv\)|WhatsApp/i.test(UA); // navegador de dentro de outro app
+  let noMedia = false; let mediaErr = null;
+  function howToAllow() {
+    if (inApp) return 'Este link abriu dentro de outro aplicativo, que não libera a câmera. Toque nos três pontinhos (⋮ ou …) e escolha “Abrir no navegador” (Chrome ou Safari).';
+    if (isIOS) return isApp ? 'No iPhone: abra Ajustes → Mentez (ou Safari) → Câmera e Microfone → Permitir. Depois volte e toque em “Tentar de novo”.'
+      : 'No iPhone: toque em “aA” na barra de endereço → Ajustes do Site → Câmera e Microfone → Permitir. Depois toque em “Tentar de novo”.';
+    if (isAndroid) return isApp ? 'No app instalado: toque e segure o ícone da Mentez → Informações do app → Permissões → libere Câmera e Microfone. Se não aparecer, faça o mesmo no app do Chrome. Depois toque em “Tentar de novo”.'
+      : 'No Chrome: toque no ícone ao lado do endereço (cadeado ou ⚙) → Permissões → libere Câmera e Microfone. Se o Chrome nunca perguntar, libere em Configurações do Android → Apps → Chrome → Permissões. Depois toque em “Tentar de novo”.';
+    return 'Clique no cadeado ao lado do endereço → libere Câmera e Microfone. Depois clique em “Tentar de novo”.';
+  }
+  function mediaHelp(e) {
+    const n = e?.name || '';
+    if (!navigator.mediaDevices?.getUserMedia) return ['Navegador sem acesso à câmera', inApp ? howToAllow() : 'Este navegador não permite chamada de vídeo. Abra o link no Chrome (Android) ou no Safari (iPhone).'];
+    if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return ['Câmera e microfone sem permissão', howToAllow()];
+    if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return ['Câmera ou microfone em uso', 'A câmera ou o microfone está sendo usado por outro aplicativo ou outra aba (WhatsApp, Meet, outra chamada, outra aba desta sala). Feche o outro e toque em “Tentar de novo”. Atenção: no mesmo celular, só uma pessoa pode usar a câmera por vez.'];
+    if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError') return ['Câmera ou microfone não encontrados', 'Não achamos câmera ou microfone neste aparelho. Conecte um fone com microfone ou use outro aparelho.'];
+    return ['Não foi possível ligar a câmera', `${howToAllow()} (erro: ${n || 'desconhecido'})`];
+  }
+  function showMediaHelp(e) {
+    const [title, text] = mediaHelp(e);
+    setStatus(title, 'bad');
+    showWait(text);
+    let box = $('[data-media-help]');
+    if (!box) { box = document.createElement('div'); box.className = 'tele-mhelp'; box.dataset.mediaHelp = ''; waitT.after(box); }
+    box.innerHTML = '<button type="button" class="btn ghost" data-media-retry>Tentar de novo</button>' + (cfg.role !== 'test' ? '<button type="button" class="btn ghost" data-media-skip>Entrar sem câmera e microfone</button>' : '');
+    box.hidden = false;
+  }
   async function startMedia() {
     if (stream) return stream;
+    mediaErr = null;
+    if (!navigator.mediaDevices?.getUserMedia) { mediaErr = { name: 'NoMediaDevices' }; showMediaHelp(mediaErr); throw mediaErr; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); setStatus('Sem câmera: só áudio', 'warn'); } catch {
-        setStatus('Câmera e microfone bloqueados', 'bad');
-        showWait('Não foi possível acessar a câmera e o microfone. Toque no cadeado ao lado do endereço e permita câmera e microfone, depois recarregue a página.');
-        throw e;
+      mediaErr = e;
+      // câmera falhou: tenta só o microfone; depois só a câmera
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); setStatus('Sem câmera: só áudio', 'warn'); } catch (e2) {
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); setStatus('Sem microfone: só vídeo', 'warn'); } catch {
+          showMediaHelp(e2.name === 'NotAllowedError' ? e2 : e);
+          throw e;
+        }
       }
     }
+    $('[data-media-help]')?.setAttribute('hidden', '');
     local.srcObject = stream;
     levelMeter(stream);
     return stream;
@@ -49,6 +88,8 @@
     if (!keepPending) pending = [];
     pc = new RTCPeerConnection({ iceServers: cfg.ice });
     for (const t of stream.getTracks()) pc.addTrack(t, stream);
+    // sem câmera ou microfone: continua recebendo o vídeo e o áudio da outra pessoa
+    if (cfg.role === 'pro') { if (!stream.getVideoTracks().length) pc.addTransceiver('video', { direction: 'recvonly' }); if (!stream.getAudioTracks().length) pc.addTransceiver('audio', { direction: 'recvonly' }); }
     // chat direto entre os aparelhos (não depende do servidor); quem liga cria o canal, quem atende recebe
     if (cfg.role === 'pro') useChannel(pc.createDataChannel('chat', { ordered: true }));
     else pc.ondatachannel = (e) => { if (e.channel.label === 'chat') useChannel(e.channel); };
@@ -110,7 +151,7 @@
   async function join() {
     joinBtn.disabled = true;
     try { audioCtx?.resume?.(); } catch { /* ok */ } // libera o som do alerta (precisa de um toque na página)
-    try { await startMedia(); } catch { joinBtn.disabled = false; return; }
+    if (noMedia) { stream = stream || new MediaStream(); } else { try { await startMedia(); } catch { joinBtn.disabled = false; return; } }
     if (cfg.role === 'test') { setStatus('Câmera e microfone funcionando ✓', 'ok'); waitT.textContent = 'Tudo certo! Se você vê sua imagem e a barrinha se mexe quando fala, está pronto(a) para a sessão.'; joinBtn.hidden = true; return; }
     joined = true; bar.hidden = false; joinBtn.hidden = true;
     es = new EventSource(cfg.sigUrl);
@@ -179,6 +220,8 @@
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.matches('[data-join]')) join();
+    else if (b.matches('[data-media-retry]')) { stream = null; b.disabled = true; try { await startMedia(); waitT.textContent = cfg.role === 'pac' ? 'Câmera e microfone funcionando ✓ Agora toque em “Entrar na sala de espera”.' : 'Câmera e microfone funcionando ✓'; setStatus(cfg.role === 'pac' ? 'Pronto para entrar' : 'Pronta para entrar', 'ok'); } catch { /* a ajuda já foi mostrada */ } b.disabled = false; }
+    else if (b.matches('[data-media-skip]')) { noMedia = true; stream = new MediaStream(); $('[data-media-help]').hidden = true; setStatus('Sem câmera e microfone: você vê e ouve, mas não aparece', 'warn'); join(); }
     else if (b.matches('[data-admit-ok]')) admit();
     else if (b.matches('[data-admit-mute]')) { muted = !muted; b.setAttribute('aria-pressed', muted ? 'true' : 'false'); b.classList.toggle('off', muted); b.title = muted ? 'Ativar o alerta sonoro' : 'Silenciar o alerta'; }
     else if (b.matches('[data-emoji-toggle]')) { const g = $('[data-emojis]'); g.hidden = !g.hidden; b.setAttribute('aria-expanded', g.hidden ? 'false' : 'true'); }

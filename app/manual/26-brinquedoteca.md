@@ -5,7 +5,7 @@ icone: toy
 ordem: 26
 publico: equipe
 atualizado: 2026-12-05
-palavras: brinquedoteca, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
+palavras: brinquedoteca, tela cheia, fullscreen, prontuário, linha do tempo, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
 ---
 # Brinquedoteca (jogos com crianças)
 
@@ -53,6 +53,7 @@ Dicas:
 1. Abra [Brinquedoteca](/brinquedoteca) → **Consultório**.
 2. Escolha o paciente no alto (as sessões de hoje aparecem primeiro).
 3. Escolha o jogo. Nos jogos em dupla, cada um joga na sua vez na mesma tela.
+4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
 
 Da tela da sessão do paciente, o link **Abrir a Brinquedoteca** já abre com o paciente e a sessão escolhidos.
 
@@ -60,6 +61,8 @@ Da tela da sessão do paciente, o link **Abrir a Brinquedoteca** já abre com o 
 1. Dentro do jogo, clique em **📝 Registrar**.
 2. O sistema sugere um resumo (por exemplo, as emoções e intensidades do termômetro, ou o placar da partida). Edite se quiser e clique em **Salvar na sessão**.
 3. Na tela da sessão do paciente aparece o quadro **Brinquedoteca nesta sessão**. Clique em **Inserir no registro** para colocar o resumo no texto da evolução.
+
+Os jogos registrados também aparecem no **prontuário** do paciente (aba Prontuário), na linha do tempo, num cartão **🧸 Brinquedoteca** por dia, com cada jogo, horário, se foi no consultório ou on-line e o resumo.
 
 O registro é cifrado e só quem jogou vê. Para apagar, use **Apagar** no quadro da sessão.
 

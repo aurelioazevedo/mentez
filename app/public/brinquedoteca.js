@@ -557,7 +557,7 @@
           <button type="button" class="bq-hb" data-cmd="sheet">📋 Ficha</button>
           ${cfg.canLog ? '<button type="button" class="bq-hb" data-cmd="log">📝 Registrar</button>' : ''}
           <button type="button" class="bq-hb" data-cmd="back">← Jogos</button>`;
-      return `<header class="bq-h"><b class="bq-title"><span>${esc(g.emoji || '🎲')}</span>${esc(g.title || S.id)}</b>${turn}<span class="bq-sp"></span>${tools}</header>`;
+      return `<header class="bq-h"><b class="bq-title"><span>${esc(g.emoji || '🎲')}</span>${esc(g.title || S.id)}</b>${turn}<span class="bq-sp"></span>${tools}${fullBtn()}</header>`;
     }
     function panelHtml() {
       if (!S || role === 'pac') return '';
@@ -581,7 +581,7 @@
       const groups = {}; for (const g of catalog.filter(fit)) (groups[g.groupLabel] ||= []).push(g);
       return `<div class="bq-cat"><header class="bq-h"><b class="bq-title"><span>🧸</span>Brinquedoteca</b><span class="bq-sp"></span>
           <span class="bq-ages">${[['todas', 'Todas as idades'], ['3', '3–5'], ['6', '6–8'], ['9', '9–12']].map(([v, l]) => `<button type="button" class="${ages === v ? 'on' : ''}" data-cmd="ages" data-v="${v}">${l}</button>`).join('')}</span>
-          ${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
+          ${fullBtn()}${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
         ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela da criança também. Você decide se a criança pode mexer.</p>' : ''}
         ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${g.ages[0]}–${g.ages[1]} anos · ${esc(g.goal)}</small></button>`).join('')}</div>`).join('')}</div>`;
     }
@@ -593,6 +593,13 @@
       if (m) { const key = `${m.mood}|${m.t}`; const same = key === lastSay; lastSay = key; return same ? html.replace('class="bq-mascot"', 'class="bq-mascot still"') : html; }
       return html;
     }
+    // tela cheia (consultório, estudo e a página da criança; na sala de vídeo usa a tela cheia da própria sala)
+    const fsEl = () => root.closest('.bq-page') || (role === 'pac' && !document.querySelector('[data-tele]') ? root : null);
+    const canFull = () => !!fsEl() && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const fullBtn = () => (canFull() ? `<button type="button" class="bq-hb" data-cmd="full" title="Tela cheia">${isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'}</button>` : '');
+    const toggleFull = () => { const el = fsEl(); if (!el) return; if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {}); };
+    document.addEventListener('fullscreenchange', () => root.querySelectorAll('[data-cmd="full"]').forEach((b) => { b.textContent = isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'; }));
     function keepInputs() { const k = {}; root.querySelectorAll('[data-keep]').forEach((i) => { k[i.name] = { v: i.value, f: document.activeElement === i }; }); return k; }
     function restoreInputs(k) { root.querySelectorAll('[data-keep]').forEach((i) => { if (k[i.name]) { i.value = k[i.name].v; if (k[i.name].f) i.focus(); } }); }
     function render() {
@@ -617,7 +624,8 @@
       const ab = e.target.closest('[data-a]'); if (ab && !ab.disabled) { try { act(JSON.parse(ab.dataset.a)); } catch { /* ignora */ } return; }
       const cb = e.target.closest('[data-cmd]'); if (!cb) return;
       const c = cb.dataset.cmd;
-      if (c === 'pick') openGame(cb.dataset.v);
+      if (c === 'full') toggleFull();
+      else if (c === 'pick') openGame(cb.dataset.v);
       else if (c === 'ages') { ages = cb.dataset.v; render(); }
       else if (c === 'back') closeGame();
       else if (c === 'hide') { closeGame(); cfg.onHide?.(); }

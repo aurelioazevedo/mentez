@@ -144,9 +144,29 @@ export async function timeline(req, p) {
   const maps = await (await import('../lib/sessionmap.js')).idsFor(p.id, req.user.id).catch(() => new Set());
   const draft = await Rec.draftOf(req.user.id, p.id);
   const dx = await Rec.latestDiagnosis(p.id, req.user.id);
+  // jogos da Brinquedoteca entram na linha do tempo, agrupados por dia (só os de quem está vendo)
+  const plays = FEATURES.brinquedoteca ? await Play.history(req.user.id, p.id, 200).catch(() => []) : [];
+  const byDay = new Map();
+  for (const l of plays) { const d = String(l.created_at).slice(0, 10); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(l); }
+  const entries = [...recs.map((r) => ({ d: String(r.record_date).slice(0, 10), r })), ...[...byDay].map(([d, logs]) => ({ d, logs }))]
+    .sort((x, y) => (x.d < y.d ? 1 : x.d > y.d ? -1 : x.r ? -1 : 1));
   let lastMonth = '';
-  const items = recs.map((r) => {
-    const ym = String(r.record_date).slice(0, 7);
+  const playItem = (d, logs) => html`<li class="ptl-item k-jogo">
+      <span class="ptl-dot" aria-hidden="true"></span>
+      <article class="ptl-card">
+        <header class="ptl-h">
+          <time class="ptl-date" datetime="${d}"><b>${brDate(d).slice(0, 5)}</b><small>${weekday(d)}</small></time>
+          <div class="ptl-meta"><span class="ptl-type">🧸 Brinquedoteca</span><span class="badge b-agendada">${logs.length} ${logs.length === 1 ? 'jogo' : 'jogos'}</span></div>
+        </header>
+        <ul class="ptl-play">${logs.slice().reverse().map((l) => html`<li><b>${l.g.emoji} ${l.g.title}</b> <small class="muted">${String(l.created_at).slice(11, 16)} · ${l.mode === 'presencial' ? 'consultório' : 'on-line'}</small><p class="pre">${l.summary}</p></li>`)}</ul>
+      </article></li>`;
+  const items = entries.map(({ d, r, logs }) => {
+    const ym = d.slice(0, 7);
+    if (!r) {
+      const sep = ym !== lastMonth ? html`<li class="ptl-month"><span>${MONTHS[Number(ym.slice(5, 7)) - 1]} de ${ym.slice(0, 4)}</span></li>` : '';
+      lastMonth = ym;
+      return html`${sep}${playItem(d, logs)}`;
+    }
     const sep = ym !== lastMonth ? html`<li class="ptl-month"><span>${MONTHS[Number(ym.slice(5, 7)) - 1]} de ${ym.slice(0, 4)}</span></li>` : '';
     lastMonth = ym;
     const type = Rec.sessionType(r);
@@ -173,7 +193,7 @@ export async function timeline(req, p) {
     ${draft ? html`<div class="flash info">Há um registro em rascunho (salvo ${brDateTime(draft.updated_at)}). <a class="link" href="/pacientes/${p.id}/sessao">Continuar</a></div>` : ''}
     ${dx ? html`<section class="card dx-now"><span class="ptl-lbl">Hipótese diagnóstica atual <small class="muted">(registro de ${brDate(dx.date)})</small></span>${dx.hypothesis ? html`<p>${dx.hypothesis}</p>` : ''}
       <p class="cid-tags">${dx.cid10.map((c) => html`<span class="cid-tag" title="${CID.nameOf('cid10', c)}">CID-10 ${c}${CID.nameOf('cid10', c) ? ` · ${CID.nameOf('cid10', c)}` : ''}</span>`)}${dx.cid11.map((c) => html`<span class="cid-tag c11" title="${CID.nameOf('cid11', c)}">CID-11 ${c}${CID.nameOf('cid11', c) ? ` · ${CID.nameOf('cid11', c)}` : ''}</span>`)}</p></section>` : ''}
-    ${recs.length ? html`<ol class="ptl">${items}</ol>` : html`<p class="muted pad">Nenhum registro seu ainda para este paciente.</p>`}`;
+    ${entries.length ? html`<ol class="ptl">${items}</ol>` : html`<p class="muted pad">Nenhum registro seu ainda para este paciente.</p>`}`;
 }
 
 // Resposta da finalização para a tela da sessão: situação do pagamento e se esta pessoa pode registrá-lo
