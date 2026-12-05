@@ -3916,3 +3916,31 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .gads-geo-list button { width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; color: inherit; }
 .gads-geo-list button:hover { border-color: var(--ok-line); }
 .gads-geo-sel { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* Teleconsulta: topo moderno — relógio, cronômetro e término numa barra só; situação e “Sair” como pílulas */
+.tele .tele-top { gap: 10px; padding: 10px 16px; min-height: 64px; background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, .2)); border-bottom: 1px solid rgba(255, 255, 255, .06); backdrop-filter: blur(12px); }
+.tele .tele-top .tele-clock { flex-direction: row; align-items: center; gap: 2px; margin-left: auto; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+.tele-clock .tc-seg { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 999px; }
+.tele-clock .tc-seg + .tc-seg { position: relative; } .tele-clock .tc-seg + .tc-seg::before { content: ''; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 1px; background: rgba(255, 255, 255, .14); }
+.tele-clock .tc-seg svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; flex: none; }
+.tele .tele-clock .tc-now { font: 600 14.5px var(--sans); color: #fff; }
+.tele .tele-clock .tc-timer { background: none; border-radius: 999px; padding-right: 4px; color: #fff; }
+.tele .tele-clock .tc-timer button { padding: 0 2px; min-width: 50px; font-size: 14.5px; }
+.tele .tele-clock .tc-timer .tc-reset { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-size: 13px; }
+.tele .tele-clock .tc-timer .tc-reset:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.tele .tele-clock .tc-left { height: 32px; display: inline-flex; align-items: center; padding: 0 12px; margin-left: 2px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: rgba(255, 255, 255, .06); }
+.tele .tele-clock .tc-left.soon { background: rgba(240, 180, 41, .16); color: #f6c453; }
+.tele .tele-clock .tc-left.over { background: rgba(229, 72, 77, .18); color: #ff9a9d; }
+.tele .tele-clock + .tele-status { margin-left: 0; }
+.tele .tele-status { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; font-size: 13px; font-weight: 600; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .06); }
+.tele .tele-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .55; flex: none; }
+.tele .tele-status.ok::before { background: #4ade80; opacity: 1; box-shadow: 0 0 0 3px rgba(74, 222, 128, .2); }
+.tele .tele-back { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18); color: #fff; text-decoration: none; font-weight: 600; transition: background .15s ease, border-color .15s ease; }
+.tele .tele-back:hover { background: rgba(229, 72, 77, .16); border-color: rgba(229, 72, 77, .5); }
+.tele .tele-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 720px) {
+  .tele .tele-top { flex-wrap: wrap; row-gap: 8px; }
+  .tele .tele-top .tele-clock { order: 5; width: 100%; margin-left: 0; flex-wrap: wrap; row-gap: 4px; padding: 4px; border-radius: 20px; }
+  .tele .tele-clock .tc-left { flex: 1 1 auto; justify-content: center; margin-left: 0; white-space: nowrap; }
+  .tele .tele-status { margin-left: auto; height: 34px; } .tele .tele-back { height: 34px; padding: 0 10px; } .tele .tele-back span { display: none; }
+}

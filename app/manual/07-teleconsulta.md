@@ -18,6 +18,8 @@ palavras: câmera bloqueada, microfone bloqueado, permissão câmera, câmera em
 2. O paciente recebe o link no lembrete do WhatsApp (e no portal do paciente). Na sala própria, ele espera na sala de espera até você liberar.
 3. Ao encerrar, o sistema abre o registro da sessão.
 
+No topo da sala ficam, numa barra só: o **horário atual**, o **cronômetro** da sessão (começa quando o paciente entra; toque para pausar, continuar ou iniciar antes; ↺ zera) e o aviso de **término** (fica amarelo perto do fim e vermelho quando passa do horário). Ao lado, a situação da sala (por exemplo, **Pronta para entrar**) e o botão **Sair da sala**. No celular, o relógio desce para uma linha própria e o botão de sair mostra só o ícone.
+
 ## Jogos com crianças
 Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).
 
