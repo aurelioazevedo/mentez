@@ -20,6 +20,8 @@ Tudo fica na **engrenagem** do topo ([Configurações](/configuracoes)), com a s
 ## Domínio próprio
 [Abrir](/configuracoes/dominio): use seu domínio para o sistema e para o site. Crie no DNS o registro indicado; a Mentez emite o certificado (https) sozinha.
 
+Na Cloudflare, o registro pode ficar **com proxy** (nuvem laranja) ou **somente DNS** (nuvem cinza). Com a nuvem laranja, escolha em SSL/TLS → Visão geral o modo **Full**: a Mentez confirma o domínio abrindo o endereço pela própria Cloudflare (a confirmação pode levar alguns minutos). No modo “Flexible” o endereço não abre. Redes com filtro (como o Fortinet de empresas) costumam bloquear domínios recém-apontados direto para um servidor; atrás da Cloudflare isso costuma não acontecer.
+
 ## Google Agenda
 [Abrir](/configuracoes/google): sincronização com a agenda Google de cada profissional.
 

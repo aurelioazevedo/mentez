@@ -108,7 +108,9 @@ import { admin as siteAdmin } from './routes/siteadmin.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+// Atrás do Caddy; e, em domínios com o proxy da Cloudflare ligado, atrás da Cloudflare também:
+// confia no Caddy (primeiro salto) e nos IPs da Cloudflare, para que req.ip seja o do visitante.
+app.set('trust proxy', (ip, i) => i === 0 || Domains.isCloudflare(String(ip).replace(/^::ffff:/, '')));
 
 // ---- segurança + bloqueio de indexação em TODAS as respostas ----
 // A página de agendamento pode ser exibida dentro do site da clínica (seção “Agende”); o resto do sistema, nunca.
@@ -149,9 +151,15 @@ app.get('/_mentez/tls', (req, res, next) => {
     return fetch(`${process.env.MENTEZ_DEV_INTERNAL || 'http://app-dev:3000'}/_mentez/tls?domain=${encodeURIComponent(dom)}`, { signal: AbortSignal.timeout(5000) })
       .then((r) => res.sendStatus(r.ok ? 200 : 404), () => res.sendStatus(404));
   }
-  Tenancy.allowCertificate(req.query.domain).then(async (ok) => res.sendStatus(ok || Dir.isHost(req.query.domain) || isMentezSite(req.query.domain) || await Sites.allowCertificate(req.query.domain) ? 200 : 404), () => res.sendStatus(404));
+  Tenancy.allowCertificate(req.query.domain).then(async (ok) => res.sendStatus(ok || Dir.isHost(req.query.domain) || isMentezSite(req.query.domain) || await Sites.allowCertificate(req.query.domain) || await Domains.allowPendingProxied(req.query.domain) ? 200 : 404), () => res.sendStatus(404));
 });
 app.get('/_mentez/saude', (_req, res) => res.json({ ok: true })); // verificação do contêiner
+// Confirmação de domínio com o proxy da Cloudflare: resposta assinada (ver lib/domains.js)
+app.get('/_mentez/dominio', (req, res) => {
+  const a = Domains.probeAnswer(req.hostname, req.query.n);
+  res.set('Cache-Control', 'no-store');
+  return a ? res.json(a) : res.sendStatus(400);
+});
 // WhatsApp da Mentez (instância da plataforma): mensagens recebidas → conversas no Painel. Só pela rede interna.
 app.post('/_mentez/plataforma/whatsapp/:secret', express.json({ limit: '5mb' }), async (req, res) => {
   if (!Tenancy.multi() || req.get('x-forwarded-for')) return res.sendStatus(404);

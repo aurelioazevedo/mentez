@@ -44,4 +44,4 @@ Visitas, origem (Instagram, Google, WhatsApp), cliques em agendar e WhatsApp e v
 Com o Zelo ligado e a opção do chat do site ativada, aparece o botão **Fale com Zelo** no canto da página.
 
 ## Domínio próprio
-[Configurações → Domínio próprio](/configuracoes/dominio): cadastre o domínio e crie no DNS o registro indicado (A ou CNAME). Com Cloudflare, deixe o proxy desligado (nuvem cinza).
+[Configurações → Domínio próprio](/configuracoes/dominio): cadastre o domínio e crie no DNS o registro indicado (A ou CNAME). Com Cloudflare, o proxy pode ficar ligado (nuvem laranja), desde que em SSL/TLS o modo seja **Full**; desligado (nuvem cinza) também funciona.

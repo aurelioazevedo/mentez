@@ -6,7 +6,11 @@
 // 3. A Mentez consulta o DNS público (botão “Verificar agora” e a cada 10 minutos). Quando o registro aponta para cá,
 //    o domínio é liberado, o Caddy emite o certificado HTTPS no primeiro acesso e o endereço passa a abrir a clínica.
 // Enquanto o DNS não aponta para a Mentez, o domínio não abre nada e não recebe certificado.
+// Com o proxy da Cloudflare ligado (nuvem laranja) o DNS mostra os IPs da Cloudflare, então a confirmação é feita
+// pela própria Cloudflare: a Mentez abre https://<domínio>/_mentez/dominio com um número aleatório e confere a
+// resposta assinada pelo app (só o servidor da Mentez sabe assinar). Exige SSL/TLS da Cloudflare em “Full”.
 // Cadastros que não forem confirmados em 15 dias são apagados (liberam o endereço para quem é dono de verdade).
+import crypto from 'node:crypto';
 import dns from 'node:dns';
 import https from 'node:https';
 import * as T from './tenancy.js';
@@ -101,6 +105,43 @@ const ip4 = (ip) => ip.split('.').reduce((n, o) => (n << 8) + Number(o), 0) >>> 
 const in4 = (ip, cidr) => { const [base, bits] = cidr.split('/'); const m = bits === '0' ? 0 : (~0 << (32 - Number(bits))) >>> 0; return (ip4(ip) & m) === (ip4(base) & m); };
 export const isCloudflare = (ip) => (ip.includes(':') ? /^(2606:4700|2803:f800|2405:b500|2405:8100|2a06:98c|2c0f:f248):?/i.test(ip) : CF4.some((c) => in4(ip, c)));
 
+// ---------- proxy da Cloudflare (nuvem laranja) ----------
+const sigKey = () => crypto.createHash('sha256').update(`dominio-cf|${process.env.MENTEZ_MASTER_KEY || ''}`).digest();
+export const sign = (host, n) => crypto.createHmac('sha256', sigKey()).update(`${String(host).toLowerCase()}|${n}`).digest('hex');
+// Resposta de /_mentez/dominio (o app responde em qualquer endereço; quem confere é o próprio servidor)
+export function probeAnswer(host, n) {
+  const nonce = String(n || '').slice(0, 64);
+  if (!/^[a-f0-9]{16,64}$/.test(nonce)) return null;
+  return { mentez: true, sig: sign(host, nonce) };
+}
+async function cfProbeReal(domain) {
+  const n = crypto.randomBytes(16).toString('hex');
+  try {
+    const r = await fetch(`https://${domain}/_mentez/dominio?n=${n}`, { signal: AbortSignal.timeout(25e3), redirect: 'manual', headers: { 'cache-control': 'no-cache' } });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j?.sig === sign(domain, n)) return { ok: true };
+    const st = r.status;
+    const hint = st === 525 || st === 526 ? `A Cloudflare não conseguiu a conexão segura com a Mentez (erro ${st}). Em SSL/TLS → Visão geral, escolha “Full” e aguarde alguns minutos.`
+      : st === 521 || st === 522 || st === 523 ? `A Cloudflare não conseguiu chegar ao servidor (erro ${st}). Confira se o registro A tem o IP da Mentez.`
+      : st >= 300 && st < 400 ? 'A Cloudflare está redirecionando o endereço (regra de redirecionamento ou modo SSL “Flexible”). Em SSL/TLS → Visão geral, escolha “Full”.'
+      : 'O endereço respondeu, mas não pela Mentez. Confira se o registro A tem o IP da Mentez.';
+    return { ok: false, status: st, problem: hint };
+  } catch {
+    return { ok: false, problem: 'Não conseguimos abrir o endereço pela Cloudflare. Confira se o registro A tem o IP da Mentez e se em SSL/TLS → Visão geral está “Full”; depois de mudar, a confirmação pode levar alguns minutos.' };
+  }
+}
+let cfProbe = (d) => (fake && `CF ${d}` in fake ? Promise.resolve(fake[`CF ${d}`] ? { ok: true } : { ok: false, problem: 'Não conseguimos abrir o endereço pela Cloudflare.' }) : cfProbeReal(d));
+export function _setCfProbe(fn) { cfProbe = fn; }
+// Certificado do servidor para domínio cadastrado ainda não confirmado, mas com o proxy da Cloudflare ligado:
+// sem ele a Cloudflare (modo Full) não consegue nem abrir a conexão para a confirmação acima.
+export async function allowPendingProxied(domain) {
+  const d = String(domain || '').toLowerCase();
+  const row = await T.pone('SELECT 1 x FROM tenant_domains WHERE domain = ?', [d]).catch(() => null);
+  if (!row) return false;
+  const a = await safe(q('A', d));
+  return a.length > 0 && a.every(isCloudflare);
+}
+
 // Confere o DNS de um domínio. Vale registro A (IP do servidor) ou CNAME para <clinica>.mentez.com.br.
 // Retorna { ok, a, aaaa, cname, problems[], zone, host, provider, providerName, expected, via, proxied }
 export async function inspect(domain, slug = '', targetHost = '') {
@@ -112,8 +153,10 @@ export async function inspect(domain, slug = '', targetHost = '') {
   const cn = String(cname[0] || '').replace(/\.$/, '').toLowerCase();
   const cnameOurs = cn && (cn === base || cn.endsWith(`.${base}`));
   const proxied = (a.length && a.every(isCloudflare)) || (aaaa.length && aaaa.every(isCloudflare));
+  let cf = null;
   if (proxied) {
-    problems.push('O registro está com o proxy da Cloudflare ligado (nuvem laranja), por isso o endereço aparece com os IPs da Cloudflare. Na Cloudflare, clique em Editar no registro, mude o “Status do proxy” para “Somente DNS” (nuvem cinza) e salve.');
+    cf = await cfProbe(domain);
+    if (!cf.ok) problems.push(cf.problem);
   } else if (!a.length) {
     problems.push(cn && !cnameOurs ? `O endereço tem um registro CNAME para ${cn}, que não é da Mentez. Troque o destino para ${target} (ou apague o CNAME e crie o registro A para ${v4}).` : 'Ainda não encontramos o registro. Se acabou de criar, aguarde alguns minutos (pode levar até algumas horas).');
   } else {
@@ -124,7 +167,7 @@ export async function inspect(domain, slug = '', targetHost = '') {
   }
   const wrong6 = proxied ? [] : aaaa.filter((x) => !ips.v6.includes(x));
   if (wrong6.length) problems.push(`Existe um registro AAAA (IPv6) apontando para outro servidor (${wrong6.join(', ')}). Apague esse registro AAAA.`);
-  return { ok: !!a.length && !problems.length, a, aaaa, cname, problems, proxied: !!proxied, via: cnameOurs ? 'cname' : 'a', target, expected: { v4, v6: ips.v6[0] || '' }, ...z };
+  return { ok: (!!a.length || !!proxied) && !problems.length, a, aaaa, cname, problems, proxied: !!proxied, via: proxied ? 'cloudflare' : cnameOurs ? 'cname' : 'a', target, expected: { v4, v6: ips.v6[0] || '' }, ...z };
 }
 
 // HTTPS respondendo pela Mentez (o primeiro acesso também faz o Caddy emitir o certificado)
@@ -160,7 +203,7 @@ export async function check(domain, tenantId = null) {
   if (r.ok && !row.verified_at) { await T.pq('UPDATE tenant_domains SET verified_at = NOW() WHERE domain = ?', [domain]); T.clearCache(); }
   let https = !!row.https_at;
   if (r.ok && !https) {
-    https = await httpsProbe(domain);
+    https = r.via === 'cloudflare' ? true : await httpsProbe(domain); // pela Cloudflare a confirmação já foi feita em HTTPS
     if (https) await T.pq('UPDATE tenant_domains SET https_at = NOW() WHERE domain = ?', [domain]);
     else note = 'O DNS já aponta para a Mentez. O certificado HTTPS está sendo emitido; tente abrir o endereço em alguns minutos.';
   }

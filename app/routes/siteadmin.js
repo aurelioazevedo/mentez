@@ -232,7 +232,7 @@ admin.get('/endereco', async (req, res) => {
         <table class="tbl"><thead><tr><th>Tipo</th><th>Nome</th><th>Valor</th></tr></thead><tbody>
           <tr><td>A</td><td>@ (o próprio domínio)</td><td><code>${ips.v4[0] || '—'}</code></td></tr>
           <tr><td>A</td><td>www</td><td><code>${ips.v4[0] || '—'}</code></td></tr></tbody></table>
-        <p class="muted small">Apague outros registros A ou AAAA desses nomes. Na Cloudflare, deixe o proxy desligado (nuvem cinza). Depois de apontar, a Mentez confere sozinha a cada 10 minutos e ativa o HTTPS; o “www” passa a levar ao endereço sem www.</p></div>
+        <p class="muted small">Apague outros registros A ou AAAA desses nomes. Na Cloudflare, o proxy pode ficar ligado (nuvem laranja) com SSL/TLS no modo “Full”, ou desligado (nuvem cinza). Depois de apontar, a Mentez confere sozinha a cada 10 minutos e ativa o HTTPS; o “www” passa a levar ao endereço sem www.</p></div>
     </section>`));
 });
 admin.post('/endereco/nome', async (req, res) => {

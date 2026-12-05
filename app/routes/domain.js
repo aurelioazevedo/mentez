@@ -32,9 +32,10 @@ function guides(host, ip, cn) {
       <li>Entre no painel da Cloudflare e escolha o domínio.</li>
       <li>Abra <b>DNS → Registros</b> e clique em <b>Adicionar registro</b>.</li>
       <li>Tipo <b>A</b>, Nome ${H}, Endereço IPv4 ${I}.</li>
-      <li>Em <b>Status do proxy</b>, deixe <b>Somente DNS</b> (nuvem cinza). Com a nuvem laranja, o endereço aparece com os IPs da Cloudflare e a Mentez não consegue confirmar o domínio nem emitir o HTTPS.</li>
-      <li>Clique em <b>Salvar</b>.</li></ol>${alt}
-      <p class="small muted">Já criou com a nuvem laranja? Clique em <b>Editar</b> no registro, troque para <b>Somente DNS</b> e salve. Não é preciso apagar.</p>`],
+      <li><b>Status do proxy</b>: pode deixar <b>Com proxy</b> (nuvem laranja) ou <b>Somente DNS</b> (nuvem cinza). Os dois funcionam.</li>
+      <li>Clique em <b>Salvar</b>.</li>
+      <li><b>Com proxy (nuvem laranja):</b> em <b>SSL/TLS → Visão geral</b>, escolha o modo <b>Full</b> (completo). No modo “Flexible” o endereço não abre.</li></ol>${alt}
+      <p class="small muted">Com a nuvem laranja, a Mentez confirma o domínio abrindo o endereço pela própria Cloudflare; o visitante vê o certificado HTTPS da Cloudflare. Redes com filtro de conteúdo costumam aceitar melhor domínios novos atrás da Cloudflare.</p>`],
     ['godaddy', 'GoDaddy', html`<ol>
       <li>Em <b>Meus produtos</b>, ao lado do domínio, clique em <b>DNS</b>.</li>
       <li>Clique em <b>Adicionar novo registro</b>: Tipo <b>A</b>, Nome ${H}, Valor ${I}, TTL padrão.</li>
@@ -92,7 +93,7 @@ domainSettings.get('/', async (req, res) => {
               <tr><td data-label="Opção"><b>1</b> <small class="muted">recomendada</small></td><td data-label="Tipo"><b>A</b></td><td data-label="Nome (host)"><code>${host}</code> ${copy(host)}</td><td data-label="Valor"><code>${ip}</code> ${copy(ip)}</td><td data-label="TTL">3600 <small class="muted">(ou o padrão)</small></td></tr>
               ${host !== '@' ? html`<tr><td data-label="Opção"><b>2</b> <small class="muted">ou</small></td><td data-label="Tipo"><b>CNAME</b></td><td data-label="Nome (host)"><code>${host}</code> ${copy(host)}</td><td data-label="Valor"><code>${mentezUrl}</code> ${copy(mentezUrl)}</td><td data-label="TTL">3600 <small class="muted">(ou o padrão)</small></td></tr>` : ''}
             </tbody></table></div>
-          <p class="small muted">Use só uma das opções: se já existir outro registro A, AAAA ou CNAME com o nome <code>${host}</code>, apague ou edite esse registro. ${prov === 'cloudflare' || g?.proxied ? html`<b>Na Cloudflare, deixe o “Status do proxy” em “Somente DNS” (nuvem cinza).</b>` : ''}</p>
+          <p class="small muted">Use só uma das opções: se já existir outro registro A, AAAA ou CNAME com o nome <code>${host}</code>, apague ou edite esse registro. ${prov === 'cloudflare' || g?.proxied ? html`<b>Na Cloudflare, com o proxy ligado (nuvem laranja), use SSL/TLS no modo “Full”.</b>` : ''}</p>
           ${host === '@' ? html`<p class="flash warn small">Você cadastrou o domínio principal (sem “app.” ou “sistema.” na frente). Se ele já tem um site, apontar o domínio para a Mentez tira o site do ar. Prefira um subdomínio, como <b>app.${r.domain}</b>.</p>` : ''}
           <p class="small muted">Onde está o DNS: ${g?.ns?.length ? html`<b>${g.providerName || g.ns.map((n) => String(n).replace(/\.$/, '')).join(', ')}</b>${g.providerName ? html` <span class="muted">(${g.ns.map((n) => String(n).replace(/\.$/, '')).slice(0, 2).join(', ')})</span>` : ''}` : 'não identificado'}. O registro é criado onde o DNS está, que nem sempre é onde o domínio foi comprado.</p>
           <h3>2. Passo a passo</h3>
