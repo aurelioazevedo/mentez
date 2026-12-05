@@ -50,7 +50,7 @@
       var f = inp.files[0]; if (!f) return; var lb = inp.closest('label'); lb.firstChild.textContent = 'Enviando…';
       var r = await fetch(inp.dataset.sitePdf, { method: 'POST', headers: { 'Content-Type': 'application/pdf', 'X-File-Name': encodeURIComponent(f.name) }, body: f, credentials: 'same-origin' }).catch(function () { return null; });
       var j = r ? await r.json().catch(function () { return {}; }) : {};
-      if (j.ok) location.reload(); else { alert(j.error || 'Não foi possível enviar.'); lb.firstChild.textContent = 'Enviar PDF'; }
+      if (j.ok) location.reload(); else { (window.MZAlert || alert)(j.error || 'Não foi possível enviar.'); lb.firstChild.textContent = 'Enviar PDF'; }
     });
   });
   // ponto de foco: clique na foto, salva sozinho
@@ -84,9 +84,9 @@
         var r = await fetch('/marketing/site/ia/secao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
           body: JSON.stringify({ section: b.dataset.section, label: b.dataset.label, kind: b.dataset.kind, current: fld.value }) });
         var j = await r.json().catch(function () { return { ok: false, error: 'Resposta inválida.' }; });
-        if (j.ok) { fld.value = j.text; fld.dispatchEvent(new Event('input', { bubbles: true })); fld.classList.add('site-ai-new'); setTimeout(function () { fld.classList.remove('site-ai-new'); }, 1600); if (j.risks && j.risks.length) alert('Revise antes de publicar: ' + j.risks.join(', ') + '.'); }
-        else alert(j.error || 'Não foi possível sugerir agora.');
-      } catch (err) { alert('Falha de conexão.'); }
+        if (j.ok) { fld.value = j.text; fld.dispatchEvent(new Event('input', { bubbles: true })); fld.classList.add('site-ai-new'); setTimeout(function () { fld.classList.remove('site-ai-new'); }, 1600); if (j.risks && j.risks.length) (window.MZAlert || alert)('Revise antes de publicar: ' + j.risks.join(', ') + '.'); }
+        else (window.MZAlert || alert)(j.error || 'Não foi possível sugerir agora.');
+      } catch (err) { (window.MZAlert || alert)('Falha de conexão.'); }
       b.disabled = false; b.textContent = old;
     });
   });

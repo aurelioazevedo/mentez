@@ -62,4 +62,27 @@
 })();
 
 // Confirmação antes de enviar (ex.: cancelar a assinatura do destaque)
-document.addEventListener('submit', function (e) { var f = e.target; var m = f.getAttribute && f.getAttribute('data-confirm'); if (m && !window.confirm(m)) e.preventDefault(); });
+// Janela no visual do portal (substitui confirm/alert do navegador)
+function bemModal(msg, ask) {
+  return new Promise(function (resolve) {
+    var d = document.createElement('div'); d.className = 'bem-modal'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
+    var box = document.createElement('div'); box.className = 'bem-modal-box';
+    var p = document.createElement('p'); p.textContent = msg; box.appendChild(p);
+    var row = document.createElement('div'); row.className = 'bem-modal-act';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.textContent = ask ? 'Confirmar' : 'OK'; row.appendChild(ok);
+    var no = null; if (ask) { no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn--line'; no.textContent = 'Cancelar'; row.appendChild(no); }
+    box.appendChild(row); d.appendChild(box); document.body.appendChild(d);
+    var key = function (e) { if (e.key === 'Escape') { e.preventDefault(); done(false); } };
+    var done = function (v) { document.removeEventListener('keydown', key, true); d.remove(); resolve(v); };
+    document.addEventListener('keydown', key, true);
+    ok.addEventListener('click', function () { done(true); }); if (no) no.addEventListener('click', function () { done(false); });
+    d.addEventListener('click', function (e) { if (e.target === d) done(false); });
+    (no || ok).focus();
+  });
+}
+window.alert = function (m) { bemModal(String(m), false); };
+document.addEventListener('submit', function (e) {
+  var f = e.target; var m = f.getAttribute && f.getAttribute('data-confirm'); if (!m || f.__ok) return;
+  e.preventDefault(); var sub = e.submitter;
+  bemModal(m, true).then(function (yes) { if (!yes) return; f.__ok = true; if (f.requestSubmit) f.requestSubmit(sub && sub.form === f ? sub : undefined); else f.submit(); f.__ok = false; });
+});

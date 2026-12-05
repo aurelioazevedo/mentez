@@ -23,6 +23,8 @@ Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na 
 
 ## Câmera e microfone bloqueados
 Se a câmera ou o microfone não funcionar, a sala mostra o motivo e o que fazer, com **Tentar de novo** e **Entrar sem câmera e microfone** (você ainda vê e ouve a outra pessoa).
+
+Se só um dos dois funcionar (por exemplo, a câmera liga mas o microfone não), a sala avisa **Sem microfone: só vídeo** e explica o motivo: microfone bloqueado para o site (o navegador não pergunta de novo, e o aviso mostra onde liberar no Chrome ou no iPhone), microfone em uso por outro app ou aba (ligação, WhatsApp, outra aba da sala) ou aparelho sem microfone. Depois de liberar, toque em **Ligar o microfone**; se já estiver na sessão, o botão recarrega a página. Também dá para **Continuar sem o microfone**, mas a outra pessoa não vai ouvir.
 - **Permissão negada no navegador (Chrome no celular ou computador):** toque no cadeado ao lado do endereço → **Permissões** → libere Câmera e Microfone e recarregue a página.
 - **App instalado no Android:** segure o ícone do app → **Informações do app** → **Permissões** → libere Câmera e Microfone. Se não aparecer, faça isso no app do Chrome (Configurações → Configurações do site → Câmera/Microfone).
 - **iPhone:** Ajustes → Safari (ou o navegador usado) → Câmera e Microfone → **Perguntar** ou **Permitir**. Use o Safari: navegadores dentro do Instagram, Facebook ou WhatsApp costumam bloquear a câmera; abra o link no Safari ou no Chrome.

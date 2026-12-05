@@ -60,7 +60,7 @@ function askConfirm(message, opts = {}) {
       <p class="cf-msg">${esc(message)}</p>
       ${opts.simple ? '' : `<label class="cf-check"><input type="checkbox" data-cf-check> <span>${esc(checkText)}</span></label>`}
       <div class="actions"><button type="button" class="btn ${isDel && !isSend ? 'danger' : ''}" data-cf-ok ${opts.simple ? '' : 'disabled'}>${esc(okText)}</button><button type="button" class="btn ghost" data-cf-cancel>Cancelar</button></div></div>`;
-    document.body.appendChild(dlg); document.documentElement.dataset.uiBusy = 'modal';
+    modalHost().appendChild(dlg); document.documentElement.dataset.uiBusy = 'modal';
     const ok = dlg.querySelector('[data-cf-ok]'); const chk = dlg.querySelector('[data-cf-check]');
     const onKey = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
@@ -76,7 +76,31 @@ function askConfirm(message, opts = {}) {
   });
 }
 
+// a janela precisa ficar na “camada de cima”: dentro de um <dialog> aberto como modal ou do elemento em tela cheia
+function modalHost() {
+  let d = null; try { d = [...document.querySelectorAll('dialog[open]')].reverse().find((x) => x.matches(':modal')); } catch { /* navegador antigo */ }
+  return d || document.fullscreenElement || document.webkitFullscreenElement || document.body;
+}
+// Aviso no visual do sistema (substitui o alert do navegador). opts.copy mostra o texto num campo para copiar.
+function mzAlert(message, opts = {}) {
+  return new Promise((resolve) => {
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const dlg = document.createElement('div'); dlg.className = 'app-modal'; dlg.setAttribute('role', 'alertdialog'); dlg.setAttribute('aria-modal', 'true');
+    dlg.innerHTML = `<div class="app-modal-box cf-box"><h2>${esc(opts.title || (opts.copy ? 'Copie o texto' : 'Aviso'))}</h2>
+      ${opts.copy ? `<input class="cf-copy" readonly value="${esc(message)}">` : `<p class="cf-msg">${esc(message)}</p>`}
+      <div class="actions"><button type="button" class="btn" data-cf-ok>OK</button></div></div>`;
+    modalHost().appendChild(dlg); document.documentElement.dataset.uiBusy = 'modal';
+    const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(); } };
+    const done = () => { document.removeEventListener('keydown', onKey, true); dlg.remove(); delete document.documentElement.dataset.uiBusy; resolve(); };
+    document.addEventListener('keydown', onKey, true);
+    dlg.querySelector('[data-cf-ok]').addEventListener('click', done);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) done(); });
+    const inp = dlg.querySelector('.cf-copy'); if (inp) { inp.focus(); inp.select(); } else dlg.querySelector('[data-cf-ok]').focus();
+  });
+}
+const mzAsk = (m, o = {}) => askConfirm(m, { simple: true, ...o }); // pergunta simples (sem a caixa “Confirmo”)
 window.MZConfirm = askConfirm; // usado pelos jogos e pela sala de vídeo
+window.MZAlert = mzAlert;
 const nativeConfirm = () => navigator.webdriver && !window.__lmRealConfirm; // testes automatizados: confirmação nativa e síncrona
 document.addEventListener('submit', (e) => {
   const f = e.target;
@@ -159,7 +183,7 @@ function initPage() {
     if (go) go.addEventListener('click', async () => {
       const msg = ai.querySelector('[data-ai-msg]'); const notes = ai.querySelector('[data-ai-notes]').value.trim();
       if (!notes) { msg.textContent = 'Escreva primeiro o que o documento deve conter.'; return; }
-      if (ta.value.trim() && ta.dataset.aiDone && !window.confirm('Substituir o texto atual pelo novo texto da IA?')) return;
+      if (ta.value.trim() && ta.dataset.aiDone && !(await mzAsk('O texto atual será trocado pelo novo texto da IA.', { title: 'Substituir o texto?', ok: 'Substituir' }))) return;
       go.disabled = true; msg.textContent = 'Escrevendo… (pode levar alguns segundos)';
       try {
         const r = await fetch('/documentos/ia', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
@@ -453,12 +477,12 @@ function initPage() {
   document.querySelectorAll('[data-photo-form]').forEach((form) => {
     const file = form.querySelector('[data-photo-file]');
     const reframe = form.querySelector('[data-photo-reframe]');
-    const load = (src, isNew) => { const img = new Image(); img.onload = () => editor(img, isNew); img.onerror = () => alert('Não foi possível abrir essa imagem.'); img.src = src; };
+    const load = (src, isNew) => { const img = new Image(); img.onload = () => editor(img, isNew); img.onerror = () => mzAlert('Não foi possível abrir essa imagem.'); img.src = src; };
     file.addEventListener('change', () => {
       const f = file.files[0]; if (!f) return;
-      if (f.size > 10 * 1024 * 1024) { alert('A imagem passa de 10 MB. Escolha uma menor.'); file.value = ''; return; }
+      if (f.size > 10 * 1024 * 1024) { mzAlert('A imagem passa de 10 MB. Escolha uma menor.'); file.value = ''; return; }
       const rd = new FileReader(); // data: (a política de segurança permite data:, não blob:)
-      rd.onload = () => load(rd.result, true); rd.onerror = () => alert('Não foi possível ler essa imagem.');
+      rd.onload = () => load(rd.result, true); rd.onerror = () => mzAlert('Não foi possível ler essa imagem.');
       rd.readAsDataURL(f);
     });
     if (reframe) reframe.addEventListener('click', () => load(reframe.dataset.photoReframe, false));
@@ -523,7 +547,7 @@ function initPage() {
           const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.88));
           const r = blob && await fetch(form.dataset.photoUpload, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg', Accept: 'application/json' }, body: blob }).catch(() => null);
           const d = r ? await r.json().catch(() => ({})) : {};
-          if (!r || !r.ok || !d.ok) { alert(`Não foi possível salvar a foto${d.error ? `: ${d.error}` : '.'}`); ok.disabled = false; ok.textContent = 'Salvar foto'; return; }
+          if (!r || !r.ok || !d.ok) { mzAlert(`Não foi possível salvar a foto${d.error ? `: ${d.error}` : '.'}`); ok.disabled = false; ok.textContent = 'Salvar foto'; return; }
           done(); location.reload(); return;
         }
         form.photo.value = data;
@@ -793,7 +817,7 @@ document.querySelectorAll('[data-side-toggle]').forEach((b) => b.addEventListene
     for (const [k, v] of Object.entries({ back: backUrl(), ...fields })) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); }
     document.body.appendChild(f); f.submit();
   };
-  const copy = async (text, ok) => { try { await navigator.clipboard.writeText(text); toast(ok); } catch { window.prompt('Copie:', text); } };
+  const copy = async (text, ok) => { try { await navigator.clipboard.writeText(text); toast(ok); } catch { mzAlert(text, { copy: true }); } };
 
   // ---------- menu ----------
   let menu = null; let openedAt = 0;
@@ -1177,7 +1201,7 @@ function initSessionAI() {
     catch (e) { cleanup(); rec = null; showErr(`Não foi possível encerrar: ${e.message}`); }
   }
   async function cancel() {
-    if (!window.confirm('Descartar esta gravação? O áudio gravado até agora será apagado.')) return;
+    if (!(await mzAsk('O áudio gravado até agora será apagado.', { title: 'Descartar esta gravação?', ok: 'Descartar' }))) return;
     if (rec) { rec.onstop = null; rec.ondataavailable = null; try { rec.stop(); } catch (e) { /* ok */ } }
     queue.length = 0; cleanup(); rec = null;
     if (recId) await post(`/sessao-ia/${recId}/descartar`).catch(() => {});
@@ -1189,9 +1213,9 @@ function initSessionAI() {
     $s('[data-sai-retry]').textContent = isOrphan ? 'Gerar rascunho com o que foi gravado' : 'Tentar de novo';
     show('err');
   }
-  function fill(d, ask = true) {
+  async function fill(d, ask = true) {
     if (!form) return;
-    if (ask && getText().trim() && getText().trim() !== d.draft.trim() && !window.confirm('Substituir o texto do editor pelo rascunho da IA?')) return;
+    if (ask && getText().trim() && getText().trim() !== d.draft.trim() && !(await mzAsk('O texto do editor será trocado pelo rascunho da IA.', { title: 'Usar o rascunho da IA?', ok: 'Substituir' }))) return;
     setText(d.draft);
     const k = form.querySelector('[name=kind]'); if (k) k.value = 'evolucao';
     // “Demanda trazida”: preenche com a seção de demanda do rascunho, se o campo estiver vazio
@@ -1253,7 +1277,7 @@ function initSessionAI() {
     } catch (e) { showErr(e.message); }
   }
   async function drop() {
-    if (!window.confirm('Descartar? O áudio, a transcrição e o rascunho desta gravação serão apagados.')) return;
+    if (!(await mzAsk('O áudio, a transcrição e o rascunho desta gravação serão apagados.', { title: 'Descartar a gravação?', ok: 'Descartar' }))) return;
     await post(`/sessao-ia/${recId}/descartar`).catch(() => {});
     if (form && String(form.querySelector('[name=sai_rec]').value) === String(recId)) form.querySelector('[name=sai_rec]').value = '';
     recId = null; show('idle'); say('Descartado.');
@@ -1267,9 +1291,9 @@ function initSessionAI() {
   sai.querySelectorAll('[data-sai-drop]').forEach((b) => b.addEventListener('click', drop));
   $s('[data-sai-fill]').addEventListener('click', () => sai._last && fill(sai._last));
   // transcrição como rascunho no formulário
-  $s('[data-sai-fill-tr]')?.addEventListener('click', () => {
+  $s('[data-sai-fill-tr]')?.addEventListener('click', async () => {
     const d = sai._last; if (!d || !form) return;
-    if (getText().trim() && !window.confirm('Substituir o texto do editor pela transcrição?')) return;
+    if (getText().trim() && !(await mzAsk('O texto do editor será trocado pela transcrição.', { title: 'Usar a transcrição?', ok: 'Substituir' }))) return;
     setText(`Transcrição da sessão (revisar):\n\n${d.transcript || ''}`);
     form.querySelector('[name=sai_rec]').value = d.id;
     toForm();
@@ -1411,11 +1435,11 @@ function initRecordForm() {
     window.addEventListener('beforeunload', (e) => { if (dirty && !submitted) { save(true); e.preventDefault(); e.returnValue = ''; } });
     form.addEventListener('submit', (e) => {
       const sai = window.__sai?.();
-      if (sai && (sai.view === 'live' || sai.view === 'busy') && !window.confirm('A gravação ou a transcrição ainda está em andamento. Salvar o registro assim mesmo?')) { e.preventDefault(); return; }
+      if (sai && (sai.view === 'live' || sai.view === 'busy') && !form.__mzOk) { e.preventDefault(); const sub = e.submitter; mzAsk('A gravação ou a transcrição ainda está em andamento.', { title: 'Salvar o registro assim mesmo?', ok: 'Salvar' }).then((yes) => { if (yes) { form.__mzOk = true; if (form.requestSubmit) form.requestSubmit(sub && sub.form === form ? sub : undefined); else form.submit(); form.__mzOk = false; } }); return; }
       submitted = true; clearTimeout(timer);
     });
     form.querySelector('[data-draft-drop]')?.addEventListener('click', async () => {
-      if (!window.confirm('Descartar o rascunho? O texto escrito aqui será apagado.')) return;
+      if (!(await mzAsk('O texto escrito aqui será apagado.', { title: 'Descartar o rascunho?', ok: 'Descartar' }))) return;
       submitted = true; clearTimeout(timer);
       await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ drop: 1 }) }).catch(() => {});
       location.reload();
@@ -1461,7 +1485,7 @@ document.addEventListener('live:updated', initRecordForm);
   // Preferência: começar a gravar sozinho ao iniciar
   document.addEventListener('change', async (e) => {
     const c = e.target.closest('[data-sai-autopref]'); if (!c) return;
-    try { await jpost('/sessao-ia/preferencia', { auto_rec: c.checked }); } catch (err) { c.checked = !c.checked; alert(`Não foi possível salvar: ${err.message}`); }
+    try { await jpost('/sessao-ia/preferencia', { auto_rec: c.checked }); } catch (err) { c.checked = !c.checked; mzAlert(`Não foi possível salvar: ${err.message}`); }
   });
   // Paciente sem autorização: papel / enviar / sem gravar
   const dlg = document.querySelector('dialog[data-sai-ask]');
@@ -1472,7 +1496,7 @@ document.addEventListener('live:updated', initRecordForm);
     const act = b.dataset.saiConsent;
     const close = () => { document.querySelectorAll('dialog[data-sai-ask]').forEach((d) => { try { d.close(); } catch (x) { d.removeAttribute('open'); } }); };
     if (act === 'sem') { close(); return; }
-    if (act === 'papel' && !window.confirm('Confirma que o paciente assinou em papel a autorização de gravação e uso de IA? Guarde o documento assinado.')) return;
+    if (act === 'papel' && !(await askConfirm('Guarde o documento assinado.', { title: 'O paciente assinou em papel?', check: 'O paciente assinou em papel a autorização de gravação e uso de IA', ok: 'Confirmar' }))) return;
     box.querySelectorAll('button').forEach((x) => { x.disabled = true; }); if (msg) msg.textContent = act === 'enviar' ? 'Enviando…' : 'Registrando…';
     try {
       const d = await jpost(`/sessao-ia/autorizacao/${pid}`, { acao: act });
@@ -1494,7 +1518,7 @@ document.addEventListener('live:updated', initRecordForm);
       document.querySelectorAll('.ses-st').forEach((el) => { el.className = 'ses-st ses-realizada'; el.innerHTML = '<i aria-hidden="true"></i><span>Finalizado</span>'; });
       btn?.remove();
       openPay(apptId, d);
-    } catch (err) { if (btn) { btn.disabled = false; btn.textContent = '■ Finalizar sessão'; } alert(`Não foi possível finalizar: ${err.message}`); }
+    } catch (err) { if (btn) { btn.disabled = false; btn.textContent = '■ Finalizar sessão'; } mzAlert(`Não foi possível finalizar: ${err.message}`); }
   }
   function openPay(apptId, d) {
     if (!payDlg) return;
@@ -1522,9 +1546,9 @@ document.addEventListener('live:updated', initRecordForm);
     try { payDlg.showModal(); } catch (e) { payDlg.setAttribute('open', ''); }
     // a transcrição continua no painel; o editor recebe o rascunho quando ficar pronto
   }
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-ses-finish]'); if (!b) return;
-    if (!window.confirm('Finalizar a sessão? A gravação (se houver) é encerrada e a transcrição começa.')) return;
+    if (!(await mzAsk('A gravação (se houver) é encerrada e a transcrição começa.', { title: 'Finalizar a sessão?', ok: 'Finalizar' }))) return;
     finish(b.dataset.sesFinish, b);
   });
   // vindo da teleconsulta (Encerrar): finaliza e pergunta o pagamento automaticamente
@@ -1588,7 +1612,7 @@ async function prepareImage(file, kind) {
 document.querySelectorAll('[data-logo-file]').forEach((inp) => inp.addEventListener('change', async () => {
   const f = inp.files[0]; if (!f) return;
   const form = inp.closest('[data-logo-form]'); const msg = form.querySelector('[data-logo-msg]');
-  const say = (t, bad) => { if (msg) { msg.textContent = t; msg.className = `small ${bad ? 'err-txt' : 'muted'}`; } else if (bad) alert(t); };
+  const say = (t, bad) => { if (msg) { msg.textContent = t; msg.className = `small ${bad ? 'err-txt' : 'muted'}`; } else if (bad) mzAlert(t); };
   if (f.size > 25 * 1048576) { say('O arquivo passa de 25 MB. Exporte a imagem em tamanho menor.', true); inp.value = ''; return; }
   say('Preparando a imagem…');
   try {
@@ -1930,7 +1954,7 @@ document.querySelectorAll('[data-cert-form]').forEach((f) => {
     const inp = f.querySelector('[data-cert-file]'); const file = inp?.files?.[0];
     if (!file || f.pfx.value) return; // sem arquivo novo: o servidor responde o que falta
     e.preventDefault();
-    if (file.size > 60 * 1024) { alert('Arquivo grande demais para um certificado A1.'); return; }
+    if (file.size > 60 * 1024) { mzAlert('Arquivo grande demais para um certificado A1.'); return; }
     const buf = new Uint8Array(await file.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
     f.pfx.value = btoa(bin); inp.value = ''; f.submit();
   });
@@ -2203,12 +2227,12 @@ document.querySelectorAll('[data-ticket-files]').forEach((inp) => {
   }; img.onerror = bad; img.src = src; });
   inp.addEventListener('change', async () => {
     for (const f of [...inp.files]) {
-      if (items.length >= 3) { alert('No máximo 3 anexos por mensagem.'); break; }
+      if (items.length >= 3) { mzAlert('No máximo 3 anexos por mensagem.'); break; }
       try {
-        if (f.type === 'application/pdf') { if (f.size > 2.5 * 1024 * 1024) { alert(`${f.name}: o PDF passa de 2,5 MB.`); continue; } const d = await read(f); items.push({ name: f.name, data: d, size: f.size }); }
-        else if (/^image\//.test(f.type)) { if (f.size > 15 * 1024 * 1024) { alert(`${f.name}: a imagem passa de 15 MB.`); continue; } const d = await shrink(await read(f)); items.push({ name: f.name.replace(/\.\w+$/, '') + '.jpg', data: d, size: Math.round(d.length * 0.75) }); }
-        else alert(`${f.name}: envie imagens (JPG, PNG) ou PDF.`);
-      } catch { alert(`Não foi possível ler ${f.name}.`); }
+        if (f.type === 'application/pdf') { if (f.size > 2.5 * 1024 * 1024) { mzAlert(`${f.name}: o PDF passa de 2,5 MB.`); continue; } const d = await read(f); items.push({ name: f.name, data: d, size: f.size }); }
+        else if (/^image\//.test(f.type)) { if (f.size > 15 * 1024 * 1024) { mzAlert(`${f.name}: a imagem passa de 15 MB.`); continue; } const d = await shrink(await read(f)); items.push({ name: f.name.replace(/\.\w+$/, '') + '.jpg', data: d, size: Math.round(d.length * 0.75) }); }
+        else mzAlert(`${f.name}: envie imagens (JPG, PNG) ou PDF.`);
+      } catch { mzAlert(`Não foi possível ler ${f.name}.`); }
     }
     inp.value = ''; render();
   });

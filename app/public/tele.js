@@ -52,6 +52,24 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     box.innerHTML = '<button type="button" class="btn ghost" data-media-retry>Tentar de novo</button>' + (cfg.role !== 'test' ? '<button type="button" class="btn ghost" data-media-skip>Entrar sem câmera e microfone</button>' : '');
     box.hidden = false;
   }
+  // só a câmera ou só o microfone funcionou: explica o motivo e como liberar o que faltou
+  async function showPartialHelp(kind, err) {
+    const n = err?.name || ''; const what = kind === 'mic' ? 'microfone' : 'câmera';
+    let perm = ''; try { perm = (await navigator.permissions.query({ name: kind === 'mic' ? 'microphone' : 'camera' })).state; } catch { /* navegador sem a consulta */ }
+    let text;
+    if (perm === 'denied' || n === 'NotAllowedError' || n === 'SecurityError') {
+      text = `O ${what} está bloqueado para este site, por isso o navegador não pergunta de novo. ${isIOS ? `No iPhone: toque em “aA” na barra de endereço → Ajustes do Site → ${kind === 'mic' ? 'Microfone' : 'Câmera'} → Permitir.`
+        : isAndroid ? `No Chrome: toque no ícone ao lado do endereço (cadeado ou ⚙) → Permissões → ${kind === 'mic' ? 'Microfone' : 'Câmera'} → Permitir. Se não aparecer, libere em Configurações do Android → Apps → Chrome → Permissões → ${kind === 'mic' ? 'Microfone' : 'Câmera'}.`
+          : `Clique no cadeado ao lado do endereço e libere o ${what}.`} Depois toque em “Ligar o ${what}”.`;
+    } else if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') text = `O ${what} está sendo usado por outro aplicativo ou outra aba (uma ligação, WhatsApp, Meet ou outra aba desta sala). Feche o outro e toque em “Ligar o ${what}”.`;
+    else if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') text = kind === 'mic' ? 'Não achamos um microfone neste aparelho. Conecte um fone com microfone e toque em “Ligar o microfone”.' : 'Não achamos uma câmera neste aparelho.';
+    else text = `O ${what} não ligou${n ? ` (erro: ${n})` : ''}. Toque em “Ligar o ${what}” para tentar de novo.`;
+    if (kind === 'mic') text += ' Sem o microfone, a outra pessoa não ouve você.';
+    let box = $('[data-media-help]');
+    if (!box) { box = document.createElement('div'); box.className = 'tele-mhelp'; box.dataset.mediaHelp = ''; waitT.after(box); }
+    box.innerHTML = `<p class="tele-mhelp-t">⚠️ ${text}</p><button type="button" class="btn" data-media-retry>${joined ? 'Recarregar e ligar o ' : 'Ligar o '}${what}</button><button type="button" class="btn ghost" data-media-hide>Continuar sem ${kind === 'mic' ? 'o microfone' : 'a câmera'}</button>`;
+    box.hidden = false;
+  }
   async function startMedia() {
     if (stream) return stream;
     mediaErr = null;
@@ -61,14 +79,17 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     } catch (e) {
       mediaErr = e;
       // câmera falhou: tenta só o microfone; depois só a câmera
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); setStatus('Sem câmera: só áudio', 'warn'); } catch (e2) {
-        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); setStatus('Sem microfone: só vídeo', 'warn'); } catch {
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); setStatus('Sem câmera: só áudio', 'warn'); showPartialHelp('cam', e); } catch (e2) {
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }); setStatus('Sem microfone: só vídeo', 'warn'); showPartialHelp('mic', e2); return afterMedia(); } catch {
           showMediaHelp(e2.name === 'NotAllowedError' ? e2 : e);
           throw e;
         }
       }
     }
-    $('[data-media-help]')?.setAttribute('hidden', '');
+    if (stream.getAudioTracks().length && stream.getVideoTracks().length) $('[data-media-help]')?.setAttribute('hidden', '');
+    return afterMedia();
+  }
+  function afterMedia() {
     local.srcObject = stream;
     levelMeter(stream);
     return stream;
@@ -221,7 +242,8 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.matches('[data-join]')) join();
-    else if (b.matches('[data-media-retry]')) { stream = null; b.disabled = true; try { await startMedia(); waitT.textContent = cfg.role === 'pac' ? 'Câmera e microfone funcionando ✓ Agora toque em “Entrar na sala de espera”.' : 'Câmera e microfone funcionando ✓'; setStatus(cfg.role === 'pac' ? 'Pronto para entrar' : 'Pronta para entrar', 'ok'); } catch { /* a ajuda já foi mostrada */ } b.disabled = false; }
+    else if (b.matches('[data-media-hide]')) $('[data-media-help]').hidden = true;
+    else if (b.matches('[data-media-retry]')) { if (joined) { location.reload(); return; } try { stream?.getTracks().forEach((t) => t.stop()); } catch { /* ok */ } stream = null; b.disabled = true; try { await startMedia(); if (!stream.getAudioTracks().length || !stream.getVideoTracks().length) { b.disabled = false; return; } $('[data-media-help]')?.setAttribute('hidden', ''); waitT.textContent = cfg.role === 'pac' ? 'Câmera e microfone funcionando ✓ Agora toque em “Entrar na sala de espera”.' : 'Câmera e microfone funcionando ✓'; setStatus(cfg.role === 'pac' ? 'Pronto para entrar' : 'Pronta para entrar', 'ok'); } catch { /* a ajuda já foi mostrada */ } b.disabled = false; }
     else if (b.matches('[data-media-skip]')) { noMedia = true; stream = new MediaStream(); $('[data-media-help]').hidden = true; setStatus('Sem câmera e microfone: você vê e ouve, mas não aparece', 'warn'); join(); }
     else if (b.matches('[data-admit-ok]')) admit();
     else if (b.matches('[data-admit-mute]')) { muted = !muted; b.setAttribute('aria-pressed', muted ? 'true' : 'false'); b.classList.toggle('off', muted); b.title = muted ? 'Ativar o alerta sonoro' : 'Silenciar o alerta'; }
