@@ -28,6 +28,7 @@ import * as PlatCRM from '../lib/platcrm.js';
 import * as ErrorPages from '../lib/errorpages.js';
 import * as PlatPush from '../lib/platpush.js';
 import * as G from '../lib/google.js';
+import * as GAA from '../lib/gadsapi.js';
 import { getSetting as getSettingTenant } from '../lib/db.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -785,6 +786,7 @@ handle.get('/google', need, async (req, res) => {
   const c = await G.centralConfig(true);
   const own = []; for (const t of await T.all()) { const id = await T.run(t, () => getSettingTenant('google_client_id')).catch(() => null); if (id) own.push(t.name); }
   const redirect = G.centralRedirect();
+  const gaa = await GAA.platConfig(true).catch(() => null);
   send(res, layout(req, 'Google', html`<header class="ph"><div><p class="eyebrow">Painel</p><h1>Google (Agenda e Drive)</h1><p class="muted">Uma credencial da Mentez no Google Cloud para todas as clínicas: cada profissional só clica em “Conectar” — sem criar credenciais por clínica.</p></div></header>
     <div class="grid2">
       <form method="post" action="/google" class="card form-grid"><h2 class="span2">Credencial da Mentez</h2>
@@ -802,6 +804,24 @@ handle.get('/google', need, async (req, res) => {
           <div class="copy"><input readonly value="${redirect}" id="gredir"><button class="btn ghost" type="button" data-copy="#gredir">Copiar</button></div></li>
         <li>Copie o <b>ID do cliente</b> e a <b>chave secreta</b> para o formulário ao lado.</li>
         <li>Na tela de consentimento, clique em <b>Publicar app</b> e peça a <b>verificação</b> (a Agenda usa um escopo sensível). Até a aprovação, aparece “o Google não verificou este app” (dá para continuar em “Avançado”) e o limite é de 100 usuários.</li></ol>
+      </section></div>
+    <div class="grid2" id="ads">
+      <form method="post" action="/google/ads" class="card form-grid"><h2 class="span2">Google Ads API (campanhas das clínicas)</h2>
+        <p class="span2">${gaa?.devToken ? html`<span class="badge b-realizada">Ativa</span> ${gaa.basic ? 'acesso básico aprovado: as clínicas já criam campanhas.' : 'token em modo de teste: só funciona com contas de teste do Google Ads.'}` : html`<span class="badge b-falta">Não configurada</span> As clínicas veem só a Etapa 1 (tag, conversões e assistente).`}</p>
+        <label class="fld span2"><span>Token de desenvolvedor ${gaa?.devToken ? html`<small class="muted">(cadastrado — preencha só para trocar)</small>` : ''}</span><input type="password" name="dev_token" maxlength="60" autocomplete="new-password" ${gaa?.devToken ? '' : raw('required')}></label>
+        <label class="fld"><span>ID da conta de administrador (MCC)</span><input name="mcc" maxlength="12" value="${gaa?.mcc ? GAA.fmtId(gaa.mcc) : ''}" placeholder="123-456-7890"></label>
+        <label class="fld"><span>Versão da API</span><input name="version" maxlength="4" value="${gaa?.version || GAA.DEFAULT_VERSION}" pattern="v\\d{2}"></label>
+        <label class="fld check span2"><input type="checkbox" name="basic" value="1" ${gaa?.basic ? raw('checked') : ''}><span>O Google aprovou o <b>acesso básico</b> (Basic Access) do token</span></label>
+        <div class="span2 actions"><button class="btn">Salvar</button></div>
+        <p class="span2 muted small">O token fica guardado criptografado. O login das clínicas usa a credencial OAuth acima, com o escopo do Google Ads.</p>
+      </form>
+      <section class="card"><h2>Como liberar a API do Google Ads (uma vez)</h2><ol class="small" style="padding-left:18px;line-height:1.7">
+        <li>No projeto <b>Mentez</b> do Google Cloud: <b>Biblioteca → Google Ads API → Ativar</b>.</li>
+        <li><b>Tela de consentimento OAuth → Acesso a dados</b>: adicione o escopo <i>https://www.googleapis.com/auth/adwords</i> (escopo sensível; entra na verificação do app).</li>
+        <li>Em <b>ads.google.com/home/tools/manager-accounts</b>, crie a <b>conta de administrador (MCC)</b> da Mentez (gratuita, sem anúncios).</li>
+        <li>Na MCC: <b>Administrador → Centro de API</b>. Preencha os dados, aceite os termos e copie o <b>token de desenvolvedor</b> para o formulário ao lado. Ele nasce em <b>modo de teste</b>.</li>
+        <li>Para testar: crie uma <b>conta de teste</b> de administrador em ads.google.com (opção “conta de teste”) e conecte por uma clínica de testes.</li>
+        <li>No Centro de API, peça o <b>Basic Access</b>: descreva o uso (“clínicas de psicologia criam e acompanham campanhas de pesquisa da própria conta, pagas diretamente ao Google”), anexe o documento de design e a política de privacidade <b>https://${T.baseDomain()}/seguranca/</b>. Quando aprovar, marque a caixa ao lado.</li></ol>
       </section></div>`));
 });
 handle.post('/google', need, async (req, res) => {
@@ -809,6 +829,11 @@ handle.post('/google', need, async (req, res) => {
   if (!/\.apps\.googleusercontent\.com$/.test(id)) return res.flash('O ID do cliente termina com .apps.googleusercontent.com — confira.', 'err').redirect('/google');
   await G.saveCentral(id, req.body.client_secret); await log(req, 'google-credencial-mentez');
   res.flash('Credencial do Google salva. As clínicas sem credencial própria já podem conectar a Agenda e o backup no Drive.').redirect('/google');
+});
+handle.post('/google/ads', need, async (req, res) => {
+  try { await GAA.savePlat({ devToken: req.body.dev_token, mcc: req.body.mcc, version: str(req.body.version, 4), basic: !!req.body.basic }); } catch (e) { return res.flash(e.message, 'err').redirect('/google#ads'); }
+  await log(req, 'google-ads-api');
+  res.flash('Configuração da API do Google Ads salva.').redirect('/google#ads');
 });
 handle.post('/google/remover', need, async (req, res) => { await G.clearCentral(); await log(req, 'google-credencial-mentez-remover'); res.flash('Credencial removida.').redirect('/google'); });
 // ---------- indicações ----------

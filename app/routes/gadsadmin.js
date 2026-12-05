@@ -1,4 +1,4 @@
-// Marketing → Google Ads (Etapa 1): tag e conversões no site, sufixo do URL final, assistente de anúncios (normas do CFP),
+// Marketing → Google Ads: tag e conversões no site, sufixo do URL final, assistente de anúncios (normas do CFP), campanhas pela API (Etapa 2),
 // guia do Perfil da Empresa no Google e resultados (oportunidades do CRM vindas de anúncio e quantas viraram pacientes).
 import express from 'express';
 import { audit } from '../lib/db.js';
@@ -6,8 +6,82 @@ import { page, html, raw, brDate } from '../lib/html.js';
 import { router, send } from '../lib/router.js';
 import * as Gads from '../lib/gads.js';
 import * as Sites from '../lib/sites.js';
+import * as GAA from '../lib/gadsapi.js';
+import { q } from '../lib/db.js';
+import { int } from '../lib/router.js';
 
 const r = router();
+const BRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtN = (v) => Number(v || 0).toLocaleString('pt-BR');
+
+// ---------- Etapa 2: conta do Google Ads da clínica e campanhas ----------
+async function adsSection(req) {
+  if (!(await GAA.available())) return '';
+  const a = await GAA.config();
+  if (!a.refresh_enc || a.error) return html`<section class="card gads-acc" id="campanhas"><h2>Campanhas no Google Ads</h2>
+    <p class="muted small">Conecte a conta do Google Ads da clínica para criar campanhas de pesquisa e acompanhar custo, cliques e pacientes por aqui. O pagamento continua direto ao Google.</p>
+    ${a.error ? html`<p class="flash err">${a.error}</p>` : ''}
+    <a class="btn" href="/marketing/google-ads/conectar">Conectar Google Ads</a></section>`;
+  if (!a.customerId) {
+    let accs = []; let err = '';
+    try { accs = await GAA.listAccounts(); } catch (e) { err = e.message; }
+    const usable = accs.filter((x) => !x.manager && !x.error);
+    return html`<section class="card gads-acc" id="campanhas"><h2>Escolha a conta do Google Ads</h2>
+      <p class="muted small">Conectado como ${a.email || 'conta Google'}.</p>
+      ${err ? html`<p class="flash err">${err}</p>` : ''}
+      ${usable.length ? html`<form method="post" action="/marketing/google-ads/conta" class="gads-accs">${usable.map((x) => html`<label class="gbp-item"><input type="radio" name="id" value="${x.id}" required><span><b>${x.name}</b><small>${GAA.fmtId(x.id)} · ${x.currency || ''}${x.test ? ' · conta de teste' : ''}</small></span></label>`)}
+        <div class="actions"><button class="btn">Usar esta conta</button></div></form>` : !err ? html`<p>Nenhuma conta comum do Google Ads nesta conta Google. Crie em ads.google.com e conecte de novo.</p>` : ''}
+      <form method="post" action="/marketing/google-ads/desconectar"><button class="btn ghost btn-sm">Desconectar</button></form></section>`;
+  }
+  const days = [7, 30, 90].includes(int(req.query.periodo)) ? int(req.query.periodo) : 30;
+  let camps = []; let err = '';
+  try { camps = await GAA.campaigns(days); } catch (e) { err = e.message; }
+  const crm = await q(`SELECT ad_campaign, COUNT(*) leads, SUM((SELECT COUNT(*) FROM appointments x WHERE x.patient_id = c.patient_id AND x.status = 'realizada') > 0) pats
+    FROM crm_cards c WHERE ad_at >= DATE_SUB(CURDATE(), INTERVAL ${days - 1} DAY) AND ad_campaign IS NOT NULL GROUP BY ad_campaign`).catch(() => []);
+  const byId = new Map(crm.map((x) => [String(x.ad_campaign), { leads: Number(x.leads), pats: Number(x.pats || 0) }]));
+  const tot = camps.reduce((o, x) => { const k = byId.get(x.id) || { leads: 0, pats: 0 }; o.cost += x.cost; o.clicks += x.clicks; o.leads += k.leads; o.pats += k.pats; return o; }, { cost: 0, clicks: 0, leads: 0, pats: 0 });
+  const pages = await q("SELECT path, kind FROM sites WHERE published IS NOT NULL ORDER BY kind = 'site' DESC, path").catch(() => []);
+  const base = await Sites.siteUrl().catch(() => '');
+  const g = await Gads.config();
+  return html`<section class="card gads-acc" id="campanhas">
+    <div class="gads-acc-h"><div><h2>Campanhas no Google Ads</h2><p class="muted small">${a.customerName} · ${GAA.fmtId(a.customerId)}${a.test ? ' · conta de teste' : ''} · conectado como ${a.email || '—'}</p></div>
+      <div class="gads-acc-act">${Gads.on(g) && Object.keys(g.conv).length === 3 ? '' : html`<form method="post" action="/marketing/google-ads/conversoes"><button class="btn ghost btn-sm" title="Cria as 3 conversões no Google Ads e liga a tag no site">Configurar conversões automaticamente</button></form>`}
+        <form method="post" action="/marketing/google-ads/desconectar" data-confirm="Desconectar a conta do Google Ads? As campanhas continuam no Google; só deixam de aparecer aqui."><button class="btn ghost btn-sm">Desconectar</button></form></div></div>
+    ${err ? html`<p class="flash err">${err}</p>` : ''}
+    <div class="filters">${[7, 30, 90].map((d) => html`<a class="chip ${d === days ? 'on' : ''}" href="?periodo=${d}#campanhas">${d} dias</a>`)}</div>
+    <section class="kpis">
+      <div class="kpi"><span>Investido (${days} dias)</span><b>${BRL(tot.cost)}</b><small>${fmtN(tot.clicks)} cliques</small></div>
+      <div class="kpi"><span>Contatos</span><b>${tot.leads}</b><small>${tot.leads ? `${BRL(tot.cost / tot.leads)} por contato` : 'formulário ou WhatsApp'}</small></div>
+      <div class="kpi"><span>Pacientes</span><b>${tot.pats}</b><small>${tot.pats ? `${BRL(tot.cost / tot.pats)} por paciente` : 'com sessão realizada'}</small></div>
+    </section>
+    ${camps.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Orçamento/dia</th><th class="num">Cliques</th><th class="num">Custo</th><th class="num">Contatos</th><th class="num">Pacientes</th><th class="num">Custo/paciente</th><th></th></tr></thead><tbody>
+      ${camps.map((x) => { const k = byId.get(x.id) || { leads: 0, pats: 0 }; return html`<tr><td>${x.name}${x.type && x.type !== 'SEARCH' ? html` <small class="muted">· ${x.type.toLowerCase()}</small>` : ''}</td>
+        <td><span class="badge ${x.status === 'ENABLED' ? 'b-realizada' : 'b-falta'}">${GAA.STATUS[x.status] || x.status}</span></td>
+        <td class="num"><form method="post" action="/marketing/google-ads/campanhas/${x.id}/orcamento" class="gads-budget"><input name="daily" value="${String(x.budget.toFixed(2)).replace('.', ',')}" inputmode="decimal" aria-label="Orçamento diário" size="6"><button class="btn ghost btn-sm" title="Salvar orçamento">OK</button></form></td>
+        <td class="num">${fmtN(x.clicks)}</td><td class="num">${BRL(x.cost)}</td><td class="num">${k.leads}</td><td class="num">${k.pats}</td><td class="num">${k.pats ? BRL(x.cost / k.pats) : '—'}</td>
+        <td>${x.status === 'ENABLED' ? html`<form method="post" action="/marketing/google-ads/campanhas/${x.id}/status"><input type="hidden" name="s" value="PAUSED"><button class="btn ghost btn-sm">Pausar</button></form>`
+          : html`<form method="post" action="/marketing/google-ads/campanhas/${x.id}/status" data-confirm="Ativar a campanha “${x.name}”? O Google começa a veicular e a cobrar até ${BRL(x.budget)} por dia (em média) no pagamento cadastrado na conta do Google Ads."><input type="hidden" name="s" value="ENABLED"><button class="btn btn-sm">Ativar</button></form>`}</td></tr>`; })}</tbody></table></div>` : !err ? html`<p class="muted small">Nenhuma campanha ainda. Crie a primeira abaixo.</p>` : ''}
+
+    <details class="gads-new" ${camps.length ? '' : raw('open')} data-gads-new><summary class="btn ghost">+ Nova campanha de pesquisa</summary>
+      <form method="post" action="/marketing/google-ads/campanhas" class="form-grid">
+        <p class="muted small span2">A campanha é criada <b>pausada</b>: revise no Google Ads se quiser e clique em <b>Ativar</b> aqui. Use o assistente abaixo e clique em <b>Usar na nova campanha</b> para preencher os textos.</p>
+        <label class="fld span2"><span>Nome da campanha</span><input name="name" required maxlength="120" placeholder="Psicoterapia · Campinas"></label>
+        <label class="fld"><span>Orçamento diário (R$)</span><input name="daily" required inputmode="decimal" value="20" aria-describedby="gads-daily-h"><small id="gads-daily-h" class="muted">O Google pode gastar até 2× num dia, mas no mês fica dentro de 30,4× o valor.</small></label>
+        <label class="fld"><span>Estratégia de lance</span><select name="bidding"><option value="cliques">Maximizar cliques (para começar)</option><option value="conversoes" ${Object.keys(g.conv).length ? raw('selected') : ''}>Maximizar conversões (com conversões ligadas)</option></select></label>
+        <div class="fld span2 gads-geo" data-gads-geo><span>Cidades ou regiões</span><input type="search" placeholder="Digite a cidade e escolha" data-geo-q autocomplete="off" aria-label="Buscar cidade ou região"><ul class="gads-geo-list" data-geo-list></ul><div class="gads-geo-sel" data-geo-sel></div><textarea name="geo" hidden data-geo-val></textarea></div>
+        <label class="fld span2"><span>Página de destino</span><select name="finalUrl">${pages.map((p) => html`<option value="${base}/${p.path}">${base}/${p.path}${p.kind === 'landing' ? ' (landing page)' : ' (site)'}</option>`)}</select></label>
+        <label class="fld"><span>Caminho exibido 1 <small class="muted">(opcional)</small></span><input name="path1" maxlength="15" placeholder="psicologia"></label>
+        <label class="fld"><span>Caminho exibido 2 <small class="muted">(opcional)</small></span><input name="path2" maxlength="15" placeholder="ansiedade"></label>
+        <label class="fld"><span>Palavras-chave <small class="muted">(uma por linha)</small></span><textarea name="keywords" rows="6" required data-fill="keywords"></textarea></label>
+        <label class="fld"><span>Palavras negativas <small class="muted">(uma por linha)</small></span><textarea name="negatives" rows="6" data-fill="negatives"></textarea></label>
+        <label class="fld"><span>Títulos <small class="muted">(3 a 15, até 30 caracteres)</small></span><textarea name="headlines" rows="8" required data-fill="headlines" data-max="30"></textarea></label>
+        <label class="fld"><span>Descrições <small class="muted">(2 a 4, até 90 caracteres)</small></span><textarea name="descriptions" rows="8" required data-fill="descriptions" data-max="90"></textarea></label>
+        <p class="muted small span2">Antes de enviar, o Mentez confere os limites de caracteres e as normas do CFP e do Google (sem promessa de resultado, preço como chamariz, depoimentos ou superlativos). Remarketing e públicos por condição de saúde não são usados.</p>
+        <div class="actions span2"><button class="btn" data-confirm="Criar a campanha no Google Ads? Ela nasce pausada e não gera custo até você ativar.">Criar campanha (pausada)</button></div>
+      </form></details>
+  </section>`;
+}
+
 const tabs = html`<nav class="tabs"><a href="/marketing">Reativação de pacientes</a><a href="/marketing/aniversarios">Aniversários</a><a href="/marketing/cartao">Cartão digital</a><a href="/marketing/links">Link na bio</a><a href="/marketing/bem-estar">Bem-Estar Mental</a><a href="/marketing/site">Site</a><a href="/marketing/google-ads" class="on">Google Ads</a></nav>`;
 const table = (rows, head) => (rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${head}</th><th class="num">Contatos</th><th class="num">Viraram pacientes</th></tr></thead>
   <tbody>${rows.map(([k, v]) => html`<tr><td>${k}</td><td class="num">${v.leads}</td><td class="num">${v.patients}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">Ainda sem contatos vindos de anúncio.</p>`);
@@ -26,6 +100,7 @@ r.get('/', async (req, res) => {
       <div class="kpi"><span>Viraram pacientes</span><b>${rep.patients}</b><small>${rep.total ? `${Math.round((rep.patients / rep.total) * 100)}% dos contatos` : 'com pelo menos 1 sessão realizada'}</small></div>
       <div class="kpi"><span>Perfil da Empresa</span><b>${gbpDone}/${Gads.GBP.length}</b><small>passos concluídos</small></div>
     </section>
+    ${await adsSection(req)}
 
     <section class="card">
       <h2>1. Antes de começar</h2>
@@ -98,4 +173,34 @@ r.post('/ia', express.json({ limit: '8kb' }), async (req, res) => {
   await audit(req, 'gads-ia');
   res.json(out);
 });
+// ---------- Etapa 2: conexão e campanhas ----------
+const back = (res, msg, kind = 'ok', hash = '#campanhas') => res.flash(msg, kind).redirect(`/marketing/google-ads${hash}`);
+const guard = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { back(res, e.message, 'err'); } };
+r.get('/conectar', guard(async (req, res) => {
+  if (!(await GAA.available())) return back(res, 'A integração com o Google Ads ainda não está disponível.', 'err');
+  res.redirect(await GAA.authUrl(req, req.user.id));
+}));
+export async function oauthReturn(req, res) {
+  if (req.query.error) return back(res, req.query.error === 'access_denied' ? 'Conexão cancelada.' : `Google: ${String(req.query.error).slice(0, 80)}`, 'warn');
+  try {
+    const email = await GAA.connect(req, String(req.query.code || '').slice(0, 2000));
+    await audit(req, 'gads-conectar', email);
+    back(res, `Google Ads conectado${email ? ` (${email})` : ''}. Escolha a conta.`);
+  } catch (e) { back(res, `Falha ao conectar o Google Ads: ${e.message}`, 'err'); }
+}
+r.post('/conta', guard(async (req, res) => { const a = await GAA.chooseAccount(req.body.id); await audit(req, 'gads-conta', a.id); back(res, `Conta “${a.name}” conectada.`); }));
+r.post('/desconectar', guard(async (req, res) => { await GAA.disconnect(); await audit(req, 'gads-desconectar'); back(res, 'Google Ads desconectado. As campanhas continuam na sua conta do Google.'); }));
+r.post('/conversoes', guard(async (req, res) => { const o = await GAA.setupConversions(); await audit(req, 'gads-conversoes', o.tagId); back(res, `Conversões criadas no Google Ads e tag ${o.tagId} ligada no site.`); }));
+r.post('/campanhas', guard(async (req, res) => {
+  const o = await GAA.createCampaign(req.body || {});
+  await audit(req, 'gads-campanha-criar', `${o.id} ${o.name}`);
+  back(res, `Campanha “${o.name}” criada (pausada). Revise e clique em Ativar quando quiser começar.`);
+}));
+r.post('/campanhas/:id/status', guard(async (req, res) => {
+  const s = req.body.s === 'ENABLED' ? 'ENABLED' : 'PAUSED';
+  await GAA.setStatus(req.params.id, s); await audit(req, `gads-campanha-${s === 'ENABLED' ? 'ativar' : 'pausar'}`, req.params.id);
+  back(res, s === 'ENABLED' ? 'Campanha ativada. O Google pode levar até 1 dia útil para revisar os anúncios.' : 'Campanha pausada.');
+}));
+r.post('/campanhas/:id/orcamento', guard(async (req, res) => { await GAA.setBudget(req.params.id, req.body.daily); await audit(req, 'gads-orcamento', `${req.params.id} ${req.body.daily}`); back(res, 'Orçamento atualizado.'); }));
+r.get('/locais', async (req, res) => { try { res.json({ ok: true, items: await GAA.geoSuggest(req.query.q) }); } catch (e) { res.json({ ok: false, error: e.message }); } });
 export default r;

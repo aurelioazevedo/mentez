@@ -41,6 +41,12 @@ export async function saveConfig(body) {
   await setSetting('gads', JSON.stringify({ tagId, conv, names, gbp: cur.gbp }));
   Sites.cache.clear(); // as páginas publicadas passam a ter (ou não) a tag
 }
+// Campanha criada pelo Mentez (Etapa 2): o número ganha nome nos relatórios de origem
+export async function nameCampaign(id, name) {
+  const cur = await config();
+  if (!/^\d{1,20}$/.test(String(id))) return;
+  await setSetting('gads', JSON.stringify({ ...cur, names: { ...cur.names, [id]: String(name).slice(0, 60) } }));
+}
 export async function saveChecklist(done) {
   const cur = await config();
   const gbp = {}; for (const k of GBP.map((x) => x.key)) if (done.includes(k)) gbp[k] = 1;

@@ -2011,10 +2011,38 @@ document.querySelectorAll('[data-gads-ai]').forEach((box) => {
       if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`);
       out.textContent = '';
       out.append(block('Palavras-chave', d.keywords), block('Palavras-chave negativas', d.negatives), block('Títulos (até 30 caracteres)', d.headlines, 30), block('Descrições (até 90 caracteres)', d.descriptions, 90));
+      const nf = document.querySelector('[data-gads-new]');
+      if (nf) {
+        const use = el('button', 'btn', 'Usar na nova campanha'); use.type = 'button';
+        use.addEventListener('click', () => {
+          const put = (k, arr) => { const t = nf.querySelector(`[data-fill="${k}"]`); if (t) t.value = arr.map((x) => x.text || x).join('\n'); };
+          put('keywords', d.keywords); put('negatives', d.negatives); put('headlines', d.headlines.filter((x) => !x.over && !x.risks.length)); put('descriptions', d.descriptions.filter((x) => !x.over && !x.risks.length));
+          const nm = nf.querySelector('[name=name]'); if (nm && !nm.value) nm.value = [val('services').split(',')[0], val('city')].filter(Boolean).join(' · ').slice(0, 120);
+          nf.open = true; nf.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        const w = el('div', 'actions'); w.append(use, el('small', 'muted', ' Títulos e descrições com aviso ficam de fora.')); out.append(w);
+      }
       if (d.tips?.length) { const t = el('div', 'gads-blk'); t.append(el('h3', '', 'Dicas')); const ul = el('ul', 'gads-tips'); d.tips.forEach((x) => ul.append(el('li', '', x))); t.append(ul); out.append(t); }
     } catch (e) { out.textContent = `Não foi possível gerar: ${e.message}`; }
     go.disabled = false;
   });
+});
+
+// Nova campanha do Google Ads: busca de cidades/regiões do Google (escolhidas viram etiquetas)
+document.querySelectorAll('[data-gads-geo]').forEach((box) => {
+  const qi = box.querySelector('[data-geo-q]'); const list = box.querySelector('[data-geo-list]'); const sel = box.querySelector('[data-geo-sel]'); const val = box.querySelector('[data-geo-val]');
+  const chosen = new Map(); let timer;
+  const sync = () => { val.value = [...chosen.keys()].join('\n'); sel.textContent = ''; chosen.forEach((name, id) => { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip on'; c.textContent = `${name} ✕`; c.title = 'Remover'; c.addEventListener('click', () => { chosen.delete(id); sync(); }); sel.append(c); }); };
+  qi.addEventListener('input', () => {
+    clearTimeout(timer); const t = qi.value.trim(); if (t.length < 2) { list.textContent = ''; return; }
+    timer = setTimeout(async () => {
+      const r = await fetch(`/marketing/google-ads/locais?q=${encodeURIComponent(t)}`, { credentials: 'same-origin' }).then((x) => x.json()).catch(() => ({ ok: false, error: 'sem conexão' }));
+      list.textContent = '';
+      if (!r.ok) { const li = document.createElement('li'); li.className = 'err-txt'; li.textContent = r.error; list.append(li); return; }
+      r.items.forEach((g) => { const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; b.textContent = g.name; b.addEventListener('click', () => { chosen.set(g.id, g.name.split(',').slice(0, 2).join(',')); sync(); list.textContent = ''; qi.value = ''; qi.focus(); }); li.append(b); list.append(li); });
+    }, 300);
+  });
+  box.closest('form').addEventListener('submit', (e) => { if (!chosen.size) { e.preventDefault(); mzAlert('Escolha ao menos uma cidade ou região.'); qi.focus(); } });
 });
 
 // Agenda → nova sessão: o campo “Atendimento” mostra os convênios do paciente escolhido (padrão: o da ficha)

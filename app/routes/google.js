@@ -65,6 +65,9 @@ const GICON = '<svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="34"
 // =====================================================================
 export const account = router();
 const backupReturn = async (req, res) => (await import('./backup.js')).oauthReturn(req, res);
+const adsReturn = async (req, res) => (await import('./gadsadmin.js')).oauthReturn(req, res);
+// retorno da conexão do Google Ads: quem conecta é o administrador (pode não atender), por isso passa antes da trava
+account.get('/google/retorno', (req, res, next) => { const st = G.readState(req.query.state); return st && st.uid === `ads:${req.user.id}` ? adsReturn(req, res) : next(); });
 account.all(['/google/*', '/ical/*'], (req, res, next) => (isClinician(req.user.role) ? next() : res.redirect('/conta')));
 
 account.get('/google/conectar', async (req, res) => {

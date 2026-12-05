@@ -1,11 +1,11 @@
 ---
 titulo: Google Ads e Perfil da Empresa
-resumo: Anunciar o consultório na pesquisa do Google com a própria conta, medir contatos e pacientes vindos do anúncio, gerar anúncios dentro das normas do CFP e montar o Perfil da Empresa no Google.
+resumo: Anunciar o consultório na pesquisa do Google com a própria conta, criar e acompanhar campanhas pelo Mentez, medir contatos e pacientes vindos do anúncio, gerar anúncios dentro das normas do CFP e montar o Perfil da Empresa no Google.
 icone: megaphone
 ordem: 28
 publico: equipe
 atualizado: 2026-12-05
-palavras: google ads, anúncio, anunciar no google, adwords, campanha, palavra-chave, conversão, tag do google, gtag, AW-, gclid, sufixo do url final, utm, cookies, aviso de cookies, perfil da empresa, google meu negócio, google maps, avaliações, remarketing, anúncio de psicólogo, cfp publicidade
+palavras: google ads, criar campanha, conectar google ads, orçamento, custo por paciente, pausar campanha, anúncio, anunciar no google, adwords, campanha, palavra-chave, conversão, tag do google, gtag, AW-, gclid, sufixo do url final, utm, cookies, aviso de cookies, perfil da empresa, google meu negócio, google maps, avaliações, remarketing, anúncio de psicólogo, cfp publicidade
 ---
 # Google Ads e Perfil da Empresa
 
@@ -54,5 +54,22 @@ Use **Copiar** em cada bloco e cole no Google Ads. Revise sempre: a responsabili
 ## Resultados
 A seção **Resultados** mostra, em 30, 90, 180 ou 365 dias, os contatos vindos de anúncio por campanha e por palavra-chave e quantos **viraram pacientes** (com pelo menos uma sessão realizada). Custo, cliques e impressões ficam no próprio Google Ads.
 
-## Próximos passos
-A criação de campanhas por dentro do Mentez (sem abrir o Google Ads) depende da liberação da API do Google Ads e ainda não está disponível.
+## Campanhas pelo Mentez (conta conectada)
+Quando a Mentez libera a integração, aparece no topo da tela o bloco **Campanhas no Google Ads**:
+1. Clique em **Conectar Google Ads**, entre com a conta Google que acessa o Google Ads da clínica e autorize.
+2. Escolha a **conta do Google Ads** (contas de administrador não aparecem, porque não veiculam anúncios).
+3. Clique em **Configurar conversões automaticamente**: o Mentez cria as três conversões no Google Ads e liga a tag no site, sem copiar código.
+
+**Criar uma campanha:** gere o anúncio no **Assistente de anúncios** e clique em **Usar na nova campanha** (títulos e descrições com aviso ficam de fora). Depois:
+- dê um nome e informe o **orçamento diário**;
+- escolha a estratégia: **Maximizar cliques** para começar, ou **Maximizar conversões** com as conversões ligadas;
+- busque e escolha as **cidades ou regiões**;
+- escolha a **página de destino** (site ou landing page) e revise palavras-chave, negativas, títulos e descrições.
+
+Antes de enviar, o Mentez confere os limites de caracteres e as normas do CFP e do Google. A campanha é criada **pausada**, só na Rede de Pesquisa, em português, com o sufixo de rastreio já configurado. Se o Google recusar algum texto pela política de anúncios, a mensagem mostra qual foi.
+
+**Acompanhar:** a tabela mostra, por campanha, situação, orçamento diário (editável), cliques, custo, contatos, pacientes e **custo por paciente**, em 7, 30 ou 90 dias. **Ativar** começa a veicular e a cobrar no pagamento cadastrado no Google Ads; **Pausar** interrompe. O Google pode levar até 1 dia útil para revisar anúncios novos.
+
+**Desconectar** tira a conta do Mentez, mas as campanhas continuam no Google Ads.
+
+Se aparecer “acesso … em modo de teste”, a integração da Mentez ainda aguarda aprovação do Google e só funciona com contas de teste.

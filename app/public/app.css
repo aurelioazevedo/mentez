@@ -3901,3 +3901,18 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .gbp-item:has(input:checked) { border-color: var(--ok-line); background: var(--ok-bg); }
 .ktag.ad { background: #E8F0FE; color: #1A56C4; }
 .crm-ad { margin: 4px 0 0; color: var(--muted); }
+.gads-acc-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.gads-acc-h h2 { margin-bottom: 2px; }
+.gads-acc-act { display: flex; flex-wrap: wrap; gap: 6px; }
+.gads-accs { display: grid; gap: 8px; margin: 10px 0; }
+.gads-budget { display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.gads-budget input { width: 76px; text-align: right; padding: 4px 6px; }
+.gads-new { margin-top: 14px; }
+.gads-new > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.gads-new > summary::-webkit-details-marker { display: none; }
+.gads-new[open] > summary { margin-bottom: 12px; }
+.gads-geo { position: relative; }
+.gads-geo-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.gads-geo-list button { width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; color: inherit; }
+.gads-geo-list button:hover { border-color: var(--ok-line); }
+.gads-geo-sel { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

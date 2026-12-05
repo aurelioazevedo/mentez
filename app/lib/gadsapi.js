@@ -1,0 +1,287 @@
+// Google Ads (Etapa 2): a clínica conecta a própria conta do Google Ads e cria/acompanha campanhas de pesquisa
+// por dentro do Mentez. O pagamento continua direto da clínica ao Google. A Mentez fornece só o token de
+// desenvolvedor (Painel → Google) e o login OAuth (a mesma credencial da Agenda), com o escopo “adwords”.
+import * as Tenancy from './tenancy.js';
+import { getSetting, setSetting } from './db.js';
+import { encrypt, decrypt } from './crypto.js';
+import * as G from './google.js';
+import * as Gads from './gads.js';
+
+const OAUTH = process.env.GOOGLE_OAUTH_BASE || 'https://oauth2.googleapis.com';
+const AUTH = process.env.GOOGLE_AUTH_BASE || 'https://accounts.google.com';
+const ADS = process.env.GOOGLE_ADS_BASE || 'https://googleads.googleapis.com';
+export const ADS_SCOPE = 'https://www.googleapis.com/auth/adwords';
+export const DEFAULT_VERSION = 'v26';
+const PT_BR = 'languageConstants/1014'; // português
+
+// ---------- configuração da Mentez (banco da plataforma) ----------
+let plat = null;
+export async function platConfig(fresh = false) {
+  if (!fresh && plat && plat.at > Date.now() - 60e3) return plat.v;
+  let v = null;
+  try {
+    const raw = (await Tenancy.pone("SELECT v FROM platform_settings WHERE k = 'plat_gads'"))?.v;
+    if (raw) { const o = JSON.parse(raw); v = { devToken: o.token_sealed ? Tenancy.unseal(o.token_sealed).s : '', mcc: o.mcc || '', version: /^v\d{2}$/.test(o.version || '') ? o.version : DEFAULT_VERSION, basic: !!o.basic }; }
+  } catch { v = null; }
+  plat = { at: Date.now(), v };
+  return v;
+}
+export async function savePlat({ devToken, mcc, version, basic }) {
+  const cur = await platConfig(true);
+  const t = String(devToken || '').trim() || cur?.devToken || '';
+  const m = String(mcc || '').replace(/\D/g, '');
+  if (m && m.length !== 10) throw new Error('O ID da conta de administrador tem 10 dígitos (ex.: 123-456-7890).');
+  if (version && !/^v\d{2}$/.test(version)) throw new Error('Versão da API no formato v26.');
+  await Tenancy.pq("INSERT INTO platform_settings (k, v) VALUES ('plat_gads', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)",
+    [JSON.stringify({ token_sealed: t ? Tenancy.seal({ s: t }) : null, mcc: m, version: version || DEFAULT_VERSION, basic: !!basic })]);
+  plat = null;
+}
+export const available = async () => !!((await platConfig())?.devToken && (await G.config()));
+
+// ---------- conexão da clínica ----------
+export async function config() {
+  let c = {}; try { c = JSON.parse((await getSetting('gads_api')) || '{}'); } catch { /* vazio */ }
+  return c;
+}
+async function saveConfig(patch) { await setSetting('gads_api', JSON.stringify({ ...(await config()), ...patch })); }
+export const connected = (c) => !!(c?.refresh_enc && !c.error);
+
+export async function authUrl(req, uid) {
+  const g = await G.config();
+  if (!g) return null;
+  const p = new URLSearchParams({
+    client_id: g.clientId, redirect_uri: G.redirectUri(req), response_type: 'code', scope: `openid email ${ADS_SCOPE}`,
+    access_type: 'offline', prompt: 'select_account consent', state: G.makeState(`ads:${uid}`, req),
+  });
+  return `${AUTH}/o/oauth2/v2/auth?${p}`;
+}
+async function tokenReq(params) {
+  const g = await G.config();
+  if (!g) throw new Error('Login com Google não configurado.');
+  const res = await fetch(`${OAUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: g.clientId, client_secret: g.clientSecret, ...params }), signal: AbortSignal.timeout(15000) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(d.error_description || d.error || `Google respondeu ${res.status}`); e.code = d.error; throw e; }
+  return d;
+}
+const S = Tenancy.scoped({ tok: null });
+export async function connect(req, code) {
+  await G.config();
+  const t = await tokenReq({ code, grant_type: 'authorization_code', redirect_uri: G.redirectUri(req) });
+  if (!t.refresh_token) throw new Error('O Google não enviou a autorização permanente. Remova o acesso em myaccount.google.com/permissions e conecte de novo.');
+  if (!String(t.scope || ADS_SCOPE).includes(ADS_SCOPE)) throw new Error('A permissão de gerenciar o Google Ads não foi concedida. Conecte de novo e marque a caixa do Google Ads.');
+  let email = null;
+  if (t.id_token) { try { email = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64url').toString()).email; } catch { /* ignore */ } }
+  S.tok = { token: t.access_token, exp: Date.now() + (t.expires_in || 3600) * 1000 };
+  await saveConfig({ refresh_enc: encrypt(t.refresh_token), email, error: null, customerId: null, customerName: null });
+  return email;
+}
+export async function disconnect() {
+  const c = await config();
+  if (c.refresh_enc) await fetch(`${OAUTH}/revoke?token=${encodeURIComponent(decrypt(c.refresh_enc))}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).catch(() => {});
+  S.tok = null;
+  await setSetting('gads_api', JSON.stringify({}));
+}
+async function token() {
+  if (S.tok && S.tok.exp > Date.now() + 60e3) return S.tok.token;
+  const c = await config();
+  if (!c.refresh_enc) throw new Error('Google Ads não conectado.');
+  try {
+    const t = await tokenReq({ grant_type: 'refresh_token', refresh_token: decrypt(c.refresh_enc) });
+    S.tok = { token: t.access_token, exp: Date.now() + (t.expires_in || 3600) * 1000 };
+    return S.tok.token;
+  } catch (e) {
+    if (e.code === 'invalid_grant') await saveConfig({ error: 'O acesso ao Google Ads expirou ou foi revogado. Conecte novamente.' });
+    throw e;
+  }
+}
+
+// Erros do Google Ads em português (os mais comuns), com a mensagem original no fim
+const ERR = {
+  DEVELOPER_TOKEN_NOT_APPROVED: 'O acesso da Mentez à API do Google Ads ainda está em modo de teste (aguardando aprovação do Google). Por enquanto só funciona com contas de teste.',
+  DEVELOPER_TOKEN_PROHIBITED: 'O token de desenvolvedor da Mentez não pode ser usado com este projeto do Google Cloud.',
+  USER_PERMISSION_DENIED: 'A conta Google conectada não tem acesso a esta conta do Google Ads.',
+  CUSTOMER_NOT_ENABLED: 'Esta conta do Google Ads ainda não está ativa (falta concluir o cadastro ou o pagamento no Google Ads).',
+  NOT_ADS_USER: 'Esta conta Google não tem Google Ads. Crie a conta em ads.google.com e conecte de novo.',
+  OAUTH_TOKEN_INVALID: 'O acesso ao Google Ads expirou. Conecte novamente.',
+};
+function adsError(data, status) {
+  const errs = (data?.error?.details || []).flatMap((d) => d.errors || []);
+  for (const e of errs) for (const v of Object.values(e.errorCode || {})) if (ERR[v]) { const x = new Error(ERR[v]); x.code = v; return x; }
+  const pol = errs.find((e) => e.details?.policyViolationDetails || e.details?.policyFindingDetails || e.errorCode?.policyFindingError);
+  if (pol) { const t = pol.details?.policyViolationDetails?.externalPolicyName || pol.details?.policyFindingDetails?.policyTopicEntries?.map((p) => p.topic).join(', ') || ''; return new Error(`O Google recusou um texto pela política de anúncios${t ? ` (${t})` : ''}${pol.trigger?.stringValue ? `: “${pol.trigger.stringValue}”` : ''}. Ajuste o texto e tente de novo.`); }
+  const msg = errs[0]?.message || data?.error?.message || `Google Ads respondeu ${status}`;
+  return new Error(`Google Ads: ${msg}`);
+}
+const clean = (id) => String(id || '').replace(/\D/g, '');
+async function call(method, path, body, { login } = {}) {
+  const p = await platConfig();
+  if (!p?.devToken) throw new Error('A integração com a API do Google Ads ainda não foi ativada pela Mentez.');
+  const c = await config();
+  const lid = clean(login || c.customerId);
+  for (let i = 0; i < 2; i++) {
+    const res = await fetch(`${ADS}/${p.version}/${path}`, {
+      method, signal: AbortSignal.timeout(30000),
+      headers: { Authorization: `Bearer ${await token()}`, 'developer-token': p.devToken, ...(lid ? { 'login-customer-id': lid } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 401 && i === 0) { S.tok = null; continue; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw adsError(data, res.status);
+    return data;
+  }
+}
+const cidOf = async () => { const c = await config(); if (!c.customerId) throw new Error('Escolha a conta do Google Ads.'); return clean(c.customerId); };
+export async function search(query, cid) {
+  const id = cid || (await cidOf());
+  const out = []; let pageToken;
+  for (let i = 0; i < 10; i++) {
+    const d = await call('POST', `customers/${id}/googleAds:search`, { query, ...(pageToken ? { pageToken } : {}) }, { login: id });
+    out.push(...(d.results || [])); pageToken = d.nextPageToken; if (!pageToken) break;
+  }
+  return out;
+}
+
+// Contas que a conta Google conectada acessa (só contas comuns: as de administrador não veiculam anúncios)
+export async function listAccounts() {
+  const d = await call('GET', 'customers:listAccessibleCustomers', null, { login: '' });
+  const ids = (d.resourceNames || []).map((r) => r.split('/')[1]).slice(0, 30);
+  const out = [];
+  for (const id of ids) {
+    try {
+      const [r] = await search('SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager, customer.test_account, customer.status FROM customer LIMIT 1', id);
+      if (r?.customer) out.push({ id, name: r.customer.descriptiveName || `Conta ${fmtId(id)}`, currency: r.customer.currencyCode, manager: !!r.customer.manager, test: !!r.customer.testAccount, status: r.customer.status });
+    } catch (e) { out.push({ id, name: `Conta ${fmtId(id)}`, error: e.message }); }
+  }
+  return out;
+}
+export const fmtId = (id) => clean(id).replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3');
+export async function chooseAccount(id) {
+  const acc = (await listAccounts()).find((a) => a.id === clean(id));
+  if (!acc || acc.manager || acc.error) throw new Error('Escolha uma conta comum do Google Ads (não de administrador).');
+  await saveConfig({ customerId: acc.id, customerName: acc.name, currency: acc.currency || 'BRL', test: acc.test });
+  return acc;
+}
+
+// ---------- campanhas ----------
+const micros = (v) => Math.round(Number(v || 0) / 1e4) / 100; // micros → reais
+export const STATUS = { ENABLED: 'Ativa', PAUSED: 'Pausada', REMOVED: 'Removida' };
+export async function campaigns(days = 30) {
+  const d = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+  const during = d === 7 ? 'LAST_7_DAYS' : d === 30 ? 'LAST_30_DAYS' : null;
+  const date = during ? `segments.date DURING ${during}` : `segments.date BETWEEN '${ymd(-89)}' AND '${ymd(0)}'`;
+  const base = await search("SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.primary_status, campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED' ORDER BY campaign.name");
+  const met = await search(`SELECT campaign.id, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE campaign.status != 'REMOVED' AND ${date}`);
+  const m = new Map(met.map((r) => [String(r.campaign.id), r.metrics || {}]));
+  return base.map((r) => { const x = m.get(String(r.campaign.id)) || {}; return {
+    id: String(r.campaign.id), name: r.campaign.name, status: r.campaign.status, type: r.campaign.advertisingChannelType, primary: r.campaign.primaryStatus,
+    budget: micros(r.campaignBudget?.amountMicros), impressions: Number(x.impressions || 0), clicks: Number(x.clicks || 0), cost: micros(x.costMicros), conversions: Number(x.conversions || 0),
+  }; });
+}
+const ymd = (off) => new Date(Date.now() + off * 864e5 - 3 * 3600e3).toISOString().slice(0, 10);
+export async function setStatus(campaignId, status) {
+  if (!['ENABLED', 'PAUSED'].includes(status)) throw new Error('Situação inválida.');
+  const cid = await cidOf();
+  await call('POST', `customers/${cid}/campaigns:mutate`, { operations: [{ update: { resourceName: `customers/${cid}/campaigns/${clean(campaignId)}`, status }, updateMask: 'status' }] });
+}
+export async function setBudget(campaignId, daily) {
+  const cid = await cidOf();
+  const [r] = await search(`SELECT campaign_budget.resource_name FROM campaign WHERE campaign.id = ${clean(campaignId)}`);
+  if (!r?.campaignBudget?.resourceName) throw new Error('Campanha não encontrada.');
+  await call('POST', `customers/${cid}/campaignBudgets:mutate`, { operations: [{ update: { resourceName: r.campaignBudget.resourceName, amountMicros: String(budgetMicros(daily)) }, updateMask: 'amount_micros' }] });
+}
+const budgetMicros = (v) => { const n = Number(String(v).replace(',', '.')); if (!Number.isFinite(n) || n < 5 || n > 5000) throw new Error('Orçamento diário entre R$ 5 e R$ 5.000.'); return Math.round(n * 100) * 1e4; };
+
+// Cidades/regiões do Google (para a segmentação por local)
+export async function geoSuggest(text) {
+  const qy = String(text || '').trim().slice(0, 80);
+  if (qy.length < 2) return [];
+  const d = await call('POST', 'geoTargetConstants:suggest', { locale: 'pt-BR', countryCode: 'BR', locationNames: { names: [qy] } }, { login: '' });
+  return (d.geoTargetConstantSuggestions || []).map((s) => s.geoTargetConstant).filter((g) => g && g.status !== 'REMOVAL_PLANNED')
+    .slice(0, 8).map((g) => ({ id: String(g.id || g.resourceName.split('/')[1]), name: g.canonicalName || g.name, type: g.targetType }));
+}
+
+const lines = (v, max, n) => String(Array.isArray(v) ? v.join('\n') : v || '').split(/\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, n);
+// Valida tudo antes de mandar ao Google: limites de caracteres e normas (CFP + política de saúde do Google)
+export function validateCampaign(b) {
+  const name = String(b.name || '').trim().slice(0, 120);
+  if (name.length < 3) throw new Error('Dê um nome à campanha.');
+  const headlines = lines(b.headlines, 30, 15); const descriptions = lines(b.descriptions, 90, 4);
+  const keywords = lines(b.keywords, 80, 50).map((k) => k.replace(/[[\]"+]/g, '').toLowerCase()).filter(Boolean);
+  const negatives = lines(b.negatives, 80, 50).map((k) => k.replace(/[[\]"+-]/g, '').toLowerCase()).filter(Boolean);
+  const over = [...headlines.filter((h) => [...h].length > 30).map((h) => `título “${h}” passa de 30 caracteres`), ...descriptions.filter((h) => [...h].length > 90).map((h) => `descrição “${h}” passa de 90 caracteres`)];
+  if (over.length) throw new Error(`Ajuste antes de criar: ${over.slice(0, 3).join('; ')}.`);
+  const risky = [...headlines, ...descriptions].map((t) => [t, Gads.adRisks(t)]).filter(([, r]) => r.length);
+  if (risky.length) throw new Error(`Texto fora das normas: “${risky[0][0]}” (${risky[0][1].join(', ')}). Ajuste e tente de novo.`);
+  if (headlines.length < 3) throw new Error('São necessários pelo menos 3 títulos.');
+  if (descriptions.length < 2) throw new Error('São necessárias pelo menos 2 descrições.');
+  if (!keywords.length) throw new Error('Informe ao menos uma palavra-chave.');
+  const geo = lines(b.geo, 20, 10).map(clean).filter(Boolean);
+  if (!geo.length) throw new Error('Escolha ao menos uma cidade ou região.');
+  let finalUrl; try { finalUrl = new URL(String(b.finalUrl || '')); } catch { throw new Error('Endereço da página de destino inválido.'); }
+  if (finalUrl.protocol !== 'https:') throw new Error('A página de destino precisa começar com https://.');
+  const path = (v) => String(v || '').replace(/[^\p{L}\p{N}-]/gu, '').slice(0, 15);
+  return { name, daily: budgetMicros(b.daily), headlines, descriptions, keywords, negatives, geo, finalUrl: finalUrl.toString(), path1: path(b.path1), path2: path(b.path1) ? path(b.path2) : '', bidding: b.bidding === 'conversoes' ? 'conversoes' : 'cliques' };
+}
+// Cria tudo de uma vez (orçamento, campanha pausada, locais, idioma, negativas, grupo, palavras-chave e anúncio).
+// Se qualquer parte falhar, o Google desfaz o resto (operação atômica). A campanha nasce PAUSADA: a clínica revisa e ativa.
+export async function createCampaign(b) {
+  const v = validateCampaign(b);
+  const cid = await cidOf();
+  const R = (kind, n) => `customers/${cid}/${kind}/${n}`;
+  const budget = R('campaignBudgets', -1); const camp = R('campaigns', -2); const group = R('adGroups', -3);
+  const stamp = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  const ops = [
+    { campaignBudgetOperation: { create: { resourceName: budget, name: `${v.name} · orçamento ${stamp}`, amountMicros: String(v.daily), deliveryMethod: 'STANDARD', explicitlyShared: false } } },
+    { campaignOperation: { create: {
+      resourceName: camp, name: v.name, status: 'PAUSED', advertisingChannelType: 'SEARCH', campaignBudget: budget,
+      ...(v.bidding === 'conversoes' ? { maximizeConversions: {} } : { targetSpend: {} }),
+      networkSettings: { targetGoogleSearch: true, targetSearchNetwork: false, targetContentNetwork: false, targetPartnerSearchNetwork: false },
+      geoTargetTypeSetting: { positiveGeoTargetType: 'PRESENCE', negativeGeoTargetType: 'PRESENCE' },
+      finalUrlSuffix: Gads.SUFFIX, containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING',
+    } } },
+    ...v.geo.map((g) => ({ campaignCriterionOperation: { create: { campaign: camp, location: { geoTargetConstant: `geoTargetConstants/${g}` } } } })),
+    { campaignCriterionOperation: { create: { campaign: camp, language: { languageConstant: PT_BR } } } },
+    ...v.negatives.map((k) => ({ campaignCriterionOperation: { create: { campaign: camp, negative: true, keyword: { text: k, matchType: 'PHRASE' } } } })),
+    { adGroupOperation: { create: { resourceName: group, name: `${v.name} · grupo 1`, campaign: camp, status: 'ENABLED', type: 'SEARCH_STANDARD' } } },
+    ...v.keywords.map((k) => ({ adGroupCriterionOperation: { create: { adGroup: group, status: 'ENABLED', keyword: { text: k, matchType: 'PHRASE' } } } })),
+    { adGroupAdOperation: { create: { adGroup: group, status: 'ENABLED', ad: { finalUrls: [v.finalUrl], responsiveSearchAd: { headlines: v.headlines.map((text) => ({ text })), descriptions: v.descriptions.map((text) => ({ text })), ...(v.path1 ? { path1: v.path1 } : {}), ...(v.path2 ? { path2: v.path2 } : {}) } } } } },
+  ];
+  const d = await call('POST', `customers/${cid}/googleAds:mutate`, { mutateOperations: ops });
+  const res = (d.mutateOperationResponses || []).find((x) => x.campaignResult)?.campaignResult?.resourceName || '';
+  const id = res.split('/').pop();
+  // o número da campanha ganha nome nos relatórios de origem (Etapa 1)
+  if (id) await Gads.nameCampaign(id, v.name).catch(() => {});
+  return { id, name: v.name };
+}
+
+// ---------- conversões automáticas: cria as 3 ações no Google Ads e preenche a Etapa 1 ----------
+const CONV_DEF = {
+  wa: { name: 'Mentez · Clique no WhatsApp', category: 'CONTACT' },
+  form: { name: 'Mentez · Formulário enviado', category: 'SUBMIT_LEAD_FORM' },
+  book: { name: 'Mentez · Agendamento on-line', category: 'BOOK_APPOINTMENT' },
+};
+export async function setupConversions() {
+  const cid = await cidOf();
+  const names = Object.values(CONV_DEF).map((c) => `'${c.name}'`).join(', ');
+  const find = () => search(`SELECT conversion_action.id, conversion_action.name, conversion_action.status, conversion_action.tag_snippets FROM conversion_action WHERE conversion_action.name IN (${names})`);
+  let have = await find();
+  const missing = Object.values(CONV_DEF).filter((c) => !have.some((r) => r.conversionAction?.name === c.name && r.conversionAction.status !== 'REMOVED'));
+  if (missing.length) {
+    await call('POST', `customers/${cid}/conversionActions:mutate`, { operations: missing.map((c) => ({ create: {
+      name: c.name, type: 'WEBPAGE', category: c.category, status: 'ENABLED', countingType: 'ONE_PER_CLICK',
+      valueSettings: { alwaysUseDefaultValue: true, defaultValue: 0 }, clickThroughLookbackWindowDays: 30,
+    } })) });
+    have = await find();
+  }
+  let tagId = ''; const conv = {};
+  for (const [k, c] of Object.entries(CONV_DEF)) {
+    const r = have.find((x) => x.conversionAction?.name === c.name);
+    const snip = (r?.conversionAction?.tagSnippets || []).map((s) => `${s.eventSnippet || ''} ${s.globalSiteTag || ''}`).join(' ');
+    const m = /send_to['"]?\s*:\s*['"](AW-\d+)\/([A-Za-z0-9_-]+)['"]/.exec(snip);
+    if (m) { tagId = m[1]; conv[k] = m[2]; }
+  }
+  if (!tagId) throw new Error('O Google criou as conversões, mas não devolveu o código da tag. Tente de novo em alguns minutos.');
+  const cur = await Gads.config();
+  await Gads.saveConfig({ tagId, conv_wa: conv.wa || cur.conv.wa, conv_form: conv.form || cur.conv.form, conv_book: conv.book || cur.conv.book, names: Object.entries(cur.names).map(([a, b2]) => `${a} = ${b2}`).join('\n') });
+  return { tagId, conv };
+}
