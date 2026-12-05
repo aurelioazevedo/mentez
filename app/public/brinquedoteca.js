@@ -298,7 +298,7 @@
       let cur = null; let buf = []; let last = null; let timer = null;
       const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * cv.width / r.width), Math.round((e.clientY - r.top) * cv.height / r.height)]; };
       const flush = () => { if (cur && buf.length >= 2) { const pts = last ? [...last, ...buf] : buf; ctx.act({ t: 's', id: cur.id, c: cur.c, w: cur.w, pts: last ? pts.slice(2) : pts }); last = buf.slice(-2); buf = []; } };
-      cv.addEventListener('pointerdown', (e) => { if (ctx.locked()) return; cv.setPointerCapture(e.pointerId); cur = { id: `${ctx.me}${Date.now().toString(36)}${rnd(999)}`, c: pen.erase ? '#ffffff' : pen.c, w: pen.erase ? 28 : pen.w }; last = null; const p = pos(e); buf = [...p]; g.fillStyle = cur.c; g.beginPath(); g.arc(p[0], p[1], cur.w / 2, 0, Math.PI * 2); g.fill(); timer = setInterval(flush, 45); });
+      cv.addEventListener('pointerdown', (e) => { if (ctx.locked()) return; cv.setPointerCapture(e.pointerId); cur = { id: `${ctx.me}${Date.now().toString(36)}${rnd(999)}`, c: pen.erase ? '#ffffff' : pen.c, w: pen.erase ? 28 : pen.w }; last = null; const p = pos(e); buf = [...p]; g.fillStyle = cur.c; g.beginPath(); g.arc(p[0], p[1], cur.w / 2, 0, Math.PI * 2); g.fill(); timer = setInterval(flush, ctx.flushMs || 45); });
       cv.addEventListener('pointermove', (e) => { if (!cur) return; const p = pos(e); const prev = buf.length >= 2 ? buf.slice(-2) : last; buf.push(...p); if (prev) { g.strokeStyle = cur.c; g.lineWidth = cur.w; g.lineCap = 'round'; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(p[0], p[1]); g.stroke(); } });
       const up = () => { if (!cur) return; clearInterval(timer); if (buf.length >= 2) { const pts = buf; ctx.act({ t: 's', id: cur.id, c: cur.c, w: cur.w, pts }); } cur = null; buf = []; last = null; };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -434,7 +434,7 @@
     const clearTimers = () => { for (const k of Object.keys(timers)) clearTimeout(timers[k]); };
     const who = (p) => (p === 'C' ? `🧒 ${esc(names.C)}` : `🧑‍⚕️ ${esc(names.T)}`);
     const me = () => (role === 'pro' ? 'T' : role === 'pac' ? 'C' : (S?.st.turn || 'C'));
-    const ctx = () => ({ role, auth, names, who, me: me(), later, act: (a) => act(a), locked: () => role === 'pac' && S?.lock });
+    const ctx = () => ({ role, auth, names, who, me: me(), later, flushMs: cfg.flushMs, act: (a) => act(a), locked: () => role === 'pac' && S?.lock });
     const toast = (t) => { const el = root.querySelector('[data-bq-toast]'); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 2600); };
 
     function openGame(id, opts = {}) {
@@ -473,6 +473,7 @@
         const st2 = G[S.id].reduce(S.st, m.a, m.by); if (st2) S.st = st2; S.seq = m.seq; update(m.a);
       } else if (m.op === 'lock' && S) { S.lock = !!m.lock; render(); toast(S.lock ? 'A terapeuta vai mexer agora 🙂' : 'Pode jogar! 🎉'); }
       else if (m.op === 'close') { clearTimers(); S = null; cfg.onShow?.(false); render(); }
+      else if (m.op === 'ping') send({ op: 'hello' });
     }
 
     // ---------- desenho da tela ----------
@@ -604,5 +605,29 @@
     document.addEventListener('mz-game', (e) => eng.onMsg(e.detail));
     document.addEventListener('mz-game-ready', () => eng.hello());
     btn?.addEventListener('click', () => { if (box.hidden) show(true); else { eng.close(); show(false); } });
+  }
+
+  // ---------- com Meet ou Zoom: jogo numa página à parte, com as jogadas passando pelo servidor ----------
+  const online = document.querySelector('[data-bq-online]');
+  if (online) {
+    const ocfg = JSON.parse(document.getElementById('bq-cfg').textContent);
+    const role = online.dataset.bqOnline;
+    let chain = Promise.resolve();
+    const send = (g) => { chain = chain.then(() => fetch(ocfg.sigUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ g }) }).catch(() => {})); };
+    const wait = document.querySelector('[data-bq-wait]'); const peer = document.querySelector('[data-bq-peer]');
+    const eng = mount(online, { role, catalog: ocfg.catalog, kid: ocfg.kid, proName: ocfg.proName, canLog: role === 'pro', send, flushMs: 120,
+      onShow: (on) => { online.hidden = !on; if (wait) wait.hidden = on; },
+      onLog: async (game, summary) => {
+        const r = await fetch(ocfg.logUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patient: ocfg.patient, appt: ocfg.appt, game, summary, mode: 'online' }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'Não foi possível registrar.');
+        return true;
+      } });
+    const es = new EventSource(ocfg.sigUrl);
+    es.onopen = () => { eng.hello(); if (role === 'pro') send({ op: 'ping' }); }; // reconectou: pede (criança) ou reenvia (terapeuta) o jogo aberto
+    es.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (role === 'pro' && peer && m.g?.op === 'hello') { peer.textContent = 'Criança conectada ✓'; peer.classList.add('on'); }
+      eng.onMsg(m.g);
+    };
   }
 })();

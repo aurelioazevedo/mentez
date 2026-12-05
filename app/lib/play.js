@@ -4,6 +4,8 @@
 import { q, one, getSetting, setSetting } from './db.js';
 import { encrypt, decrypt } from './crypto.js';
 import { FEATURES } from './html.js';
+import crypto from 'node:crypto';
+import * as Tenancy from './tenancy.js';
 
 // Módulo ligado por padrão (Configurações → Brinquedoteca para desligar)
 export async function isOn() {
@@ -90,3 +92,55 @@ export async function history(userId, patientId, limit = 30) {
 }
 export async function remove(userId, id) { await ensure(); await q('DELETE FROM play_logs WHERE id = ? AND user_id = ?', [id, userId]); }
 export const ownerOfAppt = (apptId) => one('SELECT a.id, a.patient_id, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?', [apptId]);
+
+// ---------- jogos com Meet ou Zoom: link só de jogo para a criança ----------
+// A chamada acontece no Meet/Zoom; o jogo abre numa página da Mentez (/brincar/<token>). Sem canal direto entre os
+// aparelhos, as jogadas passam pelo servidor: POST para enviar e SSE para receber (no banco, porque o sistema roda em
+// vários processos), como a sinalização da teleconsulta.
+function sigOf(id) { return crypto.createHmac('sha256', Tenancy.env('SESSION_SECRET') || 'dev').update(`brincar:${id}`).digest('base64url').slice(0, 16); }
+export const tokenOf = (id) => `${id}.${sigOf(id)}`;
+export function idOfToken(tok) {
+  const m = /^(\d{1,10})\.([\w-]{16})$/.exec(String(tok || ''));
+  if (!m) return null;
+  return crypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(sigOf(m[1]))) ? Number(m[1]) : null;
+}
+const base = () => (Tenancy.env('PUBLIC_URL') || 'https://sistema.lorrainymendes.com.br').replace(/\/+$/, '');
+export const kidUrl = (id) => `${base()}/brincar/${tokenOf(id)}`;
+// O link vale de 1 hora antes até 2 horas depois do fim da sessão
+export function kidWindow(a) {
+  const start = new Date(`${String(a.starts_at).replace(' ', 'T')}-03:00`).getTime();
+  return { opensAt: start - 60 * 60e3, closesAt: start + ((Number(a.duration_min) || 50) + 120) * 60e3 };
+}
+let sigReady = false;
+async function ensureSig() {
+  if (sigReady) return;
+  await q(`CREATE TABLE IF NOT EXISTS play_signals (id INT AUTO_INCREMENT PRIMARY KEY, appt_id INT NOT NULL, to_role VARCHAR(4) NOT NULL,
+    msg MEDIUMTEXT NOT NULL, created BIGINT NOT NULL, INDEX (appt_id, to_role, id), INDEX (created)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  sigReady = true;
+}
+export async function send(id, fromRole, g) {
+  await ensureSig();
+  if (!g || typeof g !== 'object') return false;
+  const msg = JSON.stringify({ g, from: fromRole });
+  if (msg.length > 300e3) return false;
+  await q('INSERT INTO play_signals (appt_id, to_role, msg, created) VALUES (?,?,?,?)', [id, fromRole === 'pro' ? 'pac' : 'pro', msg, Date.now()]);
+  return true;
+}
+export async function relay(id, role, res) {
+  await ensureSig();
+  let lastId = Number((await one('SELECT COALESCE(MAX(id), 0) m FROM play_signals WHERE appt_id = ? AND to_role = ?', [id, role])).m);
+  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders?.();
+  res.write('retry: 2000\n\n');
+  if (Math.random() < 0.05) q('DELETE FROM play_signals WHERE created < ?', [Date.now() - 6 * 3600e3]).catch(() => {});
+  let closed = false; let busy = false; let lastPing = Date.now();
+  const loop = setInterval(async () => {
+    if (closed || busy) return; busy = true;
+    try {
+      const rows = await q('SELECT id, msg FROM play_signals WHERE appt_id = ? AND to_role = ? AND id > ? ORDER BY id LIMIT 100', [id, role, lastId]);
+      for (const m of rows) { lastId = Number(m.id); res.write(`data: ${m.msg}\n\n`); }
+      if (Date.now() - lastPing > 20e3) { lastPing = Date.now(); res.write(': ping\n\n'); }
+    } catch { /* tenta de novo */ } finally { busy = false; }
+  }, 250);
+  res.on('close', () => { closed = true; clearInterval(loop); });
+}

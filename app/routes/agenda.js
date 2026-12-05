@@ -4,7 +4,7 @@ import * as Notify from '../lib/notify.js';
 import { apptCard as notifyCard } from './notify.js';
 import { q, one, audit, getSetting, setSetting } from '../lib/db.js';
 import { encrypt, decrypt } from '../lib/crypto.js';
-import { page, agendaTabs, html, raw, badge, brDate, brDateTime, label, weekday, waLink, money, initials } from '../lib/html.js';
+import { page, agendaTabs, html, raw, badge, brDate, brDateTime, label, weekday, waLink, money, initials, FEATURES } from '../lib/html.js';
 import { router, send, int, str } from '../lib/router.js';
 import { syncAppointment, syncLater, googleBusy, busyBlocks } from '../lib/google.js';
 import * as WA from '../lib/whatsapp.js';
@@ -540,7 +540,8 @@ r.get('/:id', async (req, res, next) => {
     title: 'Sessão', active: 'agenda',
     body: html`<header class="ph"><div><p class="eyebrow">${weekday(a.starts_at)}, ${longDate(a.starts_at.slice(0, 10))} · ${a.starts_at.slice(11, 16)}</p><h1><a href="/pacientes/${a.patient_id}">${nm(a)}</a></h1></div>
       <div class="ph-actions">${badge(a.status)}${a.modality === 'online' && a.meeting_link ? (Tele.staffLink(a) !== a.meeting_link ? html`<a class="btn" href="${Tele.staffLink(a)}">${Tele.presence(a.id).pac ? html`<i class="tele-dot" aria-hidden="true"></i>Paciente aguardando — entrar` : 'Entrar na teleconsulta'}</a>` : html`<a class="btn" href="${a.meeting_link}" target="_blank" rel="noopener">${(a.tele_used || Tele.guessUsed(a.meeting_link)) === 'manual' ? 'Entrar na chamada' : `Entrar no ${Tele.SHORT[a.tele_used || Tele.guessUsed(a.meeting_link)]}`}</a>`) : ''}${!waOn && wa ? html`<a class="btn ghost" href="${wa}" target="_blank" rel="noopener">Lembrete no WhatsApp</a>` : ''}
-      ${can(req.user, 'prontuario') ? html`<a class="btn ghost" href="/pacientes/${a.patient_id}?aba=prontuario">Registrar evolução</a>` : ''}</div></header>
+      ${can(req.user, 'prontuario') ? html`<a class="btn ghost" href="/pacientes/${a.patient_id}?aba=prontuario">Registrar evolução</a>` : ''}
+      ${FEATURES.brinquedoteca && can(req.user, 'prontuario') && a.modality === 'online' && !(a.tele_used === 'propria' || /\/tc\//.test(a.meeting_link || '')) ? html`<a class="btn ghost" href="/brinquedoteca/online/${a.id}" title="Jogos da Brinquedoteca com link para a criança (sessão pelo Meet ou Zoom)">🎲 Jogos</a>` : ''}</div></header>
     ${apptForm({ ...a, plans: (await Ins.plansOf(a.patient_id, true)).map((x) => [x.id, x.insurer]), teleAllowed: Tele.allowed(await Tele.config()), escalaAtual: (await escalaMap())[a.owner_id] || '' }, await patientOptions(req, a.patient_id), `/agenda/${a.id}`, false)}
     ${await insuranceCard(req, a)}
     ${a.patient_note ? html`<section class="card"><h2>Recado para o paciente</h2><p class="pre">${a.patient_note}</p></section>` : ''}

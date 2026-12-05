@@ -9,7 +9,7 @@ import * as Platform from './routes/platform.js';
 import * as Brand from './lib/brand.js';
 import * as Modules from './lib/modules.js';
 import * as Play from './lib/play.js';
-import playRoutes from './routes/play.js';
+import playRoutes, { kid as playKid } from './routes/play.js';
 import { FEATURES, HELPBOT } from './lib/html.js';
 import * as Billing from './lib/billing.js';
 import * as HelpBot from './lib/helpbot.js';
@@ -264,6 +264,7 @@ app.get('/d/:token', (req, res, next) => publicDoc(req, res).catch(next));
 app.get('/d/:token/pdf', (req, res, next) => publicDocPdf(req, res).catch(next)); // documento psicológico (link pessoal do paciente)
 app.get('/v/:code', (req, res, next) => verifyPage(req, res).catch(next)); // verificação de documento
 app.use('/paciente', portalRoutes); // portal do paciente (login próprio, pelo WhatsApp)
+app.use('/brincar', playKid); // Brinquedoteca com Meet/Zoom: página de jogos da criança (link da sessão)
 app.use('/tc', telePatient); // teleconsulta própria: sala do paciente (link da sessão)
 app.use('/e', publicScale); // escalas (PHQ-9, GAD-7): link do paciente
 app.use('/s', publicSurvey); // pesquisa de satisfação (link do paciente)

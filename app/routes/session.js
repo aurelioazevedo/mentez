@@ -92,9 +92,15 @@ async function playBlock(req, p, a) {
   if (!FEATURES.brinquedoteca) return '';
   const logs = await Play.forSession(req.user.id, p.id, a?.id || null).catch(() => []);
   const href = `/brinquedoteca?p=${p.id}${a ? `&a=${a.id}` : ''}`;
-  if (!logs.length) return html`<p class="bq-ses-link muted small">🧸 <a href="${href}">Abrir a Brinquedoteca</a> para jogar com a criança no consultório${a?.modality === 'online' ? ' (na teleconsulta, use o botão “Jogos” da sala)' : ''}.</p>`;
-  return html`<section class="card bq-ses"><header><h2>🧸 Brinquedoteca nesta sessão</h2><a class="btn ghost sm" href="${href}">Abrir a Brinquedoteca</a></header>
-    <ul>${logs.map((l) => html`<li><div><b>${l.g.emoji} ${l.g.title}</b> <small class="muted">${hm(l.created_at)} · ${l.mode === 'presencial' ? 'consultório' : 'teleconsulta'}</small><p>${l.summary}</p></div>
+  // sessão on-line pelo Meet, Zoom ou outro link: os jogos abrem numa página à parte, com link para a criança
+  const ext = a && a.modality === 'online' && !(a.tele_used === 'propria' || /\/tc\//.test(a.meeting_link || ''));
+  const links = html`${ext ? html`<a class="btn sm" href="/brinquedoteca/online/${a.id}">🎲 Jogos pelo Meet/Zoom</a> ` : ''}<a class="btn ghost sm" href="${href}">Abrir a Brinquedoteca</a>`;
+  if (!logs.length) {
+    return ext ? html`<p class="bq-ses-link muted small">🧸 Sessão pelo Meet ou Zoom: <a href="/brinquedoteca/online/${a.id}">abrir os jogos e enviar o link para a criança</a>.</p>`
+      : html`<p class="bq-ses-link muted small">🧸 <a href="${href}">Abrir a Brinquedoteca</a> para jogar com a criança no consultório${a?.modality === 'online' ? ' (na teleconsulta, use o botão “Jogos” da sala)' : ''}.</p>`;
+  }
+  return html`<section class="card bq-ses"><header><h2>🧸 Brinquedoteca nesta sessão</h2><span>${links}</span></header>
+    <ul>${logs.map((l) => html`<li><div><b>${l.g.emoji} ${l.g.title}</b> <small class="muted">${hm(l.created_at)} · ${l.mode === 'presencial' ? 'consultório' : 'on-line'}</small><p>${l.summary}</p></div>
       <div class="bq-ses-a"><button type="button" class="btn ghost sm" data-bq-insert="${l.summary}">Inserir no registro</button>
       <form method="post" action="/brinquedoteca/registro/${l.id}/apagar" data-confirm="Apagar este registro do jogo?"><input type="hidden" name="back" value="/pacientes/${p.id}/sessao${a ? `?a=${a.id}` : ''}"><button class="btn ghost sm danger" title="Apagar">Apagar</button></form></div></li>`)}</ul></section>`;
 }

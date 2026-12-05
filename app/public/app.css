@@ -3460,3 +3460,22 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; min-width: 
   .tele[data-playing="on"] .tele-remote { grid-column: 1; grid-row: 2; } .tele[data-playing="on"] .tele-local { grid-column: 2; grid-row: 2; }
   .bq-ses li { flex-direction: column; }
 }
+/* Brinquedoteca com Meet/Zoom */
+.bq-kidlink { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 12px; }
+.bq-kidlink > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.bq-kidlink code { font-size: 13px; overflow-wrap: anywhere; }
+.bq-kidlink-a { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bq-peer { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: #fef3c7; color: #92400e; }
+.bq-peer.on { background: #dcfce7; color: #166534; }
+.bq-ext { margin-top: 12px; } .bq-ext p { margin: 4px 0 0; }
+.bq-ses header > span { display: flex; gap: 6px; flex-wrap: wrap; }
+html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; margin: 0; }
+.bq-kid { max-width: 980px; margin: 0 auto; padding: 12px 12px 24px; }
+.bq-kid-top { display: flex; align-items: center; gap: 12px; padding: 6px 4px 12px; color: #1f2430; }
+.bq-kid-top div { display: grid; } .bq-kid-top b { font: 700 18px var(--sans); } .bq-kid-top small { color: #6b7280; }
+.bq-kid-top .tele-logo { max-height: 34px; max-width: 150px; width: auto; }
+.bq-kid .bq-page { margin-top: 0; }
+.bq-kid .bq-page[hidden] { display: none; }
+.bq-kid-wait { text-align: center; font: 600 20px/1.5 var(--sans); color: #1f2430; padding: 60px 16px; }
+.bq-kid-wait small { font-weight: 400; font-size: 14px; color: #6b7280; }
+.bq-kid-wait[hidden] { display: none; }

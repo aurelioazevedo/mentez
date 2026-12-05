@@ -5,12 +5,13 @@ icone: toy
 ordem: 26
 publico: equipe
 atualizado: 2026-12-05
-palavras: brinquedoteca, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
+palavras: brinquedoteca, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
 ---
 # Brinquedoteca (jogos com crianças)
 
-A Brinquedoteca reúne jogos terapêuticos para crianças de 3 a 12 anos, feitos com emojis e formas simples. Os jogos funcionam de três jeitos:
-- **Na teleconsulta:** o jogo aparece na tela da criança e na sua, ao mesmo tempo.
+A Brinquedoteca reúne jogos terapêuticos para crianças de 3 a 12 anos, feitos com emojis e formas simples. Os jogos funcionam de quatro jeitos:
+- **Na teleconsulta da Mentez:** o jogo aparece na tela da criança e na sua, ao mesmo tempo, dentro da sala de vídeo.
+- **Com Meet ou Zoom:** a criança abre um link só de jogos, ao lado da chamada.
 - **No consultório:** as duas pessoas jogam na mesma tela (computador ou tablet).
 - **Estudo:** para você conhecer os jogos. Nada é salvo.
 
@@ -33,6 +34,18 @@ Cada jogo tem uma **📋 Ficha** com objetivo, como usar, o que observar e idade
 5. **← Jogos** volta ao catálogo e fecha o jogo na tela da criança. **✕ Fechar** esconde a Brinquedoteca.
 
 A criança não precisa fazer nada além de entrar na sala pelo link de sempre. As jogadas vão direto entre os aparelhos, como o vídeo.
+
+## Jogar com Meet ou Zoom
+Quando a sessão on-line é pelo Google Meet, Zoom ou outro link, o vídeo fica na chamada e o jogo abre numa página da Mentez ao lado.
+1. Abra os jogos da sessão: na **Agenda** (botão **🎲 Jogos** na sessão), na tela da sessão (**🎲 Jogos pelo Meet/Zoom**) ou em [Brinquedoteca](/brinquedoteca), no quadro **Sessões de hoje pelo Meet ou Zoom**.
+2. Clique em **Copiar link** e cole no chat do Meet ou do Zoom (ou use **Enviar no WhatsApp**).
+3. A criança abre o link no navegador. Quando ela entrar, aparece **Criança conectada ✓**.
+4. Escolha o jogo: ele aparece na página da criança. Trava, opções, ficha e registro funcionam como na sala da Mentez.
+
+Dicas:
+- No computador, a criança deixa a chamada numa janela e o jogo em outra.
+- No celular, trocar entre o app do Meet/Zoom e o navegador é desconfortável: se possível, use um segundo aparelho (tablet ou celular do responsável) para o jogo.
+- O link vale só para aquela sessão, de 1 hora antes até 2 horas depois do fim. Se a criança recarregar a página, o jogo volta de onde parou.
 
 ## Jogar no consultório
 1. Abra [Brinquedoteca](/brinquedoteca) → **Consultório**.
