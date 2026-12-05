@@ -4,7 +4,7 @@ resumo: Funil de contatos novos até a primeira sessão; cards criados pelo Zelo
 icone: kanban
 ordem: 12
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-05
 palavras: crm, funil, leads, contatos novos, interessados, kanban, etapas, oportunidade, conversão, primeira sessão
 ---
 # CRM de atendimentos
@@ -17,7 +17,7 @@ Cada contato novo vira um **card** no funil ([CRM](/crm)): de "Novo contato" at�
 
 ## No dia a dia
 1. Arraste o card entre as etapas.
-2. Abra o card para ver o histórico, a origem, as etiquetas (particular, convênio, preferência de horário) e anotações.
+2. Abra o card para ver o histórico, a origem (inclusive campanha e palavra-chave, quando veio de anúncio do Google; no quadro aparece o selo **anúncio**), as etiquetas (particular, convênio, preferência de horário) e anotações.
 3. Quando a primeira sessão é marcada, o card avança sozinho.
 4. Arquive contatos que não seguiram.
 

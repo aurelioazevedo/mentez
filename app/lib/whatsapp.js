@@ -543,6 +543,9 @@ export async function handleWebhook(body) {
     if (!p && !offer && !(agentOn && ag.answerNew) && !crm.capture) { results.push('desconhecido'); continue; }
     await log({ kind: 'recebida', direction: 'in', patient_id: p?.id, phone: number, body: text, status: 'recebido', wa_id: d.key.id });
     await CRM.touchInbound({ phone: number, name: d.pushName, patientId: self?.id });
+    // Veio de anúncio do Google (código do site na mensagem): a oportunidade recebe a campanha e a palavra-chave
+    if (/c[oó]digo do site:/i.test(text)) await import('./gads.js').then((G) => G.matchWhatsApp(key, text)).catch((e) => console.error('gads ref', e.message));
+    if (/c[oó]digo do site:/i.test(text)) text = text.replace(/\s*c[oó]digo do site:\s*[A-Z0-9]{5}\s*/i, ' ').trim() || 'Olá!'; // o atendente virtual não precisa ver o código
     // Conversa com atendimento humano: encaminha ao WhatsApp da equipe (texto, áudio, foto, vídeo, arquivo)
     if (agentOn) {
       const Relay = await import('./relay.js');

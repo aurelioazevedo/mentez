@@ -1,0 +1,58 @@
+---
+titulo: Google Ads e Perfil da Empresa
+resumo: Anunciar o consultório na pesquisa do Google com a própria conta, medir contatos e pacientes vindos do anúncio, gerar anúncios dentro das normas do CFP e montar o Perfil da Empresa no Google.
+icone: megaphone
+ordem: 28
+publico: equipe
+atualizado: 2026-12-05
+palavras: google ads, anúncio, anunciar no google, adwords, campanha, palavra-chave, conversão, tag do google, gtag, AW-, gclid, sufixo do url final, utm, cookies, aviso de cookies, perfil da empresa, google meu negócio, google maps, avaliações, remarketing, anúncio de psicólogo, cfp publicidade
+---
+# Google Ads e Perfil da Empresa
+
+Fica em **Marketing → Google Ads** (só administradores). A conta do Google Ads é **da clínica**: o pagamento dos anúncios vai direto ao Google, no cartão ou boleto da clínica. O Mentez instala a tag no site, mede os contatos que vieram do anúncio e mostra no CRM quem virou paciente.
+
+## Antes de começar
+- Crie a conta em ads.google.com com o e-mail Google da clínica.
+- Publique o site em **Marketing → Site**: ele é o destino do anúncio.
+- O Google trata psicologia como **saúde**: não é permitido remarketing nem público por condição de saúde. Anuncie por **palavra-chave e local**, na Rede de Pesquisa.
+
+## Ligar a tag e as conversões
+1. No Google Ads, vá em **Metas → Conversões → Nova ação de conversão → Site**, informe o endereço do site e escolha **configurar manualmente**.
+2. Crie três ações: **Clique no WhatsApp**, **Formulário enviado** e **Agendamento on-line**.
+3. Em “Configuração da tag → Usar a tag do Google”, copie o **ID da tag** (AW-…) e a **etiqueta** de cada ação (o trecho depois da barra em `send_to`). Pode colar o `AW-…/etiqueta` inteiro.
+4. Em **Marketing → Google Ads → Tag e conversões**, cole o ID e as etiquetas e clique em **Salvar**. Todas as páginas do site e landing pages passam a ter a tag na hora.
+
+Para desligar, apague o ID e salve.
+
+## Aviso de cookies (LGPD)
+Com a tag ligada, o site mostra um aviso de cookies na primeira visita. A tag do Google **só carrega depois que a pessoa clica em Aceitar**. Quem recusa continua usando o site normalmente, sem nada do Google. O link **Cookies** no rodapé permite mudar a escolha. A política de privacidade do site é atualizada sozinha, explicando o uso da tag. A personalização de anúncios fica desligada e nenhuma informação de saúde é enviada ao Google.
+
+## Sufixo do URL final
+No Google Ads, em **Administrador → Configurações da conta → Opções de URL do anúncio → Sufixo do URL final**, cole o texto mostrado na tela (botão **Copiar**). Ative também a **codificação automática (gclid)**. Assim a campanha e a palavra-chave chegam ao site e à oportunidade do CRM.
+
+Em **Nomes das campanhas** você pode dar nome ao número da campanha (ex.: `21334455 = Ansiedade Campinas`), para os relatórios ficarem legíveis.
+
+## Origem do anúncio no CRM
+- **Formulário:** quem chega pelo anúncio e envia o formulário vira uma oportunidade com campanha e palavra-chave.
+- **WhatsApp:** quem chega pelo anúncio e clica no WhatsApp leva um **“Código do site: XXXXX”** no fim da mensagem pronta. Quando a mensagem chega, o Mentez liga a conversa à campanha. O atendente virtual (Zelo) não vê o código.
+- No card do CRM aparece a linha “📣 Anúncio do Google · campanha · palavra-chave”, e no quadro o selo **anúncio**.
+- Vale sempre o **primeiro contato**: se a pessoa voltar por outro anúncio, a origem original é mantida.
+
+## Assistente de anúncios
+Informe os serviços ou temas, a cidade e a modalidade e clique em **Gerar anúncio**. A IA devolve palavras-chave, palavras negativas, 15 títulos (até 30 caracteres), 4 descrições (até 90) e dicas. Cada linha mostra a contagem de caracteres, e o sistema destaca em vermelho o que passa do limite ou fere as normas:
+- promessa de cura ou de resultado;
+- preço ou promoção como chamariz (inclusive “primeira sessão grátis”);
+- depoimentos ou avaliações;
+- superlativos (“melhor”, “nº 1”);
+- frases sobre a condição de saúde de quem lê (“Você tem ansiedade?”), proibidas pelo Google.
+
+Use **Copiar** em cada bloco e cole no Google Ads. Revise sempre: a responsabilidade pelo anúncio é do profissional (Código de Ética e Resolução CFP nº 3/2007).
+
+## Perfil da Empresa no Google (gratuito)
+É o cartão do consultório no Google Maps e na pesquisa. A tela traz o passo a passo (criar, categoria, endereço, verificação, contato e link de agendamento, horários, fotos, descrição, avaliações e publicações) para marcar o que já foi feito. Não peça avaliações a pacientes: o Código de Ética veda pedir depoimentos.
+
+## Resultados
+A seção **Resultados** mostra, em 30, 90, 180 ou 365 dias, os contatos vindos de anúncio por campanha e por palavra-chave e quantos **viraram pacientes** (com pelo menos uma sessão realizada). Custo, cliques e impressões ficam no próprio Google Ads.
+
+## Próximos passos
+A criação de campanhas por dentro do Mentez (sem abrir o Google Ads) depende da liberação da API do Google Ads e ainda não está disponível.

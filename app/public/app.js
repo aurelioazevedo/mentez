@@ -1986,6 +1986,37 @@ document.querySelectorAll('[data-mkt-ai]').forEach((box) => {
   });
 });
 
+// Marketing → Google Ads: assistente de anúncios (palavras-chave, títulos e descrições com contagem e avisos do CFP)
+document.querySelectorAll('[data-gads-ai]').forEach((box) => {
+  const out = box.querySelector('[data-g-out]'); const go = box.querySelector('[data-g-go]');
+  const val = (k) => box.querySelector(`[data-g="${k}"]`).value;
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const copyBtn = (text) => { const b = el('button', 'btn ghost btn-sm', 'Copiar'); b.type = 'button'; b.dataset.copyText = text; return b; };
+  const block = (title, items, max) => {
+    const sec = el('div', 'gads-blk'); const h = el('div', 'gads-blk-h'); h.append(el('h3', '', title), copyBtn(items.map((x) => x.text || x).join('\n'))); sec.append(h);
+    const ul = el('ul', max ? 'gads-lines' : 'gads-chips');
+    items.forEach((x) => {
+      const li = el('li', x.over || x.risks?.length ? 'warn' : ''); li.append(el('span', '', x.text || x));
+      if (max) li.append(el('small', x.over ? 'err-txt' : 'muted', `${x.len}/${max}`));
+      if (x.risks?.length) li.append(el('small', 'err-txt', `Atenção: ${x.risks.join(', ')}`));
+      ul.append(li);
+    });
+    sec.append(ul); return sec;
+  };
+  go.addEventListener('click', async () => {
+    go.disabled = true; out.textContent = 'Gerando o anúncio…';
+    try {
+      const r = await fetch('/marketing/google-ads/ia', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ services: val('services'), city: val('city'), modality: val('modality'), extra: val('extra') }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`);
+      out.textContent = '';
+      out.append(block('Palavras-chave', d.keywords), block('Palavras-chave negativas', d.negatives), block('Títulos (até 30 caracteres)', d.headlines, 30), block('Descrições (até 90 caracteres)', d.descriptions, 90));
+      if (d.tips?.length) { const t = el('div', 'gads-blk'); t.append(el('h3', '', 'Dicas')); const ul = el('ul', 'gads-tips'); d.tips.forEach((x) => ul.append(el('li', '', x))); t.append(ul); out.append(t); }
+    } catch (e) { out.textContent = `Não foi possível gerar: ${e.message}`; }
+    go.disabled = false;
+  });
+});
+
 // Agenda → nova sessão: o campo “Atendimento” mostra os convênios do paciente escolhido (padrão: o da ficha)
 (() => {
   const ps = document.querySelector('select[name=patient_id]'); const pl = document.querySelector('[data-ins-plan]');

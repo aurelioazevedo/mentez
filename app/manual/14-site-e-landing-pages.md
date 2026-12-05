@@ -4,7 +4,7 @@ resumo: Criar o site da clínica com modelos prontos, blog com IA, landing pages
 icone: globe
 ordem: 14
 publico: equipe
-atualizado: 2026-12-04
+atualizado: 2026-12-05
 palavras: site, página, layout, modelo, blog, artigo, landing page, formulário, domínio, seo, google, publicar, visitas, teste a/b, material gratuito, evento, bem-estar mental, importar artigo, adaptar com ia
 ---
 # Site, blog e landing pages
@@ -38,7 +38,7 @@ palavras: site, página, layout, modelo, blog, artigo, landing page, formulário
 3. Use o **teste A/B de títulos** para descobrir o que converte mais.
 
 ## Resultados
-Visitas, origem (Instagram, Google, WhatsApp), cliques em agendar e WhatsApp e versões publicadas ficam na aba **Resultados**.
+Visitas, origem (Instagram, Google, WhatsApp), cliques em agendar e WhatsApp e versões publicadas ficam na aba **Resultados**. Com a tag do Google Ads ligada (Marketing → Google Ads), o site mostra um aviso de cookies e mede as conversões do anúncio; veja o artigo **Google Ads e Perfil da Empresa**.
 
 ## Zelo no site
 Com o Zelo ligado e a opção do chat do site ativada, aparece o botão **Fale com Zelo** no canto da página.

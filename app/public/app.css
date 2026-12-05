@@ -3876,3 +3876,28 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .grp-online .fld.check { align-self: stretch; width: 100%; display: flex; flex-direction: row; justify-content: flex-start; align-items: flex-start; gap: 10px; text-align: left; margin: 0; }
 .grp-online .fld.check input { margin-top: 3px; flex: none; width: auto; }
 .grp-online .fld.check span { flex: 1; }
+
+/* Marketing → Google Ads */
+.gads-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 8px; }
+.copy-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.copy-row input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
+.gads-out { display: grid; gap: 14px; margin-top: 14px; }
+.gads-blk { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
+.gads-blk-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gads-blk-h h3 { margin: 0; font-size: 15px; }
+.gads-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.gads-chips li { padding: 4px 10px; border-radius: 999px; background: var(--soft, #f1f1f1); font-size: 13px; }
+.gads-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.gads-lines li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; padding: 6px 8px; border-radius: 8px; font-size: 14px; }
+.gads-lines li:nth-child(odd) { background: var(--soft, #f6f6f6); }
+.gads-lines li.warn { outline: 1px solid var(--err); }
+.gads-lines li small { flex: none; }
+.gads-tips { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; font-size: 14px; }
+.gbp-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.gbp-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.gbp-item input { margin-top: 3px; flex: none; width: 18px; height: 18px; }
+.gbp-item span { display: grid; gap: 2px; }
+.gbp-item small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.gbp-item:has(input:checked) { border-color: var(--ok-line); background: var(--ok-bg); }
+.ktag.ad { background: #E8F0FE; color: #1A56C4; }
+.crm-ad { margin: 4px 0 0; color: var(--muted); }

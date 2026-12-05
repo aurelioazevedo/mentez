@@ -7,6 +7,7 @@ import { ownOnly, can, forbidden } from '../lib/perm.js';
 import { todayLocal, isYmd, nowLocal } from '../lib/time.js';
 import * as CRM from '../lib/crm.js';
 import * as WA from '../lib/whatsapp.js';
+import * as Gads from '../lib/gads.js';
 
 const r = router();
 const dtxt = (enc) => { try { return decrypt(enc); } catch { return ''; } };
@@ -94,7 +95,7 @@ r.get('/', async (req, res) => {
               return html`<a class="kcard" href="/crm/${c.id}" draggable="true" data-card="${c.id}" data-ctx="card" data-id="${c.id}" data-name="${c.name}" data-stage="${c.stage_id}" data-resp="${c.responsible_id || ''}" data-pid="${c.patient_id || ''}" data-phone="${c.phone ? String(c.phone).replace(/\D/g, '') : ''}" data-agent="${c.phone_key ? c.agent_status || 'ativo' : ''}" data-tags="${c.tags || ''}">
                 <button type="button" class="ctx-btn" data-ctx-open aria-label="Mais ações">⋯</button>
                 <div class="kcard-h"><b>${c.name}</b>${c.resp_name ? html`<span class="kav" title="${c.resp_name}">${initials(c.resp_name)}</span>` : ''}</div>
-                <div class="kmeta">${s.auto_key === 'equipe' && !c.patient_id ? html`<span class="ktag eq">equipe</span>` : c.patient_id ? html`<span class="ktag pac">paciente</span>` : html`<span class="ktag lead">novo</span>`}${c.agent_status === 'humano' ? html`<span class="ktag hum">humano</span>` : ''}${String(c.tags || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 3).map((t) => html`<span class="ktag">${t}</span>`)}</div>
+                <div class="kmeta">${s.auto_key === 'equipe' && !c.patient_id ? html`<span class="ktag eq">equipe</span>` : c.patient_id ? html`<span class="ktag pac">paciente</span>` : html`<span class="ktag lead">novo</span>`}${c.agent_status === 'humano' ? html`<span class="ktag hum">humano</span>` : ''}${c.ad_at ? html`<span class="ktag ad" title="Veio de anúncio">anúncio</span>` : ''}${String(c.tags || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 3).map((t) => html`<span class="ktag">${t}</span>`)}</div>
                 ${c.last ? html`<p class="klast ${c.last.direction}">${c.last.direction === 'in' ? '⬅' : '➡'} ${c.last.text.slice(0, 90)}</p>` : ''}
                 <div class="kfoot">${c.last_message_at ? html`<span class="${waiting ? 'kwait' : ''}">${waiting ? '⏳ ' : ''}${ago(c.last_message_at)}</span>` : html`<span></span>`}
                   ${c.next_action_at ? html`<span class="${late ? 'klate' : ''}">📌 ${brDate(c.next_action_at).slice(0, 5)}${c.next_action ? ` · ${c.next_action.slice(0, 24)}` : ''}</span>` : ''}${c.value ? html`<span>${money(c.value)}</span>` : ''}</div>
@@ -230,7 +231,7 @@ r.get('/:id', async (req, res, next) => {
 
   send(res, page(req, {
     title: card.name, active: 'crm',
-    body: html`<header class="ph"><div><p class="eyebrow">CRM · ${card.stage_name}</p><h1>${card.name}</h1><p class="muted">${card.phone ? fmtPhone(card.phone) : 'sem telefone'}${card.patient_id ? ' · paciente' : ' · novo contato'}</p></div>
+    body: html`<header class="ph"><div><p class="eyebrow">CRM · ${card.stage_name}</p><h1>${card.name}</h1><p class="muted">${card.phone ? fmtPhone(card.phone) : 'sem telefone'}${card.patient_id ? ' · paciente' : ' · novo contato'}</p>${card.ad_at ? html`<p class="small crm-ad">📣 ${Gads.originText({ source: card.ad_source, campaign: card.ad_campaign, keyword: card.ad_keyword }, (await Gads.config()).names)} · ${card.ad_via === 'whatsapp' ? 'pelo WhatsApp' : 'pelo formulário'} em ${brDate(card.ad_at)}</p>` : ''}</div>
       <div class="ph-actions">
         ${wa ? html`<a class="btn ghost" href="${wa}" target="_blank" rel="noopener">Abrir no WhatsApp</a>` : ''}
         ${card.patient_id ? html`<a class="btn ghost" href="/pacientes/${card.patient_id}">Ficha do paciente</a>` : can(req.user, 'cadastro') ? html`<form method="post" action="/crm/${card.id}/paciente"><button class="btn ghost">Cadastrar como paciente</button></form>` : ''}

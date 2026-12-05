@@ -1382,6 +1382,19 @@ const SCHEMA = [
     UNIQUE KEY (group_id, starts_at), INDEX (starts_at),
     FOREIGN KEY (group_id) REFERENCES therapy_groups(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Google Ads: clique no WhatsApp do site vindo de anúncio. O código vai no texto da mensagem e, quando a pessoa
+  // escreve, a oportunidade do CRM recebe a campanha e a palavra-chave. Guardado por 60 dias.
+  `CREATE TABLE IF NOT EXISTS ad_refs (
+    code CHAR(5) NOT NULL PRIMARY KEY,
+    source VARCHAR(20) NOT NULL DEFAULT 'google',
+    campaign VARCHAR(80) NULL,
+    keyword VARCHAR(120) NULL,
+    gclid VARCHAR(200) NULL,
+    path VARCHAR(80) NULL,
+    used_card_id INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX (created_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS site_media_var (
     media_id INT NOT NULL,
     aspect VARCHAR(6) NOT NULL,
@@ -1607,6 +1620,13 @@ const COLUMNS = [
   ['appointments', 'group_session_id', 'INT NULL'],
   // Grupo on-line com Google Meet: um evento semanal na Google Agenda do(a) responsável gera o link do grupo
   ['therapy_groups', 'tele_provider', 'VARCHAR(10) NULL'],
+  // Google Ads: de qual anúncio veio a oportunidade (primeiro contato)
+  ['crm_cards', 'ad_source', 'VARCHAR(20) NULL'],
+  ['crm_cards', 'ad_campaign', 'VARCHAR(80) NULL'],
+  ['crm_cards', 'ad_keyword', 'VARCHAR(120) NULL'],
+  ['crm_cards', 'ad_gclid', 'VARCHAR(200) NULL'],
+  ['crm_cards', 'ad_via', 'VARCHAR(12) NULL'],
+  ['crm_cards', 'ad_at', 'DATETIME NULL'],
   ['therapy_groups', 'google_event_id', 'VARCHAR(255) NULL'],
   ['therapy_groups', 'google_cal', 'VARCHAR(255) NULL'],
   ['therapy_groups', 'google_owner_id', 'INT NULL'],

@@ -153,7 +153,7 @@ export function render(site, ctx) {
             <small>Também enviamos o código pelo WhatsApp. A confirmação da vaga chega depois que o pagamento for identificado.</small></div>` : ''}</div>` : html`
           ${st.error ? html`<p class="lead-err" role="alert" tabindex="-1" data-lead-err>${st.error}</p>` : ''}
           <form method="post" action="/f" class="lead" data-lead>
-            <input type="hidden" name="p" value="${ctx.path || ''}"><input type="hidden" name="src" value=""><input type="hidden" name="cmp" value="">
+            <input type="hidden" name="p" value="${ctx.path || ''}"><input type="hidden" name="src" value=""><input type="hidden" name="cmp" value=""><input type="hidden" name="kw" value=""><input type="hidden" name="med" value=""><input type="hidden" name="gclid" value="">
             <label class="lead-hp" aria-hidden="true">Não preencha<input name="website" tabindex="-1" autocomplete="off"></label>
             <label><span>Nome</span><input name="nome" required maxlength="120" autocomplete="name"></label>
             <label><span>WhatsApp (com DDD)</span><input type="tel" name="whatsapp" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"></label>
@@ -214,7 +214,7 @@ ${Sites.fontLinks(pal)}
 <style>${cssVars}</style>
 <script type="application/ld+json">${JSON.stringify(pg?.ld || ld).replace(/</g, '\\u003c')}</script>
 </head>
-<body class="L-${site.layout} S-${site.style} M-${site.motion || 'suave'}${L.dark ? ' is-dark' : ''}${L.motion ? ' is-motion' : ''}${site.nav === 'vidro' ? ' nav-glass' : ''}${site.landing ? ' is-landing' : ''}${ctx.preview ? ' has-preview' : ''}"${ctx.preview ? '' : ` data-stats="${esc(pg?.path ?? ctx.path ?? '')}"`}>
+<body class="L-${site.layout} S-${site.style} M-${site.motion || 'suave'}${L.dark ? ' is-dark' : ''}${L.motion ? ' is-motion' : ''}${site.nav === 'vidro' ? ' nav-glass' : ''}${site.landing ? ' is-landing' : ''}${ctx.preview ? ' has-preview' : ''}"${ctx.preview ? '' : ` data-stats="${esc(pg?.path ?? ctx.path ?? '')}"`}${ctx.gads ? ` data-gads="${esc(ctx.gads.tagId)}" data-gconv="${esc(JSON.stringify(ctx.gads.conv))}"` : ''}>
 ${ctx.preview ? '<div class="preview-bar">Prévia do rascunho: só você vê esta versão. Publique em Marketing → Site para colocar no ar.</div>' : ''}
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 ${site.layout === 'clinica' ? String(html`<div class="topbar"><div class="wrap topbar__in">${b.address ? html`<span>${ico('pin')}${[b.address, b.place].filter(Boolean).join(' · ')}</span>` : ''}${waUrl ? html`<a href="${waUrl}" target="_blank" rel="noopener">${ico('wa')}${fmtPhone(b.whatsapp || b.phone || ctx.wa)}</a>` : ''}</div></div>`) : ''}
@@ -233,7 +233,7 @@ ${body.map(String).join('\n')}
 <footer class="footer">
   <div class="wrap footer__in">
     <div><p class="footer__name">${esc(b.name || b.who)}</p>${b.signLine ? `<p>${esc(b.signLine)}</p>` : ''}${b.address ? `<p>${esc([b.address, b.place].filter(Boolean).join(' · '))}</p>` : ''}</div>
-    <div class="footer__links"><a href="/politica-de-privacidade">Política de privacidade</a>${book ? `<a href="${pre}#agendamento">Agendar on-line</a>` : ''}${ctx.blogCount ? '<a href="/blog">Blog</a>' : ''}${waUrl ? `<a href="${esc(waUrl)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
+    <div class="footer__links"><a href="/politica-de-privacidade">Política de privacidade</a>${ctx.gads ? '<button type="button" class="footer__ck" data-ck-open>Cookies</button>' : ''}${book ? `<a href="${pre}#agendamento">Agendar on-line</a>` : ''}${ctx.blogCount ? '<a href="/blog">Blog</a>' : ''}${waUrl ? `<a href="${esc(waUrl)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>
   </div>
   <div class="wrap footer__small"><span>© ${new Date().getFullYear()} ${esc(b.name || b.who)}</span><span>Em caso de crise ou emergência, ligue 188 (CVV) ou 192 (SAMU).</span><a href="https://mentez.com.br" target="_blank" rel="noopener">Site feito com Mentez</a></div>
 </footer>
@@ -265,10 +265,10 @@ ${Sites.fontLinks(pal)}<link rel="stylesheet" href="/static/site/site.css?v=${VE
 <ul>
 ${book ? '<li><strong>Agendamento on-line:</strong> nome, WhatsApp e, se você informar, e-mail e data de nascimento, usados apenas para marcar a consulta, confirmar pelo código e enviar lembretes.</li>' : ''}
 <li><strong>Contato pelo WhatsApp ou e-mail:</strong> as informações que você enviar, usadas para responder e organizar o atendimento.</li>
-<li><strong>Navegação:</strong> este site não usa cookies de rastreamento nem publicidade. O servidor registra dados técnicos mínimos (como endereço IP e data do acesso) por segurança, por prazo limitado.</li>
+${ctx.gads ? '<li><strong>Navegação e anúncios:</strong> o servidor registra dados técnicos mínimos (como endereço IP e data do acesso) por segurança, por prazo limitado. Se você aceitar no aviso de cookies, o site carrega a tag do Google Ads, que usa cookies para medir se uma visita vinda de anúncio resultou em contato (clique no WhatsApp, formulário ou agendamento). Não usamos remarketing nem personalização de anúncios, e nenhuma informação de saúde é enviada ao Google. Sem o seu aceite, nada disso é carregado; você pode mudar a escolha no link “Cookies” no rodapé.</li>' : '<li><strong>Navegação:</strong> este site não usa cookies de rastreamento nem publicidade. O servidor registra dados técnicos mínimos (como endereço IP e data do acesso) por segurança, por prazo limitado.</li>'}
 </ul>
 <h2 class="h3">Com quem compartilhamos</h2>
-<p>O site e o agendamento funcionam na plataforma Mentez, que trata os dados em nome do consultório (operadora), com proteção técnica e sigilo. As mensagens de confirmação usam o WhatsApp. Não vendemos nem cedemos seus dados para publicidade.</p>
+<p>O site e o agendamento funcionam na plataforma Mentez, que trata os dados em nome do consultório (operadora), com proteção técnica e sigilo. As mensagens de confirmação usam o WhatsApp.${ctx.gads ? ' Com o seu aceite de cookies, o Google LLC (Google Ads) recebe dados de navegação para medir os anúncios, conforme a política de privacidade do Google.' : ''} Não vendemos nem cedemos seus dados para publicidade.</p>
 <h2 class="h3">Sigilo profissional</h2>
 <p>As informações de atendimento são protegidas pelo sigilo profissional previsto no Código de Ética do Psicólogo e guardadas pelo prazo exigido pelas normas do Conselho Federal de Psicologia.</p>
 <h2 class="h3">Seus direitos</h2>

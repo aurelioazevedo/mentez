@@ -11,6 +11,7 @@ import * as Lead from '../lib/sitelead.js';
 import * as Blog from '../lib/siteblog.js';
 import * as WA from '../lib/whatsapp.js';
 import * as ZW from '../lib/zeloweb.js';
+import * as Gads from '../lib/gads.js';
 
 const formParser = express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 40 });
 const textParser = express.text({ type: () => true, limit: '2kb' });
@@ -27,14 +28,16 @@ export async function context(site, { preview = false, mediaBase = '/m', path = 
   const { wa } = await BK.siteWhatsApp(bk).catch(() => ({ wa: b.wa }));
   return {
     b, preview, path, form, wa: wa || b.wa, base: clinicBase(), bookingOn: !!bk.enabled, blogCount: await Blog.count().catch(() => 0), zelo: preview ? false : (await ZW.info().catch(() => ({ on: false }))).on,
+    gads: preview ? null : await Gads.config().then((c) => (Gads.on(c) ? c : null)).catch(() => null),
     siteUrl: preview ? '' : await Sites.siteUrl(), mediaMap: new Map(list.map((m) => [m.id, m])),
     media: (id, v, aspect, w) => `${mediaBase}/${id}/${v}/${aspect}/${w}.${list.find((m) => m.id === Number(id))?.kind === 'svg' ? 'svg' : 'webp'}`,
   };
 }
-export function siteHeaders(res, base) {
+export function siteHeaders(res, base, ads = false) {
   res.removeHeader('X-Robots-Tag');
+  const g = ads ? Gads.CSP : { script: '', img: '', connect: '', frame: '' }; // Google Ads só quando a clínica liga a tag
   res.set({
-    'Content-Security-Policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; frame-src ${base}; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    'Content-Security-Policy': `default-src 'self'; img-src 'self' data: ${g.img}; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' ${g.script}; frame-src ${base} ${g.frame}; connect-src 'self' ${g.connect}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
     'X-Frame-Options': 'DENY',
   });
 }
@@ -53,7 +56,8 @@ export async function handle(req, res, next) {
     await Brand.load();
     const b = Brand.get();
     const base = clinicBase();
-    siteHeaders(res, base);
+    const gads = await Gads.config().catch(() => ({}));
+    siteHeaders(res, base, Gads.on(gads));
     const p = req.path;
     if (p === '/_mentez/saude') return res.json({ ok: true });
     // contagem de visitas e cliques (sem cookies)
@@ -62,7 +66,9 @@ export async function handle(req, res, next) {
       if (Lead.isBot(req.get('user-agent')) || !Lead.allow(ipOf(req), 'v', 120, 60e3)) return res.status(204).end();
       let d = {}; try { d = JSON.parse(String(req.body || '{}')); } catch { /* inválido */ }
       const path = String(d.p || '').slice(0, 76); const ab = d.ab === 'a' || d.ab === 'b' ? `#${d.ab}` : '';
-      if ((path === '' || Sites.pathOk(path) || /^blog(\/[a-z0-9-]{1,90})?$/.test(path)) && Lead.KINDS[d.k]) await Lead.stat(path + ab, d.s, d.k).catch(() => {});
+      const okPath = path === '' || Sites.pathOk(path) || /^blog(\/[a-z0-9-]{1,90})?$/.test(path);
+      if (okPath && Lead.KINDS[d.k]) await Lead.stat(path + ab, d.s, d.k).catch(() => {});
+      if (okPath && d.k === 'wa' && d.r) await Gads.saveRef({ code: d.r, path, src: d.s, cmp: d.c, kw: d.t, med: d.m, gclid: d.g }).catch(() => {});
       return res.status(204).end();
     }
     // formulário de contato → CRM
@@ -86,7 +92,7 @@ export async function handle(req, res, next) {
         const file = formSec?.file ? await Sites.fileInfo(formSec.file) : null;
         const amt = evt?.pix ? Lead.amountOf(evt.amount) : 0;
         const extra = [file ? `Material enviado: ${file.name}` : '', amt ? `Inscrição: aguardando Pix de R$ ${amt.toFixed(2).replace('.', ',')}` : ''];
-        const card = await Lead.lead({ path, ab: bd.ab === 'a' || bd.ab === 'b' ? bd.ab : '', pageName, nome: bd.nome, whatsapp: bd.whatsapp, email: bd.email, mensagem: bd.mensagem, src: bd.src, cmp: bd.cmp, extra });
+        const card = await Lead.lead({ path, ab: bd.ab === 'a' || bd.ab === 'b' ? bd.ab : '', pageName, nome: bd.nome, whatsapp: bd.whatsapp, email: bd.email, mensagem: bd.mensagem, src: bd.src, cmp: bd.cmp, kw: bd.kw, med: bd.med, gclid: bd.gclid, extra });
         const phone = WA.normalizePhone(bd.whatsapp); const first = String(bd.nome || '').trim().split(/\s+/)[0];
         const site0 = await Sites.siteUrl();
         if (file) await Lead.whatsapp(phone, `Olá, ${first}! Aqui está o material${pageName ? ` “${pageName}”` : ''}: ${site0}/d/${file.token}`);

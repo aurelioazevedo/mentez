@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import * as Pix from './pix.js';
 import * as Fin from './fin.js';
 import * as Brand from './brand.js';
+import * as Gads from './gads.js';
 
 export const KINDS = { view: 'Visitas', wa: 'Cliques no WhatsApp', book: 'Agendamentos on-line', form: 'Formulários enviados' };
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|lighthouse|pingdom|monitor|curl|wget|python|axios/i;
@@ -37,7 +38,7 @@ export function allow(ip, key, max, windowMs) {
 export const isBot = (ua) => !ua || BOT.test(ua);
 
 // Formulário enviado: cria (ou reaproveita) o card do CRM pelo WhatsApp, guarda a mensagem criptografada e avisa a equipe
-export async function lead({ path, ab = '', pageName, nome, whatsapp, email, mensagem, src, cmp, extra = [] }) {
+export async function lead({ path, ab = '', pageName, nome, whatsapp, email, mensagem, src, cmp, kw, med, gclid, extra = [] }) {
   const phone = WA.normalizePhone(whatsapp);
   if (!phone) throw new Error('Confira o WhatsApp: informe o número com DDD.');
   const name = String(nome || '').trim().replace(/\s+/g, ' ').slice(0, 120);
@@ -48,7 +49,9 @@ export async function lead({ path, ab = '', pageName, nome, whatsapp, email, men
   const card = await CRM.cardFor({ phone, name, via: 'site' });
   if (!card) throw new Error('Não foi possível registrar o contato. Tente pelo WhatsApp.');
   if (!existed) await q("UPDATE crm_cards SET source = 'site' WHERE id = ?", [card.id]).catch(() => {});
-  const origin = [sourceOf(src), cmp ? `campanha ${String(cmp).slice(0, 60)}` : ''].filter(Boolean).join(' · ');
+  const ad = Gads.adOf({ src, cmp, kw, med, gclid });
+  if (ad) await Gads.attribute(card.id, ad, 'form').catch(() => {});
+  const origin = ad ? Gads.originText(ad, (await Gads.config()).names) : [sourceOf(src), cmp ? `campanha ${String(cmp).slice(0, 60)}` : ''].filter(Boolean).join(' · ');
   const lines = [`Formulário do site: ${pageName || (path ? `/${path}` : 'página inicial')}`, `Origem: ${origin}`, mail ? `E-mail: ${mail}` : '', mensagem ? `Mensagem: ${String(mensagem).trim().slice(0, 1000)}` : '', ...extra].filter(Boolean);
   await CRM.logEvent(card.id, 'site', lines.join('\n'));
   await stat(ab ? `${path}#${ab}` : path, src, 'form');
