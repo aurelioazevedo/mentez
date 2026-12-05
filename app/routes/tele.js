@@ -187,7 +187,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <div class="tele-ask-opts"><button type="button" class="btn sm" data-ai-consent="papel">Assinou em papel</button><button type="button" class="btn ghost sm" data-ai-consent="enviar">Enviar o termo (WhatsApp e e-mail)</button><button type="button" class="btn ghost sm" data-ai-consent="sem">Seguir sem gravar</button></div></div>` : ''}
     ${patientLink ? html`<p class="tele-share">Link do paciente: <button type="button" class="btn ghost btn-sm" data-copy-text="${patientLink}">Copiar link</button></p>` : ''}
   </main>
-  <script src="/static/tele.js?v=${VERSION}" defer></script>${play ? html`<script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` : ''}`, 'tele-body', req);
+  <script src="/static/tele.js?v=${VERSION}" defer></script>${play ? html`<script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos2.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` : ''}`, 'tele-body', req);
 }
 const whenOf = (a) => `${weekday(String(a.starts_at).slice(0, 10))}, ${brDate(a.starts_at).slice(0, 5)} às ${String(a.starts_at).slice(11, 16)} · ${a.duration_min} min`;
 const APPT = 'SELECT a.*, p.name, p.social_name, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?';

@@ -463,5 +463,7 @@
   if (H.G.desenho) G.rabisco = { ...H.G.desenho, view: (st, ctx) => `<p class="bq-ask">✏️ Um faz um rabisco qualquer; o outro transforma o rabisco em um desenho. Depois, deem um nome e contem a história dele!</p>${H.G.desenho.view(st, ctx)}`,
     summary: (st, ctx) => (H.G.desenho.summary(st, ctx) || '').replace('Desenhando Juntos', 'Rabisco Mágico') };
 
+  // ferramentas para o segundo arquivo de jogos (brinquedoteca-jogos2.js)
+  window.MZPlayKit = { quiz, choices, plan, PRAISE, OOPS };
   return G;
 });

@@ -18,21 +18,23 @@ O módulo **Jogos** reúne jogos terapêuticos para crianças de 3 a 12 anos, fe
 Está incluído em todos os planos. Fica no menu **Jogos**.
 
 ## Jogos disponíveis
-São 50 jogos, organizados por objetivo:
-- **Emoções:** 🌡️ Termômetro das Emoções, 🎡 Roleta das Emoções, 🙂 Que Carinha é Essa? (reconhecer expressões), 😊 Que Emoção é Essa? (situações do dia a dia) e ⚽ Emoções no Jogo (situações do esporte).
-- **Calma e ansiedade:** 📦 Caixa das Preocupações, 🎈 Respiração do Balão e 🧘 Cantinho da Calma (passos 5-4-3-2-1 com nota de calma no fim).
+São 68 jogos, organizados por objetivo:
+- **Emoções:** 🌡️ Termômetro das Emoções, 🎡 Roleta das Emoções, 🙂 Que Carinha é Essa? (reconhecer expressões), 😊 Que Emoção é Essa? (situações do dia a dia) ⚽ Emoções no Jogo (situações do esporte) e 🌋 Vulcão da Raiva (medir a raiva, achar o que esquentou, onde ela aparece no corpo e o que ajuda a esfriar).
+- **Calma e ansiedade:** 📦 Caixa das Preocupações, 🎈 Respiração do Balão, 🧘 Cantinho da Calma (passos 5-4-3-2-1 com nota de calma no fim), 🧩 Quebra-cabeça Tranquilo (troca de peças, sem relógio) e 💭 Imaginei × Aconteceu (anota a previsão da preocupação e, depois, o que aconteceu de verdade, comparando as notas).
 - **Autoestima:** 🌳 Árvore das Qualidades, 🛡️ Brasão de Mim, 🫙 Pote da Gratidão, 🪞 Espelho Gentil e ⭐ Estrela que Cresce (cada tentativa faz a estrela crescer).
 - **Convivência e empatia:** ✨ Palavrinhas Gentis, 💞 No Lugar do Outro, 🌟 Missões do Bem, 🎭 Resolve a Cena, ⚖️ Juiz Justo e 🛤️ Trilha das Escolhas (escolha e consequência).
-- **Vínculo e expressão:** ❓ Cartas de Perguntas, 🎨 Desenhando Juntos e ✏️ Rabisco Mágico.
+- **Vínculo e expressão:** ❓ Cartas de Perguntas, 🎨 Desenhando Juntos, ✏️ Rabisco Mágico e 🏡 Mapa da Família (cada pessoa bem pertinho, perto ou mais longe, com uma carinha do sentimento).
 - **Histórias e linguagem:** 🏆 Trilha do Campeão, 📖 Fábrica de Histórias, 🗂️ Ordena a História e 🌲 Contos da Floresta.
-- **Atenção e memória:** 🧠 Jogo da Memória, 🔆 Sequência Luminosa, 🔤 Adivinhe a Palavra, 🔍 Ache o Alvo, 🦎 Muda a Regra, ➡️ Setas Espertas, 🚦 Sinal Verde, Sinal Vermelho, 🧤 Goleiro Ligeiro, ⚡ Nomeia Rápido e 📋 Monte o Time.
-- **Letras e palavras:** 🧺 Cestas de Palavras, 👏 Palmas das Sílabas, 🏭 Monta a Palavra, 🎵 Caça-Rimas, 🔎 Detetive da Escrita, 🪄 Palavra Relâmpago e 🕵️ Leitor Detetive.
+- **Atenção e memória:** 🧠 Jogo da Memória, 🔆 Sequência Luminosa, 🔤 Adivinhe a Palavra, 🔍 Ache o Alvo, 🦎 Muda a Regra, ➡️ Setas Espertas, 🚦 Sinal Verde, Sinal Vermelho, 🧤 Goleiro Ligeiro, ⚡ Nomeia Rápido, 📋 Monte o Time, 🍉 Junta Frutas (junte frutas iguais até a melancia), 🤖 Rota do Robô (8 fases de programar o caminho), 🌌 Céu Estrelado (repetir a ordem das estrelas, também na ordem inversa), 🏳️ Bandeiras do Mundo e 🏅 Memória do Esporte.
+- **Letras e palavras:** 🧺 Cestas de Palavras, 👏 Palmas das Sílabas, 🏭 Monta a Palavra, 🎵 Caça-Rimas, 🔎 Detetive da Escrita, 🪄 Palavra Relâmpago, 🕵️ Leitor Detetive, ✋ Adedonha Relâmpago (letra sorteada e seis categorias, com tempo), 🟩 Palavra Escondida (5 letras em 6 tentativas), 🔠 Letras Escondidas (caça-palavras por tema) e ✏️ Cruzadinha.
 - **Números:** 🔵 Quantos Pontinhos?, 🚀 Conta Relâmpago, ✖️ Tabuada Turbo, 🧮 Probleminhas e 🔢 Placar da Partida.
-- **Jogos em dupla:** 🔴 Quatro em Linha e ⚪ Damas (regras simplificadas).
+- **Jogos em dupla:** 🔴 Quatro em Linha, ⚪ Damas (regras simplificadas), 🔲 Caixinhas, 🚢 Batalha no Mar, 🁫 Dominó, ♟️ Xadrez (com dicas opcionais) e 🥅 Pênalti Certeiro.
+
+Nos jogos em dupla com informação escondida, cada um vê só o que é seu na teleconsulta: na **Batalha no Mar**, só a própria frota; no **Dominó**, só as próprias peças; no **Pênalti Certeiro**, o goleiro não vê o canto escolhido. No consultório (uma tela só), a Batalha no Mar esconde as duas frotas até o fim e o Dominó mostra as peças de quem está na vez. No **Xadrez**, a criança joga com as brancas e a terapeuta com as pretas (na teleconsulta, cada um vê o tabuleiro do seu lado); com dicas ligadas (⚙️ Opções), as peças em perigo ficam com borda vermelha.
 
 Nos jogos de perguntas, o resultado (acertos e erros) entra no resumo do **📝 Registrar**. Vários jogos têm **⚙️ Opções** (nível, tabuada, tempo na tela, quantidade de figuras).
 
-Os jogos têm ilustrações próprias (rostinhos das emoções, a turma de bichinhos da memória) e o **Zelo**, mascote da Mentez, que conversa com a criança: comemora os acertos e incentiva quando ela erra. Os jogos novos já vêm com o Zelo; os mais antigos recebem em seguida.
+Os jogos têm ilustrações próprias (rostinhos das emoções, a turma de bichinhos da memória) e o **Zelo**, mascote da Mentez, que conversa com a criança: comemora os acertos e incentiva quando ela erra. Todos os jogos têm o Zelo.
 
 Cada jogo tem uma **ficha clínica** com: faixa etária, intensidade, modalidade, objetivo terapêutico, condições em que ajuda (TDAH, TEA, ansiedade, dislexia, TOD, baixa autoestima e outras), objetivos específicos, funções trabalhadas (memória de trabalho, controle inibitório, planejamento…), como usar, o que observar e uma observação clínica. A ficha fica escondida para a criança não ver: abra e feche pelo botão **ⓘ** no alto do jogo.
 
