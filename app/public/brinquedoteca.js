@@ -500,7 +500,7 @@
     const catalog = cfg.catalog || []; const meta = Object.fromEntries(catalog.map((g) => [g.id, g]));
     const names = { T: cfg.proName || 'Terapeuta', C: cfg.kid || 'Criança' };
     const send = cfg.send || (() => {});
-    let S = null; let ages = 'todas'; let panel = ''; const timers = {};
+    let S = null; let ages = 'todas'; let cond = ''; let panel = ''; const timers = {};
     const later = (k, ms, a) => { clearTimeout(timers[k]); timers[k] = setTimeout(() => { delete timers[k]; act(a, true); }, ms); };
     const clearTimers = () => { for (const k of Object.keys(timers)) clearTimeout(timers[k]); };
     const who = (p) => (p === 'C' ? `🧒 ${esc(names.C)}` : `🧑‍⚕️ ${esc(names.T)}`);
@@ -565,7 +565,7 @@
     function panelHtml() {
       if (!S || role === 'pac') return '';
       const g = meta[S.id] || {};
-      if (panel === 'sheet') return `<div class="bq-panel"><p><b>Objetivo:</b> ${esc(g.goal)}</p><p><b>Como usar:</b> ${esc(g.how)}</p><p><b>O que observar:</b> ${esc(g.observe)}</p><p class="bq-muted">Idade sugerida: ${g.ages?.[0]} a ${g.ages?.[1]} anos</p></div>`;
+      if (panel === 'sheet') return `<div class="bq-panel">${sheetHtml(g)}</div>`;
       if (panel === 'opts') {
         const o = S.opts || {};
         return `<form class="bq-panel bq-opts" data-optsf>${G[S.id].options.map((f) => `<label><span>${esc(f.label)}</span>${f.type === 'select' ? `<select name="${f.k}">${f.choices.map(([v, l]) => `<option value="${esc(v)}" ${String(o[f.k] ?? f.def) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
@@ -579,12 +579,29 @@
       }
       return '';
     }
+    // ficha clínica completa do jogo
+    function sheetHtml(g, card) {
+      const chips = (a, cls) => (a || []).map((x) => `<span class="${cls}">${esc(x)}</span>`).join('');
+      return `${card ? `<header class="bq-sh-h"><span>${esc(g.emoji)}</span><div><h3>${esc(g.title)}</h3><small>${esc(g.groupLabel || '')}</small></div></header>` : ''}
+        <p class="bq-sh-tags"><span class="bq-sh-age">${g.ages?.[0]}–${g.ages?.[1]} anos</span>${g.lvl ? `<span>Intensidade ${esc(String(g.lvl).toLowerCase())}</span>` : ''}</p>
+        ${g.mod ? `<h4>🎯 Modalidade</h4><p>${esc(g.mod)}</p>` : ''}
+        <h4>✨ Objetivo terapêutico</h4><p>${esc(g.goal)}</p>
+        ${g.condL?.length ? `<h4>🩺 Condições em que ajuda</h4><p class="bq-sh-cond">${chips(g.condL.map((c) => c[1]), 'c')}</p>` : ''}
+        ${g.aims?.length ? `<ul class="bq-sh-aims">${g.aims.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${g.fe?.length ? `<h4>🧠 Funções trabalhadas</h4><p class="bq-sh-fe">${chips(g.fe, 'f')}</p>` : ''}
+        <h4>🕹️ Como usar</h4><p>${esc(g.how)}</p>
+        <h4>👀 O que observar</h4><p>${esc(g.observe)}</p>
+        ${g.tip ? `<div class="bq-sh-tip"><b>🩺 Observação clínica</b><p>${esc(g.tip)}</p></div>` : ''}`;
+    }
     function catalogHtml() {
-      const fit = (g) => ages === 'todas' || (ages === '3' ? g.ages[0] <= 5 : ages === '6' ? g.ages[0] <= 8 && g.ages[1] >= 6 : g.ages[1] >= 9);
+      const fitAge = (g) => ages === 'todas' || (ages === '3' ? g.ages[0] <= 5 : ages === '6' ? g.ages[0] <= 8 && g.ages[1] >= 6 : g.ages[1] >= 9);
+      const fit = (g) => fitAge(g) && (!cond || (g.cond || []).includes(cond));
+      const conds = [...new Map(catalog.flatMap((g) => g.condL || [])).entries()];
       const groups = {}; for (const g of catalog.filter(fit)) (groups[g.groupLabel] ||= []).push(g);
       return `<div class="bq-cat"><header class="bq-h"><b class="bq-title"><span>🎲</span>Jogos</b><span class="bq-sp"></span>
           <span class="bq-ages">${[['todas', 'Todas as idades'], ['3', '3–5'], ['6', '6–8'], ['9', '9–12']].map(([v, l]) => `<button type="button" class="${ages === v ? 'on' : ''}" data-cmd="ages" data-v="${v}">${l}</button>`).join('')}</span>
           ${fullBtn()}${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
+        ${conds.length && role !== 'pac' ? `<p class="bq-conds"><span>Para:</span><button type="button" class="${cond ? '' : 'on'}" data-cmd="cond" data-v="">Todas as demandas</button>${conds.map(([k, l]) => `<button type="button" class="${cond === k ? 'on' : ''}" data-cmd="cond" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</p>` : ''}
         ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela da criança também. Você decide se a criança pode mexer.</p>' : ''}
         ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${g.ages[0]}–${g.ages[1]} anos · ${esc(g.goal)}</small></button>`).join('')}</div>`).join('')}</div>`;
     }
@@ -608,7 +625,7 @@
     function render() {
       if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div>`; return; }
       const k = keepInputs();
-      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${view()}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
+      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${view()}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>${role === 'local' && meta[S.id] ? `<section class="bq-sheet">${sheetHtml(meta[S.id], true)}</section>` : ''}`;
       restoreInputs(k);
       G[S.id].mount?.(root.querySelector('[data-bq-body]'), S.st, ctx());
     }
@@ -630,6 +647,7 @@
       if (c === 'full') toggleFull();
       else if (c === 'pick') openGame(cb.dataset.v);
       else if (c === 'ages') { ages = cb.dataset.v; render(); }
+      else if (c === 'cond') { cond = cb.dataset.v; render(); }
       else if (c === 'back') closeGame();
       else if (c === 'hide') { closeGame(); cfg.onHide?.(); }
       else if (c === 'restart') { if (confirm('Recomeçar o jogo?')) openGame(S.id, S.opts); }

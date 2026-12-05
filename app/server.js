@@ -221,6 +221,9 @@ app.get('/_mentez/entrar', (req, res, next) => autoLogin(req, res).catch(next));
 app.use(billingGate); // Mentez: teste grátis, mensalidade em dia ou acesso restrito à tela de assinatura
 app.get(/^\/marca\/(logo|logo-escuro|simbolo|simbolo-escuro|favicon|foto)$/, (req, res, next) => { req.params.tipo = req.params[0]; logoRoute(req, res).catch(next); });
 // App instalável (PWA) e notificações push
+// só os links do menu (telas de lista, sem efeito colateral); começa no toque ou ao parar o mouse em cima
+const SPEC_RULES = JSON.stringify({ prefetch: [{ where: { and: [{ selector_matches: '.side nav a, .tnav a' }, { href_matches: '/*' }] }, eagerness: 'moderate' }] });
+app.get('/speculation-rules.json', (_req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/speculationrules+json').send(SPEC_RULES));
 app.get('/sw.js', (_req, res) => res.set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }).type('application/javascript').sendFile(path.join(__dirname, 'public', 'sw.js')));
 app.get('/manifest.webmanifest', (_req, res) => res.set('Cache-Control', 'no-cache').type('application/manifest+json').send(JSON.stringify(Brand.manifest()))); // nome e ícones da clínica
 app.get('/favicon.ico', (_req, res) => res.redirect(302, Brand.icon('favicon.png')));

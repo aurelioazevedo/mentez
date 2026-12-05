@@ -3623,3 +3623,32 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .bq-ran-c { display: block; aspect-ratio: 1; border-radius: 50%; } .bq-ran-c.sm { display: inline-block; width: 14px; height: 14px; vertical-align: middle; margin-right: 4px; }
 .bq-ran-a svg { width: 100%; height: auto; display: block; }
 @media (max-width: 520px) { .bq-qz-os.c4 { grid-template-columns: repeat(2, 1fr); } .bq-qz-os.c5 { grid-template-columns: repeat(5, 1fr); gap: 4px; } .bq-qz-word { font-size: 32px; } .bq-bins.c3 { grid-template-columns: 1fr; } }
+
+/* ---------- troca de tela: transição suave e barrinha de carregamento ---------- */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+.side { view-transition-name: menu-lateral; }
+::view-transition-group(menu-lateral) { animation: none; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+.nav-loading { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 9999; background: var(--terracota); transform-origin: left; animation: navLoad 2.5s cubic-bezier(.1, .7, .2, 1) forwards; box-shadow: 0 0 8px var(--terracota); }
+@keyframes navLoad { from { transform: scaleX(0); } to { transform: scaleX(.9); } }
+
+/* ---------- ficha clínica dos jogos ---------- */
+.bq-sheet { margin: 16px auto 0; max-width: 760px; background: var(--bq-card, #fff); border: 1px solid var(--bq-line, #ece3d6); border-radius: 22px; padding: 20px 22px; box-shadow: 0 6px 20px rgba(0, 0, 0, .05); }
+.bq-sh-h { display: flex; gap: 14px; align-items: center; padding-bottom: 12px; }
+.bq-sh-h > span { font-size: 44px; line-height: 1; } .bq-sh-h h3 { margin: 0; font: 700 22px/1.2 var(--serif, var(--sans)); } .bq-sh-h small { color: var(--bq-a); font-size: 14px; }
+.bq-sheet h4, .bq-panel h4 { margin: 16px 0 4px; font: 700 12.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--bq-mut, #6b7280); }
+.bq-sheet p, .bq-panel p { margin: 0 0 6px; line-height: 1.5; }
+.bq-sh-tags { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--bq-line, #ece3d6); }
+.bq-sh-tags span { border: 1px solid var(--bq-line, #ece3d6); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; }
+.bq-sh-tags .bq-sh-age { color: var(--bq-a); border-color: currentColor; }
+.bq-sh-cond, .bq-sh-fe { display: flex; flex-wrap: wrap; gap: 6px; }
+.bq-sh-cond .c { background: #fff4dc; border-radius: 999px; padding: 4px 12px; font-size: 13.5px; font-weight: 600; }
+.bq-sh-fe .f { border: 1px solid var(--bq-line, #ece3d6); border-radius: 999px; padding: 4px 12px; font-size: 13.5px; font-weight: 600; }
+.bq-sh-aims { margin: 8px 0 0; padding-left: 20px; } .bq-sh-aims li { margin: 4px 0; line-height: 1.45; } .bq-sh-aims li::marker { color: var(--bq-a); }
+.bq-sh-tip { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--bq-a) 7%, #fff); border: 1px solid color-mix(in srgb, var(--bq-a) 25%, transparent); }
+.bq-sh-tip b { color: var(--bq-a); } .bq-sh-tip p { margin: 6px 0 0; }
+.bq-conds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
+.bq-conds span { font-size: 13px; color: var(--bq-mut); font-weight: 600; }
+.bq-conds button { border: 1px solid var(--bq-line); background: var(--bq-card); border-radius: 999px; padding: 5px 12px; font: 600 13px var(--sans); cursor: pointer; color: var(--bq-ink); }
+.bq-conds button.on { background: var(--bq-a); border-color: var(--bq-a); color: #fff; }

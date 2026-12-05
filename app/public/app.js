@@ -2307,3 +2307,27 @@ document.querySelectorAll('[data-pp-off]').forEach((b) => b.addEventListener('cl
   document.cookie = 'pp_off=1; path=/; max-age=31536000; SameSite=Lax';
   b.closest('.pp-card')?.remove();
 }));
+
+// ---------- Menu mais rápido: resposta no mesmo instante do toque ----------
+// O item tocado já fica marcado e aparece uma barrinha de carregamento no alto enquanto a tela chega
+// (a tela costuma já estar pré-carregada pelas regras de especulação). No celular, o menu de baixo abre
+// com o item atual à vista.
+(() => {
+  const navs = document.querySelectorAll('.side nav, .tnav');
+  if (!navs.length) return;
+  let bar = null;
+  const loading = () => { if (bar) return; bar = document.createElement('div'); bar.className = 'nav-loading'; document.body.appendChild(bar); };
+  navs.forEach((nav) => {
+    nav.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href]'); if (!a || !nav.contains(a)) return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
+      nav.querySelectorAll('a.on').forEach((x) => x.classList.remove('on')); a.classList.add('on');
+      a.dispatchEvent(new Event('focusin', { bubbles: true })); // menu de vidro: o destaque desliza até o item
+      loading();
+    });
+    const on = nav.querySelector('a.on'); let sc = nav;
+    while (sc && sc !== document.body && !(sc.scrollWidth > sc.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowX))) sc = sc.parentElement;
+    if (on && sc && sc !== document.body) { const r = on.getBoundingClientRect(); const c = sc.getBoundingClientRect(); sc.scrollLeft += r.left - c.left - (c.width - r.width) / 2; }
+  });
+  window.addEventListener('pageshow', () => { bar?.remove(); bar = null; }); // voltar pelo navegador
+})();

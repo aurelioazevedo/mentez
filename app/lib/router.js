@@ -27,7 +27,9 @@ export function flash(req, res, next) {
   next();
 }
 
-export const send = (res, page) => res.type('html').send(String(page));
+// páginas do sistema: o navegador já busca a tela do menu no toque/passar do mouse (regras de especulação),
+// então a troca de tela pelo menu fica quase instantânea
+export const send = (res, page) => { if (res.req?.user) res.set('Speculation-Rules', '"/speculation-rules.json"'); return res.type('html').send(String(page)); };
 export const int = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
 export const str = (v, n = 255) => String(v ?? '').trim().slice(0, n);
 export const dec = (v) => {

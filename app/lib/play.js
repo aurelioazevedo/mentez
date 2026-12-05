@@ -6,6 +6,7 @@ import { encrypt, decrypt } from './crypto.js';
 import { FEATURES } from './html.js';
 import crypto from 'node:crypto';
 import * as Tenancy from './tenancy.js';
+import { sheetOf, CONDICOES } from './play-fichas.js';
 
 // Módulo ligado por padrão (Configurações → Brinquedoteca para desligar)
 export async function isOn() {
@@ -173,7 +174,8 @@ export const GAMES = [
     observe: 'Diferença entre perguntas literais e de inferência.' },
 ];
 // catálogo para o navegador (com o nome do grupo)
-export const catalog = () => GAMES.map((g) => ({ ...g, groupLabel: GROUPS[g.group] }));
+export const catalog = () => GAMES.map((g) => { const f = sheetOf(g.id) || { cond: [] }; return { ...g, groupLabel: GROUPS[g.group], ...f, condL: f.cond.map((c) => [c, CONDICOES[c]]) }; });
+export { CONDICOES };
 export const byId = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 
 let ready = false;
