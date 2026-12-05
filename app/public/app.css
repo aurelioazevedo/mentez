@@ -3300,7 +3300,7 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; min-width: 
 }
 
 /* ---------- Brinquedoteca (jogos com crianças) ---------- */
-.bq-page, .tele-play { --bq-bg: #fffaf2; --bq-card: #fff; --bq-ink: #1f2430; --bq-mut: #6b7280; --bq-line: #ece3d6; --bq-a: #6c5ce7; --bq-a2: #00b894; --bq-T: #f59e0b; --bq-C: #ef4444; color: var(--bq-ink); font-family: var(--sans); }
+.bq-page, .tele-play { --bq-bg: #fffaf2; --bq-card: #fff; --bq-ink: #1f2430; --bq-mut: #6b7280; --bq-line: #ece3d6; --bq-a: var(--terracota, #6c5ce7); --bq-a2: #00b894; --bq-T: #f59e0b; --bq-C: #ef4444; color: var(--bq-ink); font-family: var(--sans); }
 .bq-page { background: var(--bq-bg); border-radius: 18px; padding: 14px; margin-top: 12px; border: 1px solid var(--bq-line); min-height: 420px; position: relative; }
 .bq-pick { margin-top: 12px; } .bq-pick select { max-width: 520px; }
 .bq-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
@@ -3342,8 +3342,13 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; min-width: 
 .bq-res { font: 600 18px/1.4 var(--sans); text-align: center; margin: 4px 0; }
 .bq-res span { font-weight: 400; font-size: 15px; color: var(--bq-mut); }
 .bq-score { font-size: 14px; text-align: center; margin: 0; }
-.bq-toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); background: #1f2430; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 14px; z-index: 5; max-width: 90%; text-align: center; }
+.bq-toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(92%, 440px); padding: 10px 18px 10px 10px; border-radius: calc(var(--r, 12px) + 8px); background: linear-gradient(135deg, var(--terracota, #04857E), var(--musgo, var(--terracota-d, #046b65))); color: #fff; font: 600 15px/1.35 var(--sans, system-ui); box-shadow: 0 12px 30px color-mix(in srgb, var(--terracota, #04857E) 35%, transparent), 0 2px 6px rgba(0, 0, 0, .12); z-index: 6; animation: bq-toast-in .32s cubic-bezier(.23, 1, .32, 1); }
+.bq-toast i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .22); font-style: normal; font-size: 16px; }
+.bq-toast.bq-t-err { background: linear-gradient(135deg, #c0392b, #96281b); box-shadow: 0 12px 30px rgba(192, 57, 43, .3); }
+.bq-toast.bq-t-lock { background: linear-gradient(135deg, var(--strong-bg, #071936), color-mix(in srgb, var(--strong-bg, #071936) 70%, var(--terracota, #04857E))); }
 .bq-toast[hidden] { display: none; }
+@keyframes bq-toast-in { from { opacity: 0; transform: translate(-50%, -10px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .bq-toast { animation: none; } }
 .bq.locked .bq-body { pointer-events: none; }
 .bq.locked .bq-body::after { content: ''; }
 /* termômetro */

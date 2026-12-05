@@ -435,7 +435,9 @@
     const who = (p) => (p === 'C' ? `🧒 ${esc(names.C)}` : `🧑‍⚕️ ${esc(names.T)}`);
     const me = () => (role === 'pro' ? 'T' : role === 'pac' ? 'C' : (S?.st.turn || 'C'));
     const ctx = () => ({ role, auth, names, who, me: me(), later, flushMs: cfg.flushMs, act: (a) => act(a), locked: () => role === 'pac' && S?.lock });
-    const toast = (t) => { const el = root.querySelector('[data-bq-toast]'); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 2600); };
+    // avisos do jogo: com ícone e tipo (ok, vez, trava, erro), nas cores da identidade visual da clínica
+    const ICO = { ok: '✓', turn: '⏳', lock: '🔒', go: '🎉', err: '!', info: '💬' };
+    const toast = (t, kind = 'info') => { const el = root.querySelector('[data-bq-toast]'); if (!el) return; el.className = `bq-toast bq-t-${kind}`; el.innerHTML = `<i aria-hidden="true">${ICO[kind] || ICO.info}</i><span>${esc(t)}</span>`; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 2800); };
 
     function openGame(id, opts = {}) {
       if (!G[id]) return;
@@ -446,7 +448,7 @@
     function closeGame() { clearTimers(); S = null; panel = ''; if (role === 'pro') send({ op: 'close' }); render(); }
     function act(a, fromTimer = false) {
       if (!S) return;
-      if (role === 'pac') { if (S.lock) { toast('Espere um pouquinho: agora quem mexe é a terapeuta 🙂'); return; } send({ op: 'act', a }); return; }
+      if (role === 'pac') { if (S.lock) { toast('Espere um pouquinho: agora quem mexe é a terapeuta', 'lock'); return; } send({ op: 'act', a }); return; }
       apply(a, fromTimer ? 'T' : me());
     }
     function apply(a, by) {
@@ -454,7 +456,7 @@
       if (role === 'pro' && by === 'C' && S.lock) return;
       const a2 = g.prepare ? g.prepare(S.st, a, by) : a;
       const st2 = g.reduce(S.st, a2, by);
-      if (!st2) { if (g.turn && by !== S.st.turn && a.t !== 'hide') toast(`Agora é a vez de ${names[S.st.turn]}.`); return; }
+      if (!st2) { if (g.turn && by !== S.st.turn && a.t !== 'hide') toast(`Agora é a vez de ${names[S.st.turn]}.`, 'turn'); return; }
       S.st = st2; S.seq++;
       if (role === 'pro') send({ op: 'apply', a: a2, by, seq: S.seq });
       update(a2);
@@ -471,7 +473,7 @@
       else if (m.op === 'apply' && S) {
         if (m.seq !== S.seq + 1) { send({ op: 'hello' }); return; }
         const st2 = G[S.id].reduce(S.st, m.a, m.by); if (st2) S.st = st2; S.seq = m.seq; update(m.a);
-      } else if (m.op === 'lock' && S) { S.lock = !!m.lock; render(); toast(S.lock ? 'A terapeuta vai mexer agora 🙂' : 'Pode jogar! 🎉'); }
+      } else if (m.op === 'lock' && S) { S.lock = !!m.lock; render(); toast(S.lock ? 'A terapeuta vai mexer agora' : 'Pode jogar!', S.lock ? 'lock' : 'go'); }
       else if (m.op === 'close') { clearTimers(); S = null; cfg.onShow?.(false); render(); }
       else if (m.op === 'ping') send({ op: 'hello' });
     }
@@ -518,9 +520,9 @@
     function keepInputs() { const k = {}; root.querySelectorAll('[data-keep]').forEach((i) => { k[i.name] = { v: i.value, f: document.activeElement === i }; }); return k; }
     function restoreInputs(k) { root.querySelectorAll('[data-keep]').forEach((i) => { if (k[i.name]) { i.value = k[i.name].v; if (k[i.name].f) i.focus(); } }); }
     function render() {
-      if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden></div>`; return; }
+      if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div>`; return; }
       const k = keepInputs();
-      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${G[S.id].view(S.st, ctx())}</div><div class="bq-toast" data-bq-toast hidden></div></div>`;
+      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${G[S.id].view(S.st, ctx())}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
       restoreInputs(k);
       G[S.id].mount?.(root.querySelector('[data-bq-body]'), S.st, ctx());
     }
@@ -554,7 +556,7 @@
       else if (f.matches('[data-logf]')) {
         const summary = String(new FormData(f).get('summary') || '').trim(); if (!summary) return;
         const b = f.querySelector('button'); b.disabled = true;
-        try { const ok = await cfg.onLog?.(S.id, summary); if (ok) { panel = ''; render(); toast('Registrado na sessão ✓'); } else b.disabled = false; } catch (err) { toast(err.message || 'Não foi possível registrar.'); b.disabled = false; }
+        try { const ok = await cfg.onLog?.(S.id, summary); if (ok) { panel = ''; render(); toast('Registrado na sessão', 'ok'); } else b.disabled = false; } catch (err) { toast(err.message || 'Não foi possível registrar.', 'err'); b.disabled = false; }
       }
     });
     render();
