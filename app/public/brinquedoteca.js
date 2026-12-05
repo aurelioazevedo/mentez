@@ -71,6 +71,12 @@
   const MASCOT = '/static/img/mentez/assistente.png';
   const mascot = (m) => (m ? `<div class="bq-mascot" data-mood="${m.mood || 'hi'}" aria-live="polite"><img src="${MASCOT}" alt="Zelo" width="72" height="72" draggable="false"><p>${esc(m.t)}</p></div>` : '');
 
+  // balão, estouro e caixa (jogos da primeira leva)
+  const BAL_C = ['#F2675A', '#4F8FEA', '#4CC38A', '#FFC93C', '#A88BEB', '#FF9F43'];
+  const BALLOON = (c, size) => `<svg viewBox="0 0 100 130" width="${size}" height="${Math.round(size * 1.3)}" aria-hidden="true"><path d="M50 96q-4 14 4 30" stroke="#9aa3b2" stroke-width="2" fill="none"/><path d="M50 8C26 8 12 28 12 48c0 24 22 42 38 48 16-6 38-24 38-48C88 28 74 8 50 8z" fill="${c}"/><path d="M44 94h12l-6 7z" fill="${dk(c, 0.15)}"/><ellipse cx="34" cy="34" rx="9" ry="14" fill="#fff" opacity=".35" transform="rotate(20 34 34)"/></svg>`;
+  const POP = '<svg viewBox="0 0 100 100" width="34" height="44" aria-hidden="true"><path d="M50 18l6 18 18-8-8 18 18 6-18 6 8 18-18-8-6 18-6-18-18 8 8-18-18-6 18-6-8-18 18 8z" fill="#FFC93C" stroke="#F0A500" stroke-width="3"/></svg>';
+  const BOX = '<svg viewBox="0 0 120 110" width="110" aria-hidden="true"><path d="M14 40l46-18 46 18v52l-46 16-46-16z" fill="#E0A96D"/><path d="M60 58v50l46-16V40z" fill="#C98A4B"/><path d="M14 40l46 18 46-18-46-18z" fill="#F2C48D"/><path d="M14 40l-8 14 46 18 8-14z" fill="#EBB678"/><path d="M106 40l8 14-46 18-8-14z" fill="#D69A5C"/><path d="M50 82q10 8 20 0" stroke="#7a4b23" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="48" cy="72" r="3" fill="#7a4b23"/><circle cx="72" cy="72" r="3" fill="#7a4b23"/><path d="M30 26q4-12 10 0M84 22q4-12 10 0" stroke="#F2675A" stroke-width="3" fill="none"/></svg>';
+
   const G = {};
 
   // ---------- Termômetro das Emoções ----------
@@ -185,7 +191,7 @@
       return s;
     },
     view(st) {
-      if (st.boxed) return `<div class="bq-box closed"><span>📦</span><p><b>${st.items.length} preocupação(ões) guardada(s).</b><br>Elas ficam aqui dentro. Quando precisar, a gente abre a caixa e conversa sobre elas.</p></div>
+      if (st.boxed) return `<div class="bq-box closed"><span class="bq-box-art">${BOX}</span><p><b>${st.items.length} preocupação(ões) guardada(s).</b><br>Elas ficam aqui dentro. Quando precisar, a gente abre a caixa e conversa sobre elas.</p></div>
         <p class="bq-row"><button type="button" class="bq-btn ghost" data-a="${A({ t: 'open' })}">Abrir a caixa</button></p>`;
       const note = (x) => `<li class="bq-note"><span>${esc(x.text)}</span>${x.cat ? '' : `<span class="bq-note-a"><button type="button" data-a="${A({ t: 'cat', id: x.id, c: 'posso' })}">💪 Posso fazer algo</button><button type="button" data-a="${A({ t: 'cat', id: x.id, c: 'nao' })}">🍃 Não depende de mim</button></span>`}<button type="button" class="bq-x" title="Tirar" data-a="${A({ t: 'del', id: x.id })}">×</button></li>`;
       const col = (c, t) => `<div class="bq-col"><h4>${t}</h4><ul>${st.items.filter((x) => x.cat === c).map(note).join('') || '<li class="bq-muted">—</li>'}</ul></div>`;
@@ -219,7 +225,7 @@
       return s;
     },
     view(st) {
-      return `<div class="bq-ball-box"><div class="bq-ball" data-ball>🎈</div></div>
+      return `<div class="bq-ball-box"><div class="bq-ball" data-ball>${BALLOON('#F2675A', 150)}</div></div>
         <p class="bq-res" data-ball-t>${st.run ? 'Vamos lá…' : 'Siga o balão: quando ele enche, puxe o ar pelo nariz; quando esvazia, solte devagar pela boca.'}</p>
         <p class="bq-row">${st.run ? `<button type="button" class="bq-btn ghost" data-a="${A({ t: 'stop' })}">Parar</button>` : `<button type="button" class="bq-btn" data-a="${A({ t: 'start' })}">Começar (${st.cycles} ciclos)</button>`}</p>
         <p class="bq-muted">Ritmo ${RITMO_L[st.ritmo]}${st.done ? ` · ciclos feitos: ${st.done}` : ''}</p>`;
@@ -289,7 +295,8 @@
   };
 
   // ---------- Sequência Luminosa ----------
-  const LUZ = [['●', '#ef4444'], ['■', '#3b82f6'], ['▲', '#22c55e'], ['★', '#eab308']];
+  const LUZ_P = ['M50 12a38 38 0 1 0 .1 0z', 'M16 16h68v68H16z', 'M50 10l42 76H8z', 'M50 8l12 27 29 3-22 19 7 29-26-15-26 15 7-29-22-19 29-3z'];
+  const LUZ = [[0, '#ef4444'], [1, '#3b82f6'], [2, '#22c55e'], [3, '#eab308']].map(([k, c]) => [`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${LUZ_P[k]}" fill="currentColor"/></svg>`, c]);
   const showing = { id: 0 };
   G.sequencia = {
     init: () => ({ seq: [], pos: 0, ph: 'idle', best: 0, show: 0, rounds: 0 }),
@@ -407,7 +414,7 @@
     view(st) {
       const w = norm(st.w);
       const slots = [...st.w].map((ch, i) => (/[A-Z]/.test(w[i]) ? `<span class="bq-slot">${st.g.includes(w[i]) || st.end ? esc(ch) : ''}</span>` : `<span class="bq-slot sp">${esc(ch)}</span>`)).join('');
-      const balls = Array.from({ length: st.max }, (_, i) => `<span>${i < st.miss ? '💥' : '🎈'}</span>`).join('');
+      const balls = Array.from({ length: st.max }, (_, i) => `<span class="${i < st.miss ? 'pop' : ''}">${i < st.miss ? POP : BALLOON(BAL_C[i % BAL_C.length], 34)}</span>`).join('');
       return `<p class="bq-muted">Tema: ${st.cat === 'propria' ? 'palavra da terapeuta' : PAL_L[st.cat]} · ${st.w.replace(/[^A-ZÀ-Ü]/g, '').length} letras</p>
         <div class="bq-slots">${slots}</div><div class="bq-balls">${balls}</div>
         ${st.end ? `<p class="bq-res">${st.end === 'ganhou' ? 'Você descobriu! 🎉' : `A palavra era <b>${esc(st.w)}</b>. Vamos de novo? 💪`}</p>` : ''}
@@ -489,6 +496,16 @@
     summary: (st, ctx) => (st.moves ? `Damas: ${st.win ? `vitória de ${ctx.names[st.win]}` : 'partida não terminada'}; capturas — ${ctx.names.C}: ${st.cap.C}, ${ctx.names.T}: ${st.cap.T}; ${st.moves} jogada(s).` : ''),
   };
 
+  // Zelo nos jogos da primeira leva
+  G.perguntas.mascot = (st, ctx) => (!st.cur ? { t: 'Cada um vira uma carta na sua vez. Não existe resposta errada!', mood: 'hi' } : st.pos >= st.order.length ? { t: 'Acabaram as cartas! Qual pergunta foi a mais legal?', mood: 'yay' } : { t: `Sua vez de responder, ${st.cur.by === 'C' ? ctx.names.C : ctx.names.T}! Pode pensar com calma.`, mood: 'think' });
+  G.preocupacoes.mascot = (st) => (st.boxed ? { t: 'Pronto, guardadas! Elas ficam aqui e a gente abre quando precisar. 💛', mood: 'care' } : !st.items.length ? { t: 'O que anda ocupando a sua cabeça? Pode escrever aqui.', mood: 'hi' } : st.items.some((x) => !x.cat) ? { t: 'Essa preocupação depende de você ou não? Vamos separar.', mood: 'think' } : { t: 'Muito bem! Quer guardar tudo na caixa?', mood: 'yay' });
+  G.balao.mascot = (st) => (st.run ? null : st.done ? { t: 'Muito bem! Como está o seu corpo agora? 🌿', mood: 'yay' } : { t: 'Vamos respirar junto com o balão? Devagarinho.', mood: 'care' });
+  G.sequencia.mascot = (st) => (st.ph === 'idle' ? { t: 'Olhe bem as formas que acendem e repita na mesma ordem!', mood: 'hi' } : st.ph === 'fail' ? { t: `Você chegou a ${st.seq.length - 1}! Seu recorde é ${st.best}. Mais uma?`, mood: st.seq.length - 1 >= st.best ? 'yay' : 'care' } : st.ph === 'input' && st.pos === 0 && st.seq.length > 1 ? { t: 'Acertou! Agora a sequência cresceu.', mood: 'yay' } : null);
+  G.desenho.mascot = (st) => (st.strokes.length ? null : { t: 'Que tal desenhar um lugar onde você se sente bem?', mood: 'hi' });
+  G.palavra.mascot = (st) => (st.end === 'ganhou' ? { t: 'Descobriu! Que detetive das letras! 🎉', mood: 'yay' } : st.end ? { t: 'Essa era difícil! Vamos tentar outra?', mood: 'care' } : !st.g.length ? { t: 'Dica: comece pelas vogais A, E, I, O, U!', mood: 'hi' } : st.miss >= st.max - 2 ? { t: 'Calma, ainda dá! Pense nas letras que mais aparecem.', mood: 'think' } : null);
+  G.quatro.mascot = (st, ctx) => (st.win === 'empate' ? { t: 'Empate! Os dois jogaram muito bem. 🤝', mood: 'yay' } : st.win ? { t: st.win === 'C' ? `${ctx.names.C} venceu! Que jogada! 🎉` : 'Dessa vez não deu. Perder faz parte, quer a revanche?', mood: st.win === 'C' ? 'yay' : 'care' } : !st.moves ? { t: 'Alinhe quatro peças em pé, deitado ou na diagonal!', mood: 'hi' } : null);
+  G.damas.mascot = (st, ctx) => (st.win ? { t: st.win === 'C' ? `${ctx.names.C} venceu! Grande estrategista! 🎉` : 'Boa partida! Quer jogar de novo?', mood: st.win === 'C' ? 'yay' : 'care' } : st.must != null ? { t: 'Pode capturar de novo com a mesma peça!', mood: 'think' } : !st.moves ? { t: 'Ande na diagonal e pule as peças do outro para capturar.', mood: 'hi' } : null);
+
   // jogos do catálogo ampliado (public/brinquedoteca-jogos.js, carregado antes deste arquivo)
   for (const f of window.MZPlayExtra || []) { try { Object.assign(G, f({ esc, rnd, shuffle, other, clone, A, norm, face, animal, emo, EMO, LVL, G })); } catch (e) { console.error('Brinquedoteca:', e); } }
 
@@ -500,7 +517,7 @@
     const catalog = cfg.catalog || []; const meta = Object.fromEntries(catalog.map((g) => [g.id, g]));
     const names = { T: cfg.proName || 'Terapeuta', C: cfg.kid || 'Criança' };
     const send = cfg.send || (() => {});
-    let S = null; let ages = 'todas'; let cond = ''; let panel = ''; const timers = {};
+    let S = null; let ages = 'todas'; let cond = ''; let showConds = false; let panel = ''; const timers = {};
     const later = (k, ms, a) => { clearTimeout(timers[k]); timers[k] = setTimeout(() => { delete timers[k]; act(a, true); }, ms); };
     const clearTimers = () => { for (const k of Object.keys(timers)) clearTimeout(timers[k]); };
     const who = (p) => (p === 'C' ? `🧒 ${esc(names.C)}` : `🧑‍⚕️ ${esc(names.T)}`);
@@ -557,7 +574,7 @@
         : `${role === 'pro' ? `<button type="button" class="bq-hb${S.lock ? ' on' : ''}" data-cmd="lock" title="${S.lock ? 'A criança só olha. Clique para deixar a criança jogar.' : 'A criança pode jogar. Clique para só você mexer.'}">${S.lock ? '🔒 Só eu mexo' : '🔓 Criança joga'}</button>` : ''}
           ${G[S.id].options ? '<button type="button" class="bq-hb" data-cmd="opts">⚙️ Opções</button>' : ''}
           <button type="button" class="bq-hb" data-cmd="restart">↺ Recomeçar</button>
-          <button type="button" class="bq-hb" data-cmd="sheet">📋 Ficha</button>
+          <button type="button" class="bq-hb bq-info${panel === 'sheet' ? ' on' : ''}" data-cmd="sheet" title="Ficha clínica do jogo" aria-label="Ficha clínica do jogo">i</button>
           ${cfg.canLog ? '<button type="button" class="bq-hb" data-cmd="log">📝 Registrar</button>' : ''}
           <button type="button" class="bq-hb" data-cmd="back">← Jogos</button>`;
       return `<header class="bq-h"><b class="bq-title"><span>${esc(g.emoji || '🎲')}</span>${esc(g.title || S.id)}</b>${turn}<span class="bq-sp"></span>${tools}${fullBtn()}</header>`;
@@ -565,7 +582,7 @@
     function panelHtml() {
       if (!S || role === 'pac') return '';
       const g = meta[S.id] || {};
-      if (panel === 'sheet') return `<div class="bq-panel">${sheetHtml(g)}</div>`;
+      if (panel === 'sheet') return `<div class="bq-panel bq-sheet-pop"><header><b>Ficha clínica</b><button type="button" class="bq-x" data-cmd="sheet" aria-label="Fechar">×</button></header>${sheetHtml(g, true)}</div>`;
       if (panel === 'opts') {
         const o = S.opts || {};
         return `<form class="bq-panel bq-opts" data-optsf>${G[S.id].options.map((f) => `<label><span>${esc(f.label)}</span>${f.type === 'select' ? `<select name="${f.k}">${f.choices.map(([v, l]) => `<option value="${esc(v)}" ${String(o[f.k] ?? f.def) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
@@ -600,10 +617,10 @@
       const groups = {}; for (const g of catalog.filter(fit)) (groups[g.groupLabel] ||= []).push(g);
       return `<div class="bq-cat"><header class="bq-h"><b class="bq-title"><span>🎲</span>Jogos</b><span class="bq-sp"></span>
           <span class="bq-ages">${[['todas', 'Todas as idades'], ['3', '3–5'], ['6', '6–8'], ['9', '9–12']].map(([v, l]) => `<button type="button" class="${ages === v ? 'on' : ''}" data-cmd="ages" data-v="${v}">${l}</button>`).join('')}</span>
-          ${fullBtn()}${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
-        ${conds.length && role !== 'pac' ? `<p class="bq-conds"><span>Para:</span><button type="button" class="${cond ? '' : 'on'}" data-cmd="cond" data-v="">Todas as demandas</button>${conds.map(([k, l]) => `<button type="button" class="${cond === k ? 'on' : ''}" data-cmd="cond" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</p>` : ''}
+          ${role !== 'pac' ? `<button type="button" class="bq-hb bq-info${showConds || cond ? ' on' : ''}" data-cmd="conds" title="Filtrar por demanda clínica" aria-label="Filtrar por demanda clínica">i</button>` : ''}${fullBtn()}${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
+        ${conds.length && role !== 'pac' && (showConds || cond) ? `<p class="bq-conds"><span>Para:</span><button type="button" class="${cond ? '' : 'on'}" data-cmd="cond" data-v="">Todas as demandas</button>${conds.map(([k, l]) => `<button type="button" class="${cond === k ? 'on' : ''}" data-cmd="cond" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</p>` : ''}
         ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela da criança também. Você decide se a criança pode mexer.</p>' : ''}
-        ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${g.ages[0]}–${g.ages[1]} anos · ${esc(g.goal)}</small></button>`).join('')}</div>`).join('')}</div>`;
+        ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${g.ages[0]}–${g.ages[1]} anos</small></button>`).join('')}</div>`).join('')}</div>`;
     }
     // jogo + Zelo (o mascote só reaparece animado quando muda a fala)
     let lastSay = '';
@@ -625,7 +642,7 @@
     function render() {
       if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div>`; return; }
       const k = keepInputs();
-      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${view()}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>${role === 'local' && meta[S.id] ? `<section class="bq-sheet">${sheetHtml(meta[S.id], true)}</section>` : ''}`;
+      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${view()}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
       restoreInputs(k);
       G[S.id].mount?.(root.querySelector('[data-bq-body]'), S.st, ctx());
     }
@@ -638,6 +655,7 @@
     }
 
     // ---------- cliques ----------
+    const ask = (m, o) => (window.MZConfirm ? window.MZConfirm(m, { simple: true, ...o }) : Promise.resolve(window.confirm(m)));
     root.addEventListener('click', async (e) => {
       const pb = e.target.closest('[data-pen]'); if (pb) { const v = pb.dataset.pen; if (v === 'erase') pen.erase = true; else { pen.erase = false; pen.c = v; } root.querySelectorAll('[data-pen]').forEach((x) => x.classList.toggle('on', x === pb)); return; }
       if (e.target.closest('[data-png]')) { const cv = root.querySelector('[data-canvas]'); if (cv) { const l = document.createElement('a'); l.href = cv.toDataURL('image/png'); l.download = 'desenho.png'; l.click(); } return; }
@@ -648,9 +666,10 @@
       else if (c === 'pick') openGame(cb.dataset.v);
       else if (c === 'ages') { ages = cb.dataset.v; render(); }
       else if (c === 'cond') { cond = cb.dataset.v; render(); }
+      else if (c === 'conds') { showConds = !showConds; if (!showConds) cond = ''; render(); }
       else if (c === 'back') closeGame();
       else if (c === 'hide') { closeGame(); cfg.onHide?.(); }
-      else if (c === 'restart') { if (confirm('Recomeçar o jogo?')) openGame(S.id, S.opts); }
+      else if (c === 'restart') { const id = S.id; const o = S.opts; if (await ask('A partida atual será perdida.', { title: 'Recomeçar o jogo?', ok: 'Recomeçar' })) openGame(id, o); }
       else if (c === 'lock') { S.lock = !S.lock; send({ op: 'lock', lock: S.lock }); const h = root.querySelector('.bq-h'); if (h) h.outerHTML = header(); }
       else if (['sheet', 'opts', 'log'].includes(c)) { panel = panel === c ? '' : c; render(); }
     });

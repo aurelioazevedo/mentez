@@ -34,9 +34,9 @@ Nos jogos de perguntas, o resultado (acertos e erros) entra no resumo do **📝 
 
 Os jogos têm ilustrações próprias (rostinhos das emoções, a turma de bichinhos da memória) e o **Zelo**, mascote da Mentez, que conversa com a criança: comemora os acertos e incentiva quando ela erra. Os jogos novos já vêm com o Zelo; os mais antigos recebem em seguida.
 
-Cada jogo tem uma **ficha clínica** com: faixa etária, intensidade, modalidade, objetivo terapêutico, condições em que ajuda (TDAH, TEA, ansiedade, dislexia, TOD, baixa autoestima e outras), objetivos específicos, funções trabalhadas (memória de trabalho, controle inibitório, planejamento…), como usar, o que observar e uma observação clínica. No consultório e no estudo, a ficha aparece logo abaixo do jogo; na teleconsulta e no Meet/Zoom, abra pelo botão **📋 Ficha**.
+Cada jogo tem uma **ficha clínica** com: faixa etária, intensidade, modalidade, objetivo terapêutico, condições em que ajuda (TDAH, TEA, ansiedade, dislexia, TOD, baixa autoestima e outras), objetivos específicos, funções trabalhadas (memória de trabalho, controle inibitório, planejamento…), como usar, o que observar e uma observação clínica. A ficha fica escondida para a criança não ver: abra e feche pelo botão **ⓘ** no alto do jogo.
 
-No catálogo, filtre por idade (3–5, 6–8, 9–12) e por demanda: os botões **Para:** mostram só os jogos indicados para TDAH, dislexia, ansiedade etc.
+No catálogo, filtre por idade (3–5, 6–8, 9–12). O filtro por demanda (TDAH, dislexia, ansiedade…) também fica escondido: clique no **ⓘ** do catálogo para mostrar os botões **Para:**. Os cartões do catálogo mostram só nome e idade, sem informação clínica.
 
 ## Jogar na teleconsulta
 1. Entre na sala de vídeo da sessão (sala própria da Mentez).

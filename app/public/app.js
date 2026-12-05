@@ -56,10 +56,10 @@ function askConfirm(message, opts = {}) {
     const okText = opts.ok || (isSend ? 'Enviar' : 'Confirmar');
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const dlg = document.createElement('div'); dlg.className = 'app-modal'; dlg.setAttribute('role', 'alertdialog'); dlg.setAttribute('aria-modal', 'true');
-    dlg.innerHTML = `<div class="app-modal-box cf-box ${isDel && !isSend ? 'cf-danger' : ''}"><h2>${isSend ? 'Confirmar envio' : 'Confirmar'}</h2>
+    dlg.innerHTML = `<div class="app-modal-box cf-box ${isDel && !isSend ? 'cf-danger' : ''}"><h2>${esc(opts.title || (isSend ? 'Confirmar envio' : 'Confirmar'))}</h2>
       <p class="cf-msg">${esc(message)}</p>
-      <label class="cf-check"><input type="checkbox" data-cf-check> <span>${esc(checkText)}</span></label>
-      <div class="actions"><button type="button" class="btn ${isDel && !isSend ? 'danger' : ''}" data-cf-ok disabled>${esc(okText)}</button><button type="button" class="btn ghost" data-cf-cancel>Cancelar</button></div></div>`;
+      ${opts.simple ? '' : `<label class="cf-check"><input type="checkbox" data-cf-check> <span>${esc(checkText)}</span></label>`}
+      <div class="actions"><button type="button" class="btn ${isDel && !isSend ? 'danger' : ''}" data-cf-ok ${opts.simple ? '' : 'disabled'}>${esc(okText)}</button><button type="button" class="btn ghost" data-cf-cancel>Cancelar</button></div></div>`;
     document.body.appendChild(dlg); document.documentElement.dataset.uiBusy = 'modal';
     const ok = dlg.querySelector('[data-cf-ok]'); const chk = dlg.querySelector('[data-cf-check]');
     const onKey = (e) => {
@@ -68,14 +68,15 @@ function askConfirm(message, opts = {}) {
     };
     const done = (v) => { document.removeEventListener('keydown', onKey, true); dlg.remove(); delete document.documentElement.dataset.uiBusy; resolve(v); };
     document.addEventListener('keydown', onKey, true);
-    chk.addEventListener('change', () => { ok.disabled = !chk.checked; });
-    ok.addEventListener('click', () => { if (chk.checked) done(true); });
+    chk?.addEventListener('change', () => { ok.disabled = !chk.checked; });
+    ok.addEventListener('click', () => { if (!chk || chk.checked) done(true); });
     dlg.querySelector('[data-cf-cancel]').addEventListener('click', () => done(false));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) done(false); });
     dlg.querySelector('[data-cf-cancel]').focus();
   });
 }
 
+window.MZConfirm = askConfirm; // usado pelos jogos e pela sala de vídeo
 const nativeConfirm = () => navigator.webdriver && !window.__lmRealConfirm; // testes automatizados: confirmação nativa e síncrona
 document.addEventListener('submit', (e) => {
   const f = e.target;

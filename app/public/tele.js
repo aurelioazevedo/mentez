@@ -1,3 +1,4 @@
+const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple: true, ...o }) : Promise.resolve(window.confirm(m))); // confirmação no visual do sistema
 // Sala de teleconsulta: vídeo ponto a ponto (WebRTC) com sinalização pelo servidor (SSE + POST).
 // A profissional ("pro") inicia a chamada quando as duas pessoas estão na sala; o paciente ("pac") responde.
 (() => {
@@ -237,7 +238,7 @@
       const t = screen.getVideoTracks()[0]; await sender.replaceTrack(t); b.classList.add('on'); local.srcObject = screen;
       t.onended = async () => { screen = null; await sender.replaceTrack(stream.getVideoTracks()[0]); b.classList.remove('on'); local.srcObject = stream; };
     } else if (b.matches('[data-end]')) {
-      if (cfg.role === 'pro' && !confirm('Encerrar a sessão para os dois?')) return;
+      if (cfg.role === 'pro' && !(await teleAsk('A chamada termina para você e para o paciente.', { title: 'Encerrar a sessão?', ok: 'Encerrar' }))) return;
       await post({ type: 'bye' });
       // profissional: encerra a gravação (o áudio vai para a transcrição) e segue para a tela da sessão, que finaliza e pergunta o pagamento
       const stopping = cfg.role === 'pro' && typeof aiRec !== 'undefined' && aiRec ? aiStop() : null;
@@ -309,7 +310,7 @@
     const b = e.target.closest('[data-ai-consent]'); if (!b) return;
     const act = b.dataset.aiConsent;
     if (act === 'sem') { askEl.hidden = true; aiSay('Sessão sem gravação.'); return; }
-    if (act === 'papel' && !confirm('Confirma que o paciente assinou em papel a autorização de gravação e uso de IA? Guarde o documento assinado.')) return;
+    if (act === 'papel' && !(await teleAsk('Confirma que o paciente assinou em papel a autorização de gravação e uso de IA? Guarde o documento assinado.', { simple: false, check: 'O paciente assinou em papel' }))) return;
     askEl.querySelectorAll('button').forEach((x) => { x.disabled = true; });
     try {
       const d = await aiPost(`/sessao-ia/autorizacao/${ai.pid}`, { acao: act });
@@ -390,7 +391,7 @@
       else if (st.run) { st.acc += Date.now() - st.run; st.run = 0; } else st.run = Date.now();
       save(); paint();
     });
-    box.querySelector('[data-clock-reset]').addEventListener('click', () => { if (!st || confirm('Zerar o cronômetro da sessão?')) { st = null; save(); paint(); } });
+    box.querySelector('[data-clock-reset]').addEventListener('click', async () => { if (!st || await teleAsk('O tempo volta para zero.', { title: 'Zerar o cronômetro?', ok: 'Zerar' })) { st = null; save(); paint(); } });
     paint(); setInterval(paint, 1000);
     return { start() { if (!st) { st = { acc: 0, run: Date.now() }; save(); paint(); } }, get value() { return elapsed(); }, get state() { return st; } };
   })();

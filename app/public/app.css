@@ -3652,3 +3652,14 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .bq-conds span { font-size: 13px; color: var(--bq-mut); font-weight: 600; }
 .bq-conds button { border: 1px solid var(--bq-line); background: var(--bq-card); border-radius: 999px; padding: 5px 12px; font: 600 13px var(--sans); cursor: pointer; color: var(--bq-ink); }
 .bq-conds button.on { background: var(--bq-a); border-color: var(--bq-a); color: #fff; }
+.bq-hb.bq-info { width: 34px; height: 34px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font: italic 700 17px/1 Georgia, serif; }
+.bq-hb.bq-info.on { background: var(--bq-a); color: #fff; border-color: var(--bq-a); }
+.bq-sheet-pop { max-height: 60vh; overflow: auto; position: relative; }
+.bq-sheet-pop > header { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -12px; background: inherit; padding-bottom: 6px; z-index: 1; }
+.bq-sheet-pop > header b { font: 700 12.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--bq-mut); }
+/* jogos da primeira leva: ilustrações */
+.bq-lz { display: grid; place-items: center; } .bq-lz svg { width: 56%; height: 56%; }
+.bq-ball { font-size: 0; } .bq-ball svg { display: block; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .12)); }
+.bq-balls { align-items: flex-end; } .bq-balls span { display: inline-block; } .bq-balls span.pop svg { animation: bqPopB .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes bqPopB { from { transform: scale(.2) rotate(-40deg); opacity: 0; } }
+.bq-box .bq-box-art { font-size: 0; }
