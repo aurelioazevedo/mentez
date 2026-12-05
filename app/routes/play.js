@@ -28,11 +28,11 @@ r.get('/', async (req, res) => {
   const mode = req.query.modo === 'estudo' ? 'estudo' : 'consultorio';
   const ext = mode === 'consultorio' ? today.filter((a) => a.modality === 'online' && !(a.tele_used === 'propria' || /\/tc\//.test(a.meeting_link || ''))) : [];
   const open = Play.byId[str(req.query.jogo)] ? str(req.query.jogo) : null;
-  const cfg = { catalog: Play.catalog(), logUrl: '/brinquedoteca/registro', proName: first(req.user.name), open };
+  const cfg = { catalog: Play.catalog(), logUrl: '/jogos/registro', proName: first(req.user.name), open };
   const hasSel = selVal && ![...today.map((a) => `${a.patient_id}:${a.id}`), ...pats.map((p) => `${p.id}:`)].includes(selVal);
-  send(res, page(req, { title: 'Brinquedoteca', active: 'brinquedoteca', body: html`<header class="ph"><div><p class="eyebrow">Atendimento infantil</p><h1>Brinquedoteca</h1>
+  send(res, page(req, { title: 'Jogos', active: 'brinquedoteca', body: html`<header class="ph"><div><p class="eyebrow">Atendimento infantil</p><h1>Jogos</h1>
       <p class="muted">Jogos terapêuticos com emojis e formas simples. <b>Na teleconsulta</b>, use o botão “Jogos” da sala: o jogo aparece na tela da criança também. <b>Aqui</b>, as duas pessoas jogam na mesma tela (consultório) ou você conhece os jogos sem salvar nada (estudo).</p></div>
-      <div class="ph-actions"><a class="btn ${mode === 'consultorio' ? '' : 'ghost'}" href="/brinquedoteca">Consultório</a><a class="btn ${mode === 'estudo' ? '' : 'ghost'}" href="/brinquedoteca?modo=estudo">Estudo</a></div></header>
+      <div class="ph-actions"><a class="btn ${mode === 'consultorio' ? '' : 'ghost'}" href="/jogos">Consultório</a><a class="btn ${mode === 'estudo' ? '' : 'ghost'}" href="/jogos?modo=estudo">Estudo</a></div></header>
     ${mode === 'consultorio' ? html`<div class="card bq-pick"><label class="fld"><span>Paciente (para registrar o jogo na sessão)</span><select data-bq-patient>
         <option value="" data-kid="Criança">— escolha —</option>
         ${hasSel ? opt(selVal, 'Paciente da sessão', 'Criança') : ''}
@@ -42,10 +42,10 @@ r.get('/', async (req, res) => {
       </select></label><p class="muted small">O registro fica na sessão do dia (ou na sessão escolhida) e só você vê. Use “📝 Registrar” dentro do jogo.</p></div>`
     : html`<p class="note">Modo estudo: jogue à vontade para conhecer os jogos. Nada é salvo.</p>`}
     ${ext.length ? html`<div class="card bq-ext"><b>🎲 Sessões de hoje pelo Meet ou Zoom</b><p class="muted small">Abra os jogos da sessão e envie o link para a criança jogar junto, numa janela ao lado da chamada.</p>
-      <p>${ext.map((a) => html`<a class="btn ghost sm" href="/brinquedoteca/online/${a.id}">${String(a.starts_at).slice(11, 16)} · ${nm(a)}</a> `)}</p></div>` : ''}
+      <p>${ext.map((a) => html`<a class="btn ghost sm" href="/jogos/online/${a.id}">${String(a.starts_at).slice(11, 16)} · ${nm(a)}</a> `)}</p></div>` : ''}
     <section class="bq-page" data-bq-page data-mode="${mode}"></section>
     <script type="application/json" id="bq-cfg">${json({ ...cfg, canLog: mode === 'consultorio' })}</script>
-    <script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` }));
+    <script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` }));
 });
 
 // Registro do jogo na sessão (teleconsulta e consultório)
@@ -65,7 +65,7 @@ r.post('/registro/:id/apagar', async (req, res) => {
   await Play.remove(req.user.id, int(req.params.id));
   await audit(req, 'brinquedoteca-apagar', `play_log:${int(req.params.id)}`);
   if (req.get('accept')?.includes('json')) return res.json({ ok: true });
-  const back = String(req.body?.back || ''); res.flash('Registro do jogo apagado.').redirect(/^\/(?!\/)/.test(back) ? back : '/brinquedoteca');
+  const back = String(req.body?.back || ''); res.flash('Registro do jogo apagado.').redirect(/^\/(?!\/)/.test(back) ? back : '/jogos');
 });
 
 // ---------- Meet ou Zoom: a terapeuta joga daqui e a criança pelo link /brincar ----------
@@ -80,10 +80,10 @@ r.get('/online/:id', async (req, res, next) => {
   const a = await staffAppt(req); if (!a) return next();
   const kid = first(a.social_name || a.name); const link = Play.kidUrl(a.id);
   const wa = waLink(a.phone, `Oi! Este é o link dos jogos da sessão de hoje com ${kid}: ${link}\nAbra no navegador (de preferência num computador ou tablet) e deixe a chamada aberta em outra janela.`);
-  const cfg = { catalog: Play.catalog(), logUrl: '/brinquedoteca/registro', proName: first(req.user.name), kid, patient: a.patient_id, appt: a.id, sigUrl: `/brinquedoteca/online/${a.id}/sinal` };
+  const cfg = { catalog: Play.catalog(), logUrl: '/jogos/registro', proName: first(req.user.name), kid, patient: a.patient_id, appt: a.id, sigUrl: `/jogos/online/${a.id}/sinal` };
   res.set('Cache-Control', 'no-store');
   await audit(req, 'brinquedoteca-online', `appointment:${a.id}`);
-  send(res, page(req, { title: `Jogos · ${kid}`, active: 'brinquedoteca', body: html`<header class="ph"><div><p class="eyebrow">Brinquedoteca · Meet ou Zoom</p><h1>Jogos com ${kid}</h1>
+  send(res, page(req, { title: `Jogos · ${kid}`, active: 'brinquedoteca', body: html`<header class="ph"><div><p class="eyebrow">Jogos · Meet ou Zoom</p><h1>Jogos com ${kid}</h1>
       <p class="muted">Deixe a chamada aberta em outra janela. Envie o link abaixo para a criança abrir no navegador: o jogo que você escolher aparece lá também.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/pacientes/${a.patient_id}/sessao?a=${a.id}">Tela da sessão</a></div></header>
     <div class="card bq-kidlink"><div><b>Link da criança</b><code>${link}</code><small class="muted">Vale só para esta sessão, até 2 horas depois do fim. Dica: cole no chat do Meet ou do Zoom.</small></div>
@@ -91,7 +91,7 @@ r.get('/online/:id', async (req, res, next) => {
       <span class="bq-peer" data-bq-peer>Criança ainda não abriu o link</span></div></div>
     <section class="bq-page" data-bq-online="pro"></section>
     <script type="application/json" id="bq-cfg">${json(cfg)}</script>
-    <script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` }));
+    <script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` }));
 });
 r.get('/online/:id/sinal', async (req, res, next) => {
   const a = await staffAppt(req); if (!a) return next();
@@ -125,7 +125,7 @@ kid.get('/:tok', async (req, res) => {
     ${closed ? html`<p class="bq-kid-wait">${closed}</p>` : html`<p class="bq-kid-wait" data-bq-wait>🧸 Aguarde um pouquinho: a terapeuta vai escolher um jogo.<br><small>Deixe a chamada de vídeo aberta em outra janela.</small></p>
       <section class="bq-page" data-bq-online="pac" hidden></section>
       <script type="application/json" id="bq-cfg">${json(cfg)}</script>
-      <script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>`}
+      <script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>`}
   </main>`, 'bare bq-kid-body', req));
 });
 kid.get('/:tok/sinal', async (req, res) => {

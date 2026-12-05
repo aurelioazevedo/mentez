@@ -489,6 +489,9 @@
     summary: (st, ctx) => (st.moves ? `Damas: ${st.win ? `vitória de ${ctx.names[st.win]}` : 'partida não terminada'}; capturas — ${ctx.names.C}: ${st.cap.C}, ${ctx.names.T}: ${st.cap.T}; ${st.moves} jogada(s).` : ''),
   };
 
+  // jogos do catálogo ampliado (public/brinquedoteca-jogos.js, carregado antes deste arquivo)
+  for (const f of window.MZPlayExtra || []) { try { Object.assign(G, f({ esc, rnd, shuffle, other, clone, A, norm, face, animal, emo, EMO, LVL, G })); } catch (e) { console.error('Brinquedoteca:', e); } }
+
   // ======================================================================
   // Motor: catálogo, cabeçalho, sincronização e registro
   // ======================================================================
@@ -579,7 +582,7 @@
     function catalogHtml() {
       const fit = (g) => ages === 'todas' || (ages === '3' ? g.ages[0] <= 5 : ages === '6' ? g.ages[0] <= 8 && g.ages[1] >= 6 : g.ages[1] >= 9);
       const groups = {}; for (const g of catalog.filter(fit)) (groups[g.groupLabel] ||= []).push(g);
-      return `<div class="bq-cat"><header class="bq-h"><b class="bq-title"><span>🧸</span>Brinquedoteca</b><span class="bq-sp"></span>
+      return `<div class="bq-cat"><header class="bq-h"><b class="bq-title"><span>🎲</span>Jogos</b><span class="bq-sp"></span>
           <span class="bq-ages">${[['todas', 'Todas as idades'], ['3', '3–5'], ['6', '6–8'], ['9', '9–12']].map(([v, l]) => `<button type="button" class="${ages === v ? 'on' : ''}" data-cmd="ages" data-v="${v}">${l}</button>`).join('')}</span>
           ${fullBtn()}${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
         ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela da criança também. Você decide se a criança pode mexer.</p>' : ''}
@@ -635,7 +638,7 @@
     });
     root.addEventListener('submit', async (e) => {
       const f = e.target; e.preventDefault();
-      if (f.matches('[data-af]')) { const a = JSON.parse(f.dataset.af); for (const [k, v] of new FormData(f)) a[k] = v; act(a); f.reset(); f.querySelector('input')?.focus(); }
+      if (f.matches('[data-af]')) { const a = JSON.parse(f.dataset.af); for (const [k, v] of new FormData(f)) a[k] = v; f.querySelectorAll('input').forEach((i) => { i.value = ''; }); act(a); root.querySelector('[data-af] input')?.focus(); }
       else if (f.matches('[data-optsf]')) openGame(S.id, Object.fromEntries(new FormData(f)));
       else if (f.matches('[data-logf]')) {
         const summary = String(new FormData(f).get('summary') || '').trim(); if (!summary) return;

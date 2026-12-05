@@ -18,8 +18,8 @@ palavras: câmera bloqueada, microfone bloqueado, permissão câmera, câmera em
 2. O paciente recebe o link no lembrete do WhatsApp (e no portal do paciente). Na sala própria, ele espera na sala de espera até você liberar.
 3. Ao encerrar, o sistema abre o registro da sessão.
 
-## Jogos com crianças (Brinquedoteca)
-Na sala própria da Mentez, o botão **Jogos** abre a Brinquedoteca: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Brinquedoteca](/ajuda/brinquedoteca).
+## Jogos com crianças
+Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).
 
 ## Câmera e microfone bloqueados
 Se a câmera ou o microfone não funcionar, a sala mostra o motivo e o que fazer, com **Tentar de novo** e **Entrar sem câmera e microfone** (você ainda vê e ouve a outra pessoa).

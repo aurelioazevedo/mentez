@@ -364,7 +364,8 @@ app.use('/escala', requirePerm('agenda'), escalaRoutes);
 app.use('/atendimento', requirePerm('agenda'), agentTeam);
 app.use('/crm', requirePerm('agenda'), crmRoutes);
 app.use('/financeiro', requirePerm('financeiro', 'meufin'), financeRoutes);
-app.use('/brinquedoteca', requirePerm('prontuario'), (req, res, next) => (FEATURES.brinquedoteca ? next() : res.redirect('/configuracoes/brinquedoteca')), playRoutes);
+app.use('/brinquedoteca', (req, res) => res.redirect(301, `/jogos${req.url.replace(/^\/(?=\?|$)/, '')}`)); // nome antigo
+app.use('/jogos', requirePerm('prontuario'), (req, res, next) => (FEATURES.brinquedoteca ? next() : res.redirect('/configuracoes/jogos')), playRoutes);
 app.use('/exercicios', requirePerm('prontuario'), (req, res, next) => (FEATURES.exercicios ? next() : res.redirect('/configuracoes/exercicios')), exerciseRoutes);
 app.use(dashRoutes);
 

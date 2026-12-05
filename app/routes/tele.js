@@ -167,14 +167,14 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <aside class="tele-chat" data-chat hidden><div class="tele-msgs" data-msgs></div>
         <div class="tele-emojis" data-emojis hidden role="group" aria-label="Emojis">${EMOJIS.map(([e, t]) => html`<button type="button" data-emoji="${e}" title="${t}" aria-label="${t}">${e}</button>`)}</div>
         <form data-chat-form><button type="button" class="tele-emoji-btn" data-emoji-toggle title="Emojis de emoções" aria-label="Emojis" aria-expanded="false">😊</button><input name="m" maxlength="500" placeholder="Mensagem" autocomplete="off" aria-label="Mensagem"><button class="btn">Enviar</button></form></aside>
-      ${play ? html`<section class="tele-play" data-play hidden aria-label="Brinquedoteca"></section>` : ''}
+      ${play ? html`<section class="tele-play" data-play hidden aria-label="Jogos"></section>` : ''}
     </section>
     <nav class="tele-bar" data-bar hidden>
       <button type="button" data-mic aria-pressed="true" title="Microfone">${IC.mic}${IC.micOff}<span>Microfone</span></button>
       <button type="button" data-cam aria-pressed="true" title="Câmera">${IC.cam}${IC.camOff}<span>Câmera</span></button>
       ${role === 'pro' ? html`<button type="button" data-screen title="Compartilhar tela">${IC.screen}<span>Tela</span></button>` : ''}
       ${ai ? html`<button type="button" data-ai class="${ai.state === 'ok' ? '' : 'na'}" title="Transcrever com IA: o rascunho da evolução vai para o prontuário">${IC.ai}<span data-ai-label>Transcrever</span></button>` : ''}
-      ${play && role === 'pro' ? html`<button type="button" data-play-toggle title="Brinquedoteca: jogos com a criança">${IC.play}<span>Jogos</span></button>` : ''}
+      ${play && role === 'pro' ? html`<button type="button" data-play-toggle title="Jogos com a criança">${IC.play}<span>Jogos</span></button>` : ''}
       <button type="button" data-chat-toggle title="Mensagens">${IC.chat}<span>Mensagens</span></button>
       <button type="button" data-layout title="Layout dos vídeos">${IC.layout}<span data-layout-label>Destaque</span></button>
       <button type="button" data-full title="Tela cheia">${IC.full}<span>Tela cheia</span></button>
@@ -187,7 +187,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <div class="tele-ask-opts"><button type="button" class="btn sm" data-ai-consent="papel">Assinou em papel</button><button type="button" class="btn ghost sm" data-ai-consent="enviar">Enviar o termo (WhatsApp e e-mail)</button><button type="button" class="btn ghost sm" data-ai-consent="sem">Seguir sem gravar</button></div></div>` : ''}
     ${patientLink ? html`<p class="tele-share">Link do paciente: <button type="button" class="btn ghost btn-sm" data-copy-text="${patientLink}">Copiar link</button></p>` : ''}
   </main>
-  <script src="/static/tele.js?v=${VERSION}" defer></script>${play ? html`<script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` : ''}`, 'tele-body', req);
+  <script src="/static/tele.js?v=${VERSION}" defer></script>${play ? html`<script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` : ''}`, 'tele-body', req);
 }
 const whenOf = (a) => `${weekday(String(a.starts_at).slice(0, 10))}, ${brDate(a.starts_at).slice(0, 5)} às ${String(a.starts_at).slice(11, 16)} · ${a.duration_min} min`;
 const APPT = 'SELECT a.*, p.name, p.social_name, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?';
@@ -227,7 +227,7 @@ staff.get('/:id', async (req, res, next) => {
   await audit(req, 'teleconsulta-entrar', `appointment:${a.id}`);
   res.set('Cache-Control', 'no-store');
   const ai = await aiFor(req, a);
-  const play = await Play.isOn() ? { catalog: Play.catalog(), logUrl: '/brinquedoteca/registro', patient: a.patient_id, appt: a.id, kid: firstName(a), proName: String(req.user.name || '').trim().split(/\s+/)[0] } : null;
+  const play = await Play.isOn() ? { catalog: Play.catalog(), logUrl: '/jogos/registro', patient: a.patient_id, appt: a.id, kid: firstName(a), proName: String(req.user.name || '').trim().split(/\s+/)[0] } : null;
   send(res, roomPage(req, { ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
 });
 staff.get('/:id/sinal', async (req, res, next) => {

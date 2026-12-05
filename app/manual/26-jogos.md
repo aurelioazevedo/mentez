@@ -1,0 +1,78 @@
+---
+titulo: Jogos (jogos terapêuticos com crianças)
+resumo: Jogos terapêuticos com emojis e formas simples, na teleconsulta (na tela da criança também) e no consultório, com registro na sessão.
+icone: toy
+ordem: 26
+publico: equipe
+atualizado: 2026-12-05
+palavras: jogos, brinquedoteca, tabuada, sílabas, rimas, autoestima, empatia, habilidades sociais, atenção, controle inibitório, tela cheia, fullscreen, prontuário, linha do tempo, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
+---
+# Jogos (jogos terapêuticos com crianças)
+
+O módulo **Jogos** reúne jogos terapêuticos para crianças de 3 a 12 anos, feitos com emojis e formas simples. Os jogos funcionam de quatro jeitos:
+- **Na teleconsulta da Mentez:** o jogo aparece na tela da criança e na sua, ao mesmo tempo, dentro da sala de vídeo.
+- **Com Meet ou Zoom:** a criança abre um link só de jogos, ao lado da chamada.
+- **No consultório:** as duas pessoas jogam na mesma tela (computador ou tablet).
+- **Estudo:** para você conhecer os jogos. Nada é salvo.
+
+Está incluído em todos os planos. Fica no menu **Jogos**.
+
+## Jogos disponíveis
+São 50 jogos, organizados por objetivo:
+- **Emoções:** 🌡️ Termômetro das Emoções, 🎡 Roleta das Emoções, 🙂 Que Carinha é Essa? (reconhecer expressões), 😊 Que Emoção é Essa? (situações do dia a dia) e ⚽ Emoções no Jogo (situações do esporte).
+- **Calma e ansiedade:** 📦 Caixa das Preocupações, 🎈 Respiração do Balão e 🧘 Cantinho da Calma (passos 5-4-3-2-1 com nota de calma no fim).
+- **Autoestima:** 🌳 Árvore das Qualidades, 🛡️ Brasão de Mim, 🫙 Pote da Gratidão, 🪞 Espelho Gentil e ⭐ Estrela que Cresce (cada tentativa faz a estrela crescer).
+- **Convivência e empatia:** ✨ Palavrinhas Gentis, 💞 No Lugar do Outro, 🌟 Missões do Bem, 🎭 Resolve a Cena, ⚖️ Juiz Justo e 🛤️ Trilha das Escolhas (escolha e consequência).
+- **Vínculo e expressão:** ❓ Cartas de Perguntas, 🎨 Desenhando Juntos e ✏️ Rabisco Mágico.
+- **Histórias e linguagem:** 🏆 Trilha do Campeão, 📖 Fábrica de Histórias, 🗂️ Ordena a História e 🌲 Contos da Floresta.
+- **Atenção e memória:** 🧠 Jogo da Memória, 🔆 Sequência Luminosa, 🔤 Adivinhe a Palavra, 🔍 Ache o Alvo, 🦎 Muda a Regra, ➡️ Setas Espertas, 🚦 Sinal Verde, Sinal Vermelho, 🧤 Goleiro Ligeiro, ⚡ Nomeia Rápido e 📋 Monte o Time.
+- **Letras e palavras:** 🧺 Cestas de Palavras, 👏 Palmas das Sílabas, 🏭 Monta a Palavra, 🎵 Caça-Rimas, 🔎 Detetive da Escrita, 🪄 Palavra Relâmpago e 🕵️ Leitor Detetive.
+- **Números:** 🔵 Quantos Pontinhos?, 🚀 Conta Relâmpago, ✖️ Tabuada Turbo, 🧮 Probleminhas e 🔢 Placar da Partida.
+- **Jogos em dupla:** 🔴 Quatro em Linha e ⚪ Damas (regras simplificadas).
+
+Nos jogos de perguntas, o resultado (acertos e erros) entra no resumo do **📝 Registrar**. Vários jogos têm **⚙️ Opções** (nível, tabuada, tempo na tela, quantidade de figuras).
+
+Os jogos têm ilustrações próprias (rostinhos das emoções, a turma de bichinhos da memória) e o **Zelo**, mascote da Mentez, que conversa com a criança: comemora os acertos e incentiva quando ela erra. Os jogos novos já vêm com o Zelo; os mais antigos recebem em seguida.
+
+Cada jogo tem uma **📋 Ficha** com objetivo, como usar, o que observar e idade sugerida. No catálogo, filtre por idade (3–5, 6–8, 9–12).
+
+## Jogar na teleconsulta
+1. Entre na sala de vídeo da sessão (sala própria da Mentez).
+2. Na barra de baixo, clique em **Jogos** e escolha um jogo. Ele abre na tela da criança também, com os vídeos ao lado.
+3. Use **🔓 Criança joga / 🔒 Só eu mexo** para decidir se a criança pode mexer ou só olhar.
+4. **⚙️ Opções** muda o jogo (baralho, número de cartas, ritmo da respiração, palavra secreta). **↺ Recomeçar** reinicia a partida.
+5. **← Jogos** volta ao catálogo e fecha o jogo na tela da criança. **✕ Fechar** esconde os jogos.
+
+A criança não precisa fazer nada além de entrar na sala pelo link de sempre. As jogadas vão direto entre os aparelhos, como o vídeo.
+
+## Jogar com Meet ou Zoom
+Quando a sessão on-line é pelo Google Meet, Zoom ou outro link, o vídeo fica na chamada e o jogo abre numa página da Mentez ao lado.
+1. Abra os jogos da sessão: na **Agenda** (botão **🎲 Jogos** na sessão), na tela da sessão (**🎲 Jogos pelo Meet/Zoom**) ou em [Jogos](/jogos), no quadro **Sessões de hoje pelo Meet ou Zoom**.
+2. Clique em **Copiar link** e cole no chat do Meet ou do Zoom (ou use **Enviar no WhatsApp**).
+3. A criança abre o link no navegador. Quando ela entrar, aparece **Criança conectada ✓**.
+4. Escolha o jogo: ele aparece na página da criança. Trava, opções, ficha e registro funcionam como na sala da Mentez.
+
+Dicas:
+- No computador, a criança deixa a chamada numa janela e o jogo em outra.
+- No celular, trocar entre o app do Meet/Zoom e o navegador é desconfortável: se possível, use um segundo aparelho (tablet ou celular do responsável) para o jogo.
+- O link vale só para aquela sessão, de 1 hora antes até 2 horas depois do fim. Se a criança recarregar a página, o jogo volta de onde parou.
+
+## Jogar no consultório
+1. Abra [Jogos](/jogos) → **Consultório**.
+2. Escolha o paciente no alto (as sessões de hoje aparecem primeiro).
+3. Escolha o jogo. Nos jogos em dupla, cada um joga na sua vez na mesma tela.
+4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
+
+Da tela da sessão do paciente, o link **Abrir os Jogos** já abre com o paciente e a sessão escolhidos.
+
+## Registrar o jogo na sessão
+1. Dentro do jogo, clique em **📝 Registrar**.
+2. O sistema sugere um resumo (por exemplo, as emoções e intensidades do termômetro, ou o placar da partida). Edite se quiser e clique em **Salvar na sessão**.
+3. Na tela da sessão do paciente aparece o quadro **Jogos nesta sessão**. Clique em **Inserir no registro** para colocar o resumo no texto da evolução.
+
+Os jogos registrados também aparecem no **prontuário** do paciente (aba Prontuário), na linha do tempo, num cartão **🎲 Jogos** por dia, com cada jogo, horário, se foi no consultório ou on-line e o resumo.
+
+O registro é cifrado e só quem jogou vê. Para apagar, use **Apagar** no quadro da sessão.
+
+## Ligar ou desligar
+Em [Configurações → Jogos](/configuracoes/jogos). Desligada, some o menu e o botão **Jogos** da sala de vídeo.

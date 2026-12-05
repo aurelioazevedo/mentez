@@ -75,7 +75,7 @@ const NAV = [
   ['/marketing', 'Marketing', 'marketing', ['agenda']],
   ['/pacientes', 'Pacientes', 'pacientes', ['cadastro']],
   ['/exercicios', 'Exercícios', 'exercicios', ['prontuario'], 'exercicios'],
-  ['/brinquedoteca', 'Brinquedoteca', 'brinquedoteca', ['prontuario'], 'brinquedoteca'],
+  ['/jogos', 'Jogos', 'brinquedoteca', ['prontuario'], 'brinquedoteca'],
   ['/financeiro', 'Financeiro', 'financeiro', ['financeiro', 'meufin']],
   ['/relatorios', 'Relatórios', 'relatorios', ['financeiro', 'meufin']],
   ['/locacao', 'Locação', 'locacao', ['agenda'], 'locacao'],

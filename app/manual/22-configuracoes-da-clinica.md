@@ -26,8 +26,8 @@ Tudo fica na **engrenagem** do topo ([Configurações](/configuracoes)), com a s
 ## Importar dados
 [Abrir](/configuracoes/importar): pacientes e profissionais de outro sistema por planilha (Excel ou CSV), com prévia e sem duplicar cadastros. Veja [Importar pacientes e profissionais](/ajuda/importar-dados).
 
-## Brinquedoteca
-[Abrir](/configuracoes/brinquedoteca): jogos terapêuticos para crianças na teleconsulta e no consultório. Vem ligada; desligada, some o menu **Brinquedoteca** e o botão **Jogos** da sala. Veja [Brinquedoteca](/ajuda/brinquedoteca).
+## Jogos
+[Abrir](/configuracoes/jogos): jogos terapêuticos para crianças na teleconsulta e no consultório. Vem ligado; desligado, some o menu **Jogos** e o botão **Jogos** da sala. Veja [Jogos](/ajuda/jogos).
 
 ## Locação de espaços
 [Abrir](/configuracoes/locacao): aluguel de consultórios e salas por hora, período, diária ou plano mensal, integrado ao financeiro. Depois de ligado, aparece o menu **Locação**.

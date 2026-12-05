@@ -101,6 +101,7 @@ ajuda.get('/primeiros-passos', async (req, res) => {
     ${a ? html`<article class="card kb-art">${raw(Manual.render(a))}</article>` : ''}` }));
 });
 
+ajuda.get('/brinquedoteca', (req, res) => res.redirect(301, '/ajuda/jogos')); // nome antigo
 ajuda.get('/:slug', (req, res, next) => {
   const a = Manual.bySlug(String(req.params.slug));
   if (!a) return next();

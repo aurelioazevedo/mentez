@@ -91,18 +91,18 @@ export async function currentAppt(pid, apptId) {
 async function playBlock(req, p, a) {
   if (!FEATURES.brinquedoteca) return '';
   const logs = await Play.forSession(req.user.id, p.id, a?.id || null).catch(() => []);
-  const href = `/brinquedoteca?p=${p.id}${a ? `&a=${a.id}` : ''}`;
+  const href = `/jogos?p=${p.id}${a ? `&a=${a.id}` : ''}`;
   // sessão on-line pelo Meet, Zoom ou outro link: os jogos abrem numa página à parte, com link para a criança
   const ext = a && a.modality === 'online' && !(a.tele_used === 'propria' || /\/tc\//.test(a.meeting_link || ''));
-  const links = html`${ext ? html`<a class="btn sm" href="/brinquedoteca/online/${a.id}">🎲 Jogos pelo Meet/Zoom</a> ` : ''}<a class="btn ghost sm" href="${href}">Abrir a Brinquedoteca</a>`;
+  const links = html`${ext ? html`<a class="btn sm" href="/jogos/online/${a.id}">🎲 Jogos pelo Meet/Zoom</a> ` : ''}<a class="btn ghost sm" href="${href}">Abrir os Jogos</a>`;
   if (!logs.length) {
-    return ext ? html`<p class="bq-ses-link muted small">🧸 Sessão pelo Meet ou Zoom: <a href="/brinquedoteca/online/${a.id}">abrir os jogos e enviar o link para a criança</a>.</p>`
-      : html`<p class="bq-ses-link muted small">🧸 <a href="${href}">Abrir a Brinquedoteca</a> para jogar com a criança no consultório${a?.modality === 'online' ? ' (na teleconsulta, use o botão “Jogos” da sala)' : ''}.</p>`;
+    return ext ? html`<p class="bq-ses-link muted small">🎲 Sessão pelo Meet ou Zoom: <a href="/jogos/online/${a.id}">abrir os jogos e enviar o link para a criança</a>.</p>`
+      : html`<p class="bq-ses-link muted small">🎲 <a href="${href}">Abrir os Jogos</a> para jogar com a criança no consultório${a?.modality === 'online' ? ' (na teleconsulta, use o botão “Jogos” da sala)' : ''}.</p>`;
   }
-  return html`<section class="card bq-ses"><header><h2>🧸 Brinquedoteca nesta sessão</h2><span>${links}</span></header>
+  return html`<section class="card bq-ses"><header><h2>🎲 Jogos nesta sessão</h2><span>${links}</span></header>
     <ul>${logs.map((l) => html`<li><div><b>${l.g.emoji} ${l.g.title}</b> <small class="muted">${hm(l.created_at)} · ${l.mode === 'presencial' ? 'consultório' : 'on-line'}</small><p>${l.summary}</p></div>
       <div class="bq-ses-a"><button type="button" class="btn ghost sm" data-bq-insert="${l.summary}">Inserir no registro</button>
-      <form method="post" action="/brinquedoteca/registro/${l.id}/apagar" data-confirm="Apagar este registro do jogo?"><input type="hidden" name="back" value="/pacientes/${p.id}/sessao${a ? `?a=${a.id}` : ''}"><button class="btn ghost sm danger" title="Apagar">Apagar</button></form></div></li>`)}</ul></section>`;
+      <form method="post" action="/jogos/registro/${l.id}/apagar" data-confirm="Apagar este registro do jogo?"><input type="hidden" name="back" value="/pacientes/${p.id}/sessao${a ? `?a=${a.id}` : ''}"><button class="btn ghost sm danger" title="Apagar">Apagar</button></form></div></li>`)}</ul></section>`;
 }
 export async function sessionPage(req, p, { apptId, auto, fim }) {
   const a = await currentAppt(p.id, apptId);
@@ -156,7 +156,7 @@ export async function timeline(req, p) {
       <article class="ptl-card">
         <header class="ptl-h">
           <time class="ptl-date" datetime="${d}"><b>${brDate(d).slice(0, 5)}</b><small>${weekday(d)}</small></time>
-          <div class="ptl-meta"><span class="ptl-type">🧸 Brinquedoteca</span><span class="badge b-agendada">${logs.length} ${logs.length === 1 ? 'jogo' : 'jogos'}</span></div>
+          <div class="ptl-meta"><span class="ptl-type">🎲 Jogos</span><span class="badge b-agendada">${logs.length} ${logs.length === 1 ? 'jogo' : 'jogos'}</span></div>
         </header>
         <ul class="ptl-play">${logs.slice().reverse().map((l) => html`<li><b>${l.g.emoji} ${l.g.title}</b> <small class="muted">${String(l.created_at).slice(11, 16)} · ${l.mode === 'presencial' ? 'consultório' : 'on-line'}</small><p class="pre">${l.summary}</p></li>`)}</ul>
       </article></li>`;
