@@ -1317,6 +1317,13 @@ function demandFrom(text) {
   const m = /^\s*demanda[^:\n]*:[ \t]*([\s\S]*?)(?=\n\s*[A-ZÀ-Úa-zà-ú][^:\n]{2,60}:|(?![\s\S]))/im.exec(String(text || ''));
   return m ? m[1].trim() : '';
 }
+// Brinquedoteca na tela da sessão: “Inserir no registro” coloca o resumo do jogo no fim do texto da evolução
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bq-insert]'); if (!b) return;
+  const form = document.querySelector('.ses-wrap form [data-rte]')?.closest('form') || document.querySelector('[data-rte]')?.closest('form');
+  if (!form?.recEditor) return;
+  form.recEditor.append(b.dataset.bqInsert); b.textContent = 'Inserido ✓'; b.disabled = true;
+});
 function initRecordForm() {
   // Editor (contenteditable) → campo escondido, e API para a IA colocar texto
   document.querySelectorAll('[data-rte]').forEach((box) => {
@@ -1340,6 +1347,7 @@ function initRecordForm() {
       form.recEditor = {
         get text() { return area.innerText || ''; },
         setText(t) { area.innerHTML = fromText(t); sync(); },
+        append(t) { area.innerHTML = (area.textContent.trim() ? `${area.innerHTML}<div><br></div>` : '') + fromText(t); sync(); form.dispatchEvent(new Event('input', { bubbles: true })); },
       };
       form.addEventListener('submit', sync);
     }

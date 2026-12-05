@@ -256,8 +256,9 @@ export async function signal(id, fromRole, msg) {
     await put(id, 'pac', { type: 'peer-joined', role: 'pro' }); Live.emit('agenda'); refreshCache();
     return true;
   }
-  if (!['offer', 'answer', 'ice', 'bye', 'state', 'chat'].includes(msg?.type)) return false;
-  const clean = { type: msg.type, from: fromRole, sdp: msg.sdp, candidate: msg.candidate, state: msg.state, text: msg.type === 'chat' ? String(msg.text || '').slice(0, 1000) : undefined, mid: msg.type === 'chat' ? String(msg.mid || '').slice(0, 20) : undefined };
+  if (!['offer', 'answer', 'ice', 'bye', 'state', 'chat', 'game'].includes(msg?.type)) return false;
+  const clean = { type: msg.type, from: fromRole, sdp: msg.sdp, candidate: msg.candidate, state: msg.state, text: msg.type === 'chat' ? String(msg.text || '').slice(0, 1000) : undefined, mid: msg.type === 'chat' ? String(msg.mid || '').slice(0, 20) : undefined,
+    g: msg.type === 'game' && msg.g && typeof msg.g === 'object' ? msg.g : undefined }; // jogo da Brinquedoteca (quando o canal direto falha)
   if (JSON.stringify(clean).length > 100e3) return false;
   if (msg.type === 'bye' && fromRole === 'pro') await q('UPDATE tele_rooms SET admitted = 0 WHERE appt_id = ?', [id]);
   await put(id, to, clean);

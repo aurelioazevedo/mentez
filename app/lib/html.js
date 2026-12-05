@@ -37,6 +37,7 @@ const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   pacientes: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.1 4.7 1.8 5.5 5.4"/>',
+  brinquedoteca: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".7"/><circle cx="17.5" cy="13.8" r=".7"/>',
   exercicios: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/>',
   financeiro: '<rect x="2.5" y="6" width="19" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5v.01M18 15.5v.01"/>',
   relatorios: '<path d="M4 20V4"/><path d="M4 20h16"/><rect x="7.5" y="12" width="3" height="5" rx="1"/><rect x="12.5" y="8" width="3" height="9" rx="1"/><rect x="17.5" y="10.5" width="2.5" height="6.5" rx="1"/>',
@@ -65,7 +66,7 @@ export const icon = (n) => raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${IC
 // Módulos ligáveis do menu (um conjunto por clínica)
 // Assistente de ajuda ligado no Painel da Mentez (atualizado pelo servidor a cada minuto)
 export const HELPBOT = { on: false };
-export const FEATURES = Tenancy.scoped({ locacao: false, exercicios: !Tenancy.multi() });
+export const FEATURES = Tenancy.scoped({ locacao: false, exercicios: !Tenancy.multi(), brinquedoteca: true });
 const NAV = [
   ['/', 'Início', 'home', ['agenda', 'cadastro']],
   ['/agenda', 'Agenda', 'agenda', ['agenda']],
@@ -74,6 +75,7 @@ const NAV = [
   ['/marketing', 'Marketing', 'marketing', ['agenda']],
   ['/pacientes', 'Pacientes', 'pacientes', ['cadastro']],
   ['/exercicios', 'Exercícios', 'exercicios', ['prontuario'], 'exercicios'],
+  ['/brinquedoteca', 'Brinquedoteca', 'brinquedoteca', ['prontuario'], 'brinquedoteca'],
   ['/financeiro', 'Financeiro', 'financeiro', ['financeiro', 'meufin']],
   ['/relatorios', 'Relatórios', 'relatorios', ['financeiro', 'meufin']],
   ['/locacao', 'Locação', 'locacao', ['agenda'], 'locacao'],

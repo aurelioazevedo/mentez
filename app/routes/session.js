@@ -9,6 +9,8 @@ import * as RT from '../lib/richtext.js';
 import * as Rec from '../lib/records.js';
 import * as Tele from '../lib/tele.js';
 import { panel as sessionAiPanel } from './sessionai.js';
+import { FEATURES } from '../lib/html.js';
+import * as Play from '../lib/play.js';
 
 const nm = (p) => p.social_name || p.name;
 const hm = (dt) => (dt ? String(dt).slice(11, 16) : '');
@@ -85,6 +87,17 @@ export async function currentAppt(pid, apptId) {
 }
 
 // ---------- página da sessão ----------
+// Brinquedoteca: jogos registrados nesta sessão (ou hoje), para colocar no texto da evolução
+async function playBlock(req, p, a) {
+  if (!FEATURES.brinquedoteca) return '';
+  const logs = await Play.forSession(req.user.id, p.id, a?.id || null).catch(() => []);
+  const href = `/brinquedoteca?p=${p.id}${a ? `&a=${a.id}` : ''}`;
+  if (!logs.length) return html`<p class="bq-ses-link muted small">🧸 <a href="${href}">Abrir a Brinquedoteca</a> para jogar com a criança no consultório${a?.modality === 'online' ? ' (na teleconsulta, use o botão “Jogos” da sala)' : ''}.</p>`;
+  return html`<section class="card bq-ses"><header><h2>🧸 Brinquedoteca nesta sessão</h2><a class="btn ghost sm" href="${href}">Abrir a Brinquedoteca</a></header>
+    <ul>${logs.map((l) => html`<li><div><b>${l.g.emoji} ${l.g.title}</b> <small class="muted">${hm(l.created_at)} · ${l.mode === 'presencial' ? 'consultório' : 'teleconsulta'}</small><p>${l.summary}</p></div>
+      <div class="bq-ses-a"><button type="button" class="btn ghost sm" data-bq-insert="${l.summary}">Inserir no registro</button>
+      <form method="post" action="/brinquedoteca/registro/${l.id}/apagar" data-confirm="Apagar este registro do jogo?"><input type="hidden" name="back" value="/pacientes/${p.id}/sessao${a ? `?a=${a.id}` : ''}"><button class="btn ghost sm danger" title="Apagar">Apagar</button></form></div></li>`)}</ul></section>`;
+}
 export async function sessionPage(req, p, { apptId, auto, fim }) {
   const a = await currentAppt(p.id, apptId);
   const draft = await Rec.draftOf(req.user.id, p.id);
@@ -103,6 +116,7 @@ export async function sessionPage(req, p, { apptId, auto, fim }) {
     </div></header>
   <div class="ses-wrap" data-ses="${p.id}" data-ses-appt="${a?.id || ''}" data-ses-fim="${fim && a ? '1' : ''}">
     ${await sessionAiPanel(req, p, { auto, appt: a?.id })}
+    ${await playBlock(req, p, a)}
     ${recordForm({ action: `/pacientes/${p.id}/registros`, rec, apptId: a?.id, saiRec: draft?.sai_rec || '', draftUrl: `/pacientes/${p.id}/rascunho` })}
   </div>
   <dialog class="ask-dlg" data-pay-dlg aria-labelledby="pay-t"><form method="dialog" class="ask-box" data-pay-form>

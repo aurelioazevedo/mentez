@@ -7,7 +7,7 @@ import { can } from '../lib/perm.js';
 import * as Manual from '../lib/manual.js';
 import * as Brand from '../lib/brand.js';
 
-const ICONS = { rocket: 'ajuda', home: 'home', calendar: 'agenda', 'calendar-plus': 'agenda', clock: 'escala', users: 'pacientes', 'file-text': 'termos', 'file-check': 'termos', video: 'recepcao', message: 'crm', bot: 'ajuda', tv: 'recepcao', kanban: 'crm', megaphone: 'marketing', globe: 'marketing', heart: 'marketing', wallet: 'financeiro', shield: 'termos', chart: 'relatorios', clipboard: 'exercicios', smartphone: 'conta', 'user-cog': 'usuarios', settings: 'config', lock: 'conta', 'life-buoy': 'ajuda', user: 'conta' };
+const ICONS = { rocket: 'ajuda', home: 'home', calendar: 'agenda', 'calendar-plus': 'agenda', clock: 'escala', users: 'pacientes', 'file-text': 'termos', 'file-check': 'termos', video: 'recepcao', message: 'crm', bot: 'ajuda', tv: 'recepcao', kanban: 'crm', megaphone: 'marketing', globe: 'marketing', heart: 'marketing', wallet: 'financeiro', shield: 'termos', chart: 'relatorios', clipboard: 'exercicios', smartphone: 'conta', 'user-cog': 'usuarios', settings: 'config', lock: 'conta', 'life-buoy': 'ajuda', user: 'conta', toy: 'brinquedoteca' };
 const ic = (a) => icon(ICONS[a.icon] || 'ajuda');
 const brDate = (ymd) => (/^\d{4}-\d{2}-\d{2}$/.test(ymd) ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}` : '');
 

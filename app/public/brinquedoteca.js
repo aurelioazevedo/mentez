@@ -1,0 +1,608 @@
+// Brinquedoteca: jogos terapêuticos para crianças.
+// Modos: "pro" (terapeuta na teleconsulta: quem manda no estado do jogo), "pac" (criança na teleconsulta: envia as
+// jogadas e recebe o estado) e "local" (consultório ou estudo: as duas pessoas na mesma tela).
+// Cada jogo é um "redutor": recebe o estado e uma jogada e devolve o estado novo. O sorteio acontece só do lado da
+// terapeuta (prepare), então as duas telas chegam sempre ao mesmo resultado.
+(() => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rnd = (n) => Math.floor(Math.random() * n);
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const other = (p) => (p === 'T' ? 'C' : 'T');
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const A = (o) => esc(JSON.stringify(o));
+  const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+
+  const EMO = [['feliz', 'Feliz', '😊', '#FDE68A'], ['triste', 'Triste', '😢', '#BFDBFE'], ['bravo', 'Bravo', '😠', '#FECACA'], ['medo', 'Com medo', '😨', '#DDD6FE'],
+    ['calmo', 'Calmo', '😌', '#BBF7D0'], ['ansioso', 'Ansioso', '😰', '#C7D2FE'], ['envergonhado', 'Envergonhado', '😳', '#FBCFE8'], ['surpreso', 'Surpreso', '😲', '#FED7AA'],
+    ['cansado', 'Cansado', '😴', '#E5E7EB'], ['nojo', 'Com nojo', '🤢', '#D9F99D']];
+  const emo = Object.fromEntries(EMO.map(([k, l, e, c]) => [k, { k, l, e, c }]));
+  const LVL = ['um pouquinho', 'pouco', 'médio', 'forte', 'muito forte'];
+
+  const G = {};
+
+  // ---------- Termômetro das Emoções ----------
+  G.termometro = {
+    init: () => ({ emo: null, lvl: 0, regs: [] }),
+    reduce(st, a, by) {
+      const s = clone(st);
+      if (a.t === 'emo' && emo[a.k]) s.emo = a.k;
+      else if (a.t === 'lvl' && a.n >= 1 && a.n <= 5) s.lvl = a.n;
+      else if (a.t === 'ok' && s.emo && s.lvl) { s.regs.push({ emo: s.emo, lvl: s.lvl, by }); s.emo = null; s.lvl = 0; }
+      else if (a.t === 'undo' && s.regs.length) s.regs.pop();
+      else return null;
+      return s;
+    },
+    view(st) {
+      return `<p class="bq-q">Como você está se sentindo agora?</p>
+        <div class="bq-emos">${EMO.map(([k, l, e, c]) => `<button type="button" class="bq-emo${st.emo === k ? ' on' : ''}" style="--c:${c}" data-a="${A({ t: 'emo', k })}"><span>${e}</span>${l}</button>`).join('')}</div>
+        <div class="bq-thermo-wrap"><p class="bq-q sm">Quanto?</p><div class="bq-thermo">${[5, 4, 3, 2, 1].map((n) => `<button type="button" class="bq-lv${st.lvl >= n ? ' on' : ''}" data-n="${n}" data-a="${A({ t: 'lvl', n })}"><b>${n}</b> ${LVL[n - 1]}</button>`).join('')}<i class="bq-bulb${st.lvl ? ' on' : ''}"></i></div></div>
+        <p class="bq-row"><button type="button" class="bq-btn" data-a="${A({ t: 'ok' })}" ${st.emo && st.lvl ? '' : 'disabled'}>Pronto ✓</button></p>
+        ${st.regs.length ? `<p class="bq-chips">${st.regs.map((r, i) => `<span class="bq-chip">${i ? '→ ' : ''}${emo[r.emo].e} ${emo[r.emo].l} · ${r.lvl}/5</span>`).join('')} <button type="button" class="bq-link" data-a="${A({ t: 'undo' })}">desfazer</button></p>` : ''}`;
+    },
+    summary: (st) => (st.regs.length ? `Termômetro das Emoções: ${st.regs.map((r) => `${emo[r.emo].l} (${r.lvl}/5 — ${LVL[r.lvl - 1]})`).join(' → ')}.` : ''),
+  };
+
+  // ---------- Roleta das Emoções ----------
+  const WHEEL = ['feliz', 'triste', 'bravo', 'medo', 'calmo', 'ansioso', 'envergonhado', 'surpreso'];
+  const wheelSvg = (rot, anim) => {
+    const n = WHEEL.length; const sz = 360 / n; const P = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [110 + r * Math.cos(a), 110 + r * Math.sin(a)]; };
+    const segs = WHEEL.map((k, i) => { const [x0, y0] = P(i * sz, 100); const [x1, y1] = P((i + 1) * sz, 100); const [tx, ty] = P(i * sz + sz / 2, 66);
+      return `<path d="M110 110 L${x0} ${y0} A100 100 0 0 1 ${x1} ${y1}Z" fill="${emo[k].c}" stroke="#fff" stroke-width="2"/><text x="${tx}" y="${ty}" font-size="26" text-anchor="middle" dominant-baseline="central">${emo[k].e}</text>`; }).join('');
+    return `<svg class="bq-wheel" viewBox="0 0 220 220" style="transform:rotate(${rot}deg);${anim ? '' : 'transition:none'}" data-wheel>${segs}<circle cx="110" cy="110" r="14" fill="#fff" stroke="#e5e7eb"/></svg>`;
+  };
+  G.roleta = {
+    init: () => ({ rot: 0, res: null, hist: [] }),
+    prepare: (st, a) => (a.t === 'spin' ? { t: 'spin', i: rnd(WHEEL.length), x: 3 + rnd(3) } : a),
+    reduce(st, a, by) {
+      if (a.t !== 'spin') return null;
+      const s = clone(st); const sz = 360 / WHEEL.length; const target = (360 - (a.i * sz + sz / 2)) % 360;
+      s.rot = st.rot + a.x * 360 + ((target - (st.rot % 360)) + 360) % 360; s.res = a.i; s.hist.push({ k: WHEEL[a.i], by }); s.spinAt = (st.spinAt || 0) + 1;
+      return s;
+    },
+    view(st) {
+      const r = st.res != null ? emo[WHEEL[st.res]] : null;
+      return `<div class="bq-wheel-box"><span class="bq-pointer">▼</span>${wheelSvg(st.rot, false)}</div>
+        <p class="bq-row"><button type="button" class="bq-btn" data-a="${A({ t: 'spin' })}">Girar a roleta 🎡</button></p>
+        <p class="bq-res" data-res>${r ? `${r.e} <b>${r.l}</b><br><span>Conte uma vez em que você se sentiu ${r.l.toLowerCase()}. O que aconteceu? O que o seu corpo sentiu?</span>` : 'Gire e descubra a emoção!'}</p>`;
+    },
+    patch(root, st, a) {
+      if (a.t !== 'spin') return false;
+      const svg = root.querySelector('[data-wheel]'); const res = root.querySelector('[data-res]'); if (!svg) return false;
+      svg.style.transition = ''; svg.style.transform = `rotate(${st.rot}deg)`;
+      if (res) res.innerHTML = 'Girando…';
+      const r = emo[WHEEL[st.res]]; const n = st.spinAt;
+      setTimeout(() => { if (res && st.spinAt === n) res.innerHTML = `${r.e} <b>${r.l}</b><br><span>Conte uma vez em que você se sentiu ${r.l.toLowerCase()}. O que aconteceu? O que o seu corpo sentiu?</span>`; }, 3100);
+      return true;
+    },
+    summary: (st) => (st.hist.length ? `Roleta das Emoções: ${st.hist.length} rodada(s) — ${st.hist.map((h) => emo[h.k].l).join(', ')}.` : ''),
+  };
+
+  // ---------- Cartas de Perguntas ----------
+  const DECKS = {
+    quebragelo: ['Qual é a sua comida preferida?', 'Se você tivesse um superpoder, qual seria?', 'Qual bicho você seria? Por quê?', 'O que você mais gosta de fazer no fim de semana?', 'Qual é o seu desenho ou filme favorito?', 'Se pudesse viajar para qualquer lugar, para onde iria?', 'O que te faz dar muita risada?', 'Qual brincadeira você inventaria?', 'Qual é a melhor parte do seu dia?', 'O que você queria aprender a fazer?', 'Qual é o seu lugar preferido da casa?', 'Se você mandasse no mundo por um dia, o que faria?'],
+    escola: ['O que você mais gosta na escola?', 'Qual matéria é a mais difícil? Por quê?', 'Com quem você brinca no recreio?', 'Conte uma coisa legal que aconteceu na escola.', 'Teve algo chato na escola esta semana?', 'Como é a sua professora ou o seu professor?', 'O que você faz quando não entende alguma coisa na aula?', 'Se você pudesse mudar uma coisa na escola, o que seria?', 'Como você se sente antes de uma prova?', 'Quem te ajuda com a lição de casa?'],
+    familia: ['Quem mora na sua casa?', 'O que vocês gostam de fazer juntos?', 'Com quem você conversa quando está triste?', 'Qual é uma regra da sua casa?', 'O que deixa a sua família feliz?', 'Conte uma lembrança boa com a sua família.', 'O que acontece quando alguém fica bravo em casa?', 'Se você pudesse pedir uma coisa para a sua família, o que seria?', 'Quem te dá carinho? Como?', 'Como é a hora de dormir na sua casa?'],
+    amigos: ['Quem é o seu melhor amigo ou amiga?', 'O que faz alguém ser um bom amigo?', 'Já brigou com um amigo? Como resolveram?', 'Como você faz um amigo novo?', 'O que você faz quando alguém fica de fora da brincadeira?', 'Já se sentiu sozinho no meio de outras crianças?', 'Qual é a brincadeira preferida com os amigos?', 'O que você faz quando alguém te provoca?', 'Como você mostra que gosta de alguém?', 'Já ajudou um amigo? Como?'],
+    sentimentos: ['O que te deixa muito feliz?', 'O que te deixa com medo?', 'O que você faz quando fica com raiva?', 'Onde no corpo você sente a tristeza?', 'Quem você procura quando está preocupado?', 'O que te acalma quando você está nervoso?', 'Conte uma vez em que você sentiu orgulho de si.', 'Qual emoção é a mais difícil de sentir?', 'O que você gostaria que as pessoas soubessem sobre você?', 'Do que você sente saudade?'],
+  };
+  const DECK_L = { quebragelo: 'Quebra-gelo', escola: 'Escola', familia: 'Família', amigos: 'Amigos', sentimentos: 'Sentimentos', proprio: 'Minhas perguntas' };
+  G.perguntas = {
+    turn: true,
+    options: [{ k: 'deck', label: 'Baralho', type: 'select', choices: Object.entries(DECK_L), def: 'quebragelo' },
+      { k: 'mine', label: 'Minhas perguntas (uma por linha, para o baralho “Minhas perguntas”)', type: 'textarea' }],
+    init(o) {
+      const deck = DECK_L[o.deck] ? o.deck : 'quebragelo';
+      let list = deck === 'proprio' ? String(o.mine || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 60) : DECKS[deck];
+      if (!list.length) list = DECKS.quebragelo;
+      return { deck, list, order: shuffle(list.map((_, i) => i)), pos: 0, cur: null, turn: 'C', drawn: [] };
+    },
+    reduce(st, a, by) {
+      if (a.t !== 'draw' || by !== st.turn || st.pos >= st.order.length) return null;
+      const s = clone(st); s.cur = { q: s.list[s.order[s.pos]], by }; s.pos++; s.drawn.push(s.cur); s.turn = other(by);
+      return s;
+    },
+    view(st, ctx) {
+      const left = st.order.length - st.pos;
+      return `<div class="bq-card-q${st.cur ? ' up' : ''}">${st.cur ? `<small>Carta de ${ctx.who(st.cur.by)}</small><p>${esc(st.cur.q)}</p>` : '<p>❓</p><small>Vire a primeira carta</small>'}</div>
+        <p class="bq-row">${left ? `<button type="button" class="bq-btn" data-a="${A({ t: 'draw' })}">Virar carta (${ctx.who(st.turn)})</button>` : '<b>Acabaram as cartas! 🎉</b>'}</p>
+        <p class="bq-muted">${DECK_L[st.deck]} · ${left} carta(s) no monte</p>`;
+    },
+    summary: (st, ctx) => (st.drawn.length ? `Cartas de Perguntas (${DECK_L[st.deck]}): ${st.drawn.length} carta(s).\n${st.drawn.map((d) => `• ${d.q} (${ctx.who(d.by)})`).join('\n')}` : ''),
+  };
+
+  // ---------- Caixa das Preocupações ----------
+  G.preocupacoes = {
+    init: () => ({ items: [], boxed: false, nid: 1 }),
+    reduce(st, a) {
+      const s = clone(st);
+      if (a.t === 'add') { const t = String(a.text || '').trim().slice(0, 140); if (!t || s.items.length >= 20 || s.boxed) return null; s.items.push({ id: s.nid++, text: t, cat: null }); }
+      else if (a.t === 'cat') { const it = s.items.find((x) => x.id === a.id); if (!it || !['posso', 'nao'].includes(a.c)) return null; it.cat = a.c; }
+      else if (a.t === 'del') s.items = s.items.filter((x) => x.id !== a.id);
+      else if (a.t === 'box' && s.items.length) s.boxed = true;
+      else if (a.t === 'open') s.boxed = false;
+      else return null;
+      return s;
+    },
+    view(st) {
+      if (st.boxed) return `<div class="bq-box closed"><span>📦</span><p><b>${st.items.length} preocupação(ões) guardada(s).</b><br>Elas ficam aqui dentro. Quando precisar, a gente abre a caixa e conversa sobre elas.</p></div>
+        <p class="bq-row"><button type="button" class="bq-btn ghost" data-a="${A({ t: 'open' })}">Abrir a caixa</button></p>`;
+      const note = (x) => `<li class="bq-note"><span>${esc(x.text)}</span>${x.cat ? '' : `<span class="bq-note-a"><button type="button" data-a="${A({ t: 'cat', id: x.id, c: 'posso' })}">💪 Posso fazer algo</button><button type="button" data-a="${A({ t: 'cat', id: x.id, c: 'nao' })}">🍃 Não depende de mim</button></span>`}<button type="button" class="bq-x" title="Tirar" data-a="${A({ t: 'del', id: x.id })}">×</button></li>`;
+      const col = (c, t) => `<div class="bq-col"><h4>${t}</h4><ul>${st.items.filter((x) => x.cat === c).map(note).join('') || '<li class="bq-muted">—</li>'}</ul></div>`;
+      return `<form class="bq-add" data-af="${A({ t: 'add' })}"><input name="text" maxlength="140" placeholder="Escreva uma preocupação" autocomplete="off" data-keep><button class="bq-btn">Colocar</button></form>
+        <ul class="bq-notes">${st.items.filter((x) => !x.cat).map(note).join('')}</ul>
+        <div class="bq-cols">${col('posso', '💪 Posso fazer algo')}${col('nao', '🍃 Não depende de mim')}</div>
+        <p class="bq-row"><button type="button" class="bq-btn" data-a="${A({ t: 'box' })}" ${st.items.length ? '' : 'disabled'}>Guardar tudo na caixa 📦</button></p>`;
+    },
+    summary(st) {
+      if (!st.items.length) return '';
+      const of = (c) => st.items.filter((x) => x.cat === c).map((x) => x.text);
+      return ['Caixa das Preocupações:', of('posso').length ? `• Posso fazer algo: ${of('posso').join('; ')}` : '', of('nao').length ? `• Não depende de mim: ${of('nao').join('; ')}` : '', of(null).length ? `• Sem separar: ${of(null).join('; ')}` : ''].filter(Boolean).join('\n');
+    },
+  };
+
+  // ---------- Respiração do Balão ----------
+  const RITMO = { lento: [4, 2, 6], medio: [4, 2, 4], curto: [3, 1, 3] };
+  const RITMO_L = { lento: 'Lento (4-2-6)', medio: 'Médio (4-2-4)', curto: 'Curto (3-1-3)' };
+  const seenRun = { id: 0, t0: 0 };
+  G.balao = {
+    options: [{ k: 'cycles', label: 'Ciclos', type: 'select', choices: [['3', '3 ciclos'], ['5', '5 ciclos'], ['8', '8 ciclos']], def: '3' },
+      { k: 'ritmo', label: 'Ritmo (inspirar-segurar-soltar, em segundos)', type: 'select', choices: Object.entries(RITMO_L), def: 'medio' }],
+    init: (o) => ({ cycles: [3, 5, 8].includes(Number(o.cycles)) ? Number(o.cycles) : 3, ritmo: RITMO[o.ritmo] ? o.ritmo : 'medio', run: 0, done: 0 }),
+    prepare: (st, a) => (a.t === 'start' ? { t: 'start', run: Date.now() } : a),
+    reduce(st, a) {
+      const s = clone(st);
+      if (a.t === 'start' && !s.run) s.run = a.run;
+      else if (a.t === 'stop' && s.run) s.run = 0;
+      else if (a.t === 'end' && s.run && s.run === a.run) { s.done += s.cycles; s.run = 0; }
+      else return null;
+      return s;
+    },
+    view(st) {
+      return `<div class="bq-ball-box"><div class="bq-ball" data-ball>🎈</div></div>
+        <p class="bq-res" data-ball-t>${st.run ? 'Vamos lá…' : 'Siga o balão: quando ele enche, puxe o ar pelo nariz; quando esvazia, solte devagar pela boca.'}</p>
+        <p class="bq-row">${st.run ? `<button type="button" class="bq-btn ghost" data-a="${A({ t: 'stop' })}">Parar</button>` : `<button type="button" class="bq-btn" data-a="${A({ t: 'start' })}">Começar (${st.cycles} ciclos)</button>`}</p>
+        <p class="bq-muted">Ritmo ${RITMO_L[st.ritmo]}${st.done ? ` · ciclos feitos: ${st.done}` : ''}</p>`;
+    },
+    mount(root, st, ctx) {
+      if (!st.run) return;
+      if (seenRun.id !== st.run) { seenRun.id = st.run; seenRun.t0 = performance.now(); }
+      const [i, h, o] = RITMO[st.ritmo]; const per = i + h + o; const total = per * st.cycles;
+      const ball = root.querySelector('[data-ball]'); const tx = root.querySelector('[data-ball-t]'); const run = st.run;
+      const tick = () => {
+        if (!document.contains(ball) || seenRun.id !== run) return;
+        const t = (performance.now() - seenRun.t0) / 1000;
+        if (t >= total) { tx.textContent = 'Muito bem! Como o seu corpo está agora? 🌿'; ball.style.transform = 'scale(.8)'; if (ctx.auth) ctx.later('balao-end', 0, { t: 'end', run }); return; }
+        const c = Math.floor(t / per); const x = t - c * per; let sc; let msg;
+        if (x < i) { sc = 0.7 + 0.8 * (x / i); msg = `Encha o balão… puxe o ar pelo nariz (${Math.ceil(i - x)})`; }
+        else if (x < i + h) { sc = 1.5; msg = `Segure… (${Math.ceil(i + h - x)})`; }
+        else { sc = 1.5 - 0.8 * ((x - i - h) / o); msg = `Solte devagar pela boca… (${Math.ceil(per - x)})`; }
+        ball.style.transform = `scale(${sc.toFixed(3)})`; tx.textContent = `${msg} · ciclo ${c + 1} de ${st.cycles}`;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    summary: (st) => (st.done ? `Respiração do Balão: ${st.done} ciclo(s) de respiração, ritmo ${RITMO_L[st.ritmo].toLowerCase()}.` : ''),
+  };
+
+  // ---------- Jogo da Memória ----------
+  const BICHOS = ['🐶', '🐱', '🐼', '🦊', '🐸', '🐵', '🦁', '🐰', '🐨', '🐯', '🐷', '🐙'];
+  G.memoria = {
+    turn: true,
+    options: [{ k: 'pairs', label: 'Cartas', type: 'select', choices: [['4', '8 cartas'], ['6', '12 cartas'], ['8', '16 cartas']], def: '6' }],
+    init(o) { const n = [4, 6, 8].includes(Number(o.pairs)) ? Number(o.pairs) : 6; const pick = shuffle(BICHOS).slice(0, n); return { cards: shuffle([...pick, ...pick]), open: [], done: {}, turn: 'C', score: { T: 0, C: 0 }, moves: 0, wait: false }; },
+    reduce(st, a, by) {
+      const s = clone(st);
+      if (a.t === 'flip') {
+        if (by !== s.turn || s.wait || s.done[a.i] || s.open.includes(a.i) || a.i < 0 || a.i >= s.cards.length) return null;
+        s.open.push(a.i);
+        if (s.open.length === 2) {
+          s.moves++;
+          const [x, y] = s.open;
+          if (s.cards[x] === s.cards[y]) { s.done[x] = by; s.done[y] = by; s.score[by]++; s.open = []; } else s.wait = true;
+        }
+      } else if (a.t === 'hide' && s.wait) { s.open = []; s.wait = false; s.turn = other(s.turn); }
+      else return null;
+      return s;
+    },
+    view(st, ctx) {
+      const end = Object.keys(st.done).length === st.cards.length;
+      const cols = st.cards.length > 12 ? 4 : st.cards.length > 8 ? 4 : 4;
+      return `<div class="bq-mem" style="--cols:${cols}">${st.cards.map((e, i) => { const up = st.open.includes(i) || st.done[i];
+        return `<button type="button" class="bq-mc${up ? ' up' : ''}${st.done[i] ? ` ok by-${st.done[i]}` : ''}" data-a="${A({ t: 'flip', i })}" ${up ? 'disabled' : ''}>${up ? e : '❔'}</button>`; }).join('')}</div>
+        <p class="bq-score">🧒 ${esc(ctx.names.C)}: <b>${st.score.C}</b> · 🧑‍⚕️ ${esc(ctx.names.T)}: <b>${st.score.T}</b> · ${st.moves} jogada(s)</p>
+        ${end ? `<p class="bq-res">${st.score.C === st.score.T ? 'Empate! 🤝' : `${st.score.C > st.score.T ? '🧒 ' + esc(ctx.names.C) : '🧑‍⚕️ ' + esc(ctx.names.T)} achou mais pares! 🎉`}</p>` : ''}`;
+    },
+    mount(root, st, ctx) { if (ctx.auth && st.wait) ctx.later('mem-hide', 1100, { t: 'hide' }); },
+    summary(st, ctx) {
+      if (!st.moves) return '';
+      const end = Object.keys(st.done).length === st.cards.length;
+      return `Jogo da Memória (${st.cards.length} cartas): ${ctx.names.C} ${st.score.C} par(es), ${ctx.names.T} ${st.score.T} par(es), ${st.moves} jogada(s)${end ? '' : ' — partida não terminada'}.`;
+    },
+  };
+
+  // ---------- Sequência Luminosa ----------
+  const LUZ = [['●', '#ef4444'], ['■', '#3b82f6'], ['▲', '#22c55e'], ['★', '#eab308']];
+  const showing = { id: 0 };
+  G.sequencia = {
+    init: () => ({ seq: [], pos: 0, ph: 'idle', best: 0, show: 0, rounds: 0 }),
+    prepare: (st, a) => (a.t === 'start' || a.t === 'tap' ? { ...a, n: rnd(4), show: Date.now() } : a),
+    reduce(st, a) {
+      const s = clone(st);
+      if (a.t === 'start') { s.seq = [a.n]; s.pos = 0; s.ph = 'show'; s.show = a.show; s.rounds++; }
+      else if (a.t === 'input' && s.ph === 'show' && a.show === s.show) s.ph = 'input';
+      else if (a.t === 'tap' && s.ph === 'input') {
+        if (s.seq[s.pos] !== a.k) { s.ph = 'fail'; s.best = Math.max(s.best, s.seq.length - 1); s.miss = a.k; }
+        else { s.pos++; if (s.pos === s.seq.length) { s.best = Math.max(s.best, s.seq.length); s.seq.push(a.n); s.pos = 0; s.ph = 'show'; s.show = a.show; } }
+      } else return null;
+      return s;
+    },
+    view(st) {
+      const msg = st.ph === 'idle' ? 'Observe as formas que acendem e repita na mesma ordem.' : st.ph === 'show' ? 'Observe… 👀' : st.ph === 'input' ? `Sua vez! (${st.pos} de ${st.seq.length})` : `Ops! Você chegou a ${st.seq.length - 1}. Maior sequência: ${st.best} 🌟`;
+      return `<div class="bq-luz">${LUZ.map(([s, c], k) => `<button type="button" class="bq-lz" style="--c:${c}" data-k="${k}" data-a="${A({ t: 'tap', k })}" ${st.ph === 'input' ? '' : 'disabled'}>${s}</button>`).join('')}</div>
+        <p class="bq-res">${msg}</p>
+        <p class="bq-row">${st.ph === 'idle' || st.ph === 'fail' ? `<button type="button" class="bq-btn" data-a="${A({ t: 'start' })}">${st.ph === 'fail' ? 'Jogar de novo' : 'Começar'}</button>` : ''}</p>
+        <p class="bq-muted">Maior sequência: ${st.best}</p>`;
+    },
+    mount(root, st, ctx) {
+      if (st.ph !== 'show' || showing.id === st.show) return;
+      showing.id = st.show; const id = st.show; const seq = st.seq.slice();
+      const btn = (k) => root.querySelector(`.bq-lz[data-k="${k}"]`);
+      let i = 0;
+      const step = () => {
+        if (showing.id !== id) return;
+        if (i >= seq.length) { if (ctx.auth) ctx.later('seq-input', 150, { t: 'input', show: id }); return; }
+        const b = btn(seq[i]); b?.classList.add('lit'); setTimeout(() => { b?.classList.remove('lit'); i++; setTimeout(step, 220); }, 520);
+      };
+      setTimeout(step, 600);
+    },
+    patch(root, st, a) {
+      if (a.t !== 'tap') return false;
+      const b = root.querySelector(`.bq-lz[data-k="${a.k}"]`); if (b) { b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 220); }
+      return false;
+    },
+    summary: (st) => (st.rounds ? `Sequência Luminosa: maior sequência ${st.best} (${st.rounds} rodada(s)).` : ''),
+  };
+
+  // ---------- Desenhando Juntos ----------
+  const CORES = ['#111827', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#92400e'];
+  const pen = { c: '#111827', w: 6, erase: false };
+  G.desenho = {
+    init: () => ({ strokes: [], n: 0 }),
+    reduce(st, a, by) {
+      if (a.t === 's') {
+        const pts = Array.isArray(a.pts) ? a.pts.filter((v) => Number.isFinite(v)).slice(0, 400) : [];
+        if (pts.length < 2 || st.n + pts.length > 40000) return null;
+        let s = st.strokes.find((x) => x.id === a.id);
+        if (!s) { s = { id: String(a.id).slice(0, 40), by, c: CORES.includes(a.c) || a.c === '#ffffff' ? a.c : '#111827', w: Math.min(40, Math.max(2, Number(a.w) || 6)), pts: [] }; st.strokes.push(s); }
+        s.pts.push(...pts); st.n += pts.length; return st; // muda no lugar: o desenho pode ter muitos pontos
+      }
+      if (a.t === 'clear') return { strokes: [], n: 0 };
+      if (a.t === 'undo') { const s = clone(st); for (let i = s.strokes.length - 1; i >= 0; i--) if (s.strokes[i].by === by) { s.n -= s.strokes[i].pts.length; s.strokes.splice(i, 1); break; } return s; }
+      return null;
+    },
+    view(st, ctx) {
+      return `<div class="bq-tools">${CORES.map((c) => `<button type="button" class="bq-cor${!pen.erase && pen.c === c ? ' on' : ''}" style="--c:${c}" data-pen="${c}" title="Cor"></button>`).join('')}
+          <button type="button" class="bq-tool${pen.erase ? ' on' : ''}" data-pen="erase" title="Borracha">🧽</button>
+          <select data-penw aria-label="Espessura">${[[3, 'Fino'], [6, 'Médio'], [12, 'Grosso']].map(([w, l]) => `<option value="${w}" ${pen.w === w ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <button type="button" class="bq-tool" data-a="${A({ t: 'undo' })}" title="Desfazer o meu último traço">↶</button>
+          <button type="button" class="bq-tool" data-a="${A({ t: 'clear' })}" title="Limpar o quadro">🗑️</button>
+          ${ctx.role !== 'pac' ? '<button type="button" class="bq-tool" data-png title="Baixar o desenho">⬇️</button>' : ''}</div>
+        <canvas class="bq-canvas" width="1000" height="680" data-canvas></canvas>`;
+    },
+    mount(root, st, ctx) {
+      const cv = root.querySelector('[data-canvas]'); const g = cv.getContext('2d');
+      const redraw = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); for (const s of st.strokes) line(s, 0); };
+      const line = (s, from) => { const p = s.pts; if (p.length < 4) { if (p.length === 2) { g.fillStyle = s.c; g.beginPath(); g.arc(p[0], p[1], s.w / 2, 0, Math.PI * 2); g.fill(); } return; }
+        g.strokeStyle = s.c; g.lineWidth = s.w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); const f = Math.max(0, from - 2); g.moveTo(p[f], p[f + 1]); for (let i = f + 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+      cv._line = line; cv._redraw = redraw; redraw();
+      let cur = null; let buf = []; let last = null; let timer = null;
+      const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * cv.width / r.width), Math.round((e.clientY - r.top) * cv.height / r.height)]; };
+      const flush = () => { if (cur && buf.length >= 2) { const pts = last ? [...last, ...buf] : buf; ctx.act({ t: 's', id: cur.id, c: cur.c, w: cur.w, pts: last ? pts.slice(2) : pts }); last = buf.slice(-2); buf = []; } };
+      cv.addEventListener('pointerdown', (e) => { if (ctx.locked()) return; cv.setPointerCapture(e.pointerId); cur = { id: `${ctx.me}${Date.now().toString(36)}${rnd(999)}`, c: pen.erase ? '#ffffff' : pen.c, w: pen.erase ? 28 : pen.w }; last = null; const p = pos(e); buf = [...p]; g.fillStyle = cur.c; g.beginPath(); g.arc(p[0], p[1], cur.w / 2, 0, Math.PI * 2); g.fill(); timer = setInterval(flush, 45); });
+      cv.addEventListener('pointermove', (e) => { if (!cur) return; const p = pos(e); const prev = buf.length >= 2 ? buf.slice(-2) : last; buf.push(...p); if (prev) { g.strokeStyle = cur.c; g.lineWidth = cur.w; g.lineCap = 'round'; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(p[0], p[1]); g.stroke(); } });
+      const up = () => { if (!cur) return; clearInterval(timer); if (buf.length >= 2) { const pts = buf; ctx.act({ t: 's', id: cur.id, c: cur.c, w: cur.w, pts }); } cur = null; buf = []; last = null; };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      root.querySelector('[data-penw]')?.addEventListener('change', (e) => { pen.w = Number(e.target.value) || 6; });
+    },
+    patch(root, st, a) {
+      const cv = root.querySelector('[data-canvas]'); if (!cv?._line) return false;
+      if (a.t === 's') { const s = st.strokes.find((x) => x.id === a.id); if (s) cv._line(s, Math.max(0, s.pts.length - a.pts.length)); return true; }
+      cv._redraw(); return true;
+    },
+    summary: (st) => (st.strokes.length ? `Desenhando Juntos: desenho feito em conjunto (${st.strokes.length} traço(s)).` : ''),
+  };
+
+  // ---------- Adivinhe a Palavra ----------
+  const PALAVRAS = {
+    animais: ['GATO', 'CACHORRO', 'GIRAFA', 'ELEFANTE', 'TARTARUGA', 'BORBOLETA', 'COELHO', 'PINGUIM', 'JACARÉ', 'MACACO', 'BALEIA', 'CORUJA'],
+    frutas: ['BANANA', 'MORANGO', 'ABACAXI', 'MELANCIA', 'LARANJA', 'UVA', 'MANGA', 'PERA', 'MAÇÃ', 'GOIABA'],
+    escola: ['LÁPIS', 'CADERNO', 'MOCHILA', 'PROFESSORA', 'RECREIO', 'BORRACHA', 'ESTOJO', 'LOUSA', 'LANCHE', 'TESOURA'],
+    emocoes: ['ALEGRIA', 'TRISTEZA', 'RAIVA', 'MEDO', 'CALMA', 'CORAGEM', 'SAUDADE', 'CARINHO', 'VERGONHA', 'CIÚME'],
+  };
+  const PAL_L = { animais: 'Animais', frutas: 'Frutas', escola: 'Escola', emocoes: 'Emoções' };
+  G.palavra = {
+    options: [{ k: 'cat', label: 'Tema', type: 'select', choices: Object.entries(PAL_L), def: 'animais' },
+      { k: 'word', label: 'Ou escreva a palavra secreta (a criança não vê)', type: 'text' }],
+    init(o) {
+      const own = String(o.word || '').trim().toUpperCase().replace(/[^A-ZÀ-Ü -]/g, '').slice(0, 20);
+      const cat = PAL_L[o.cat] ? o.cat : 'animais';
+      return { w: own.length >= 2 ? own : PALAVRAS[cat][rnd(PALAVRAS[cat].length)], cat: own.length >= 2 ? 'propria' : cat, g: [], miss: 0, max: 6, end: null };
+    },
+    reduce(st, a) {
+      const l = String(a.l || '').toUpperCase();
+      if (a.t !== 'g' || st.end || !/^[A-Z]$/.test(l) || st.g.includes(l)) return null;
+      const s = clone(st); s.g.push(l); const w = norm(s.w);
+      if (!w.includes(l)) { s.miss++; if (s.miss >= s.max) s.end = 'perdeu'; }
+      else if ([...w].every((ch) => !/[A-Z]/.test(ch) || s.g.includes(ch))) s.end = 'ganhou';
+      return s;
+    },
+    view(st) {
+      const w = norm(st.w);
+      const slots = [...st.w].map((ch, i) => (/[A-Z]/.test(w[i]) ? `<span class="bq-slot">${st.g.includes(w[i]) || st.end ? esc(ch) : ''}</span>` : `<span class="bq-slot sp">${esc(ch)}</span>`)).join('');
+      const balls = Array.from({ length: st.max }, (_, i) => `<span>${i < st.miss ? '💥' : '🎈'}</span>`).join('');
+      return `<p class="bq-muted">Tema: ${st.cat === 'propria' ? 'palavra da terapeuta' : PAL_L[st.cat]} · ${st.w.replace(/[^A-ZÀ-Ü]/g, '').length} letras</p>
+        <div class="bq-slots">${slots}</div><div class="bq-balls">${balls}</div>
+        ${st.end ? `<p class="bq-res">${st.end === 'ganhou' ? 'Você descobriu! 🎉' : `A palavra era <b>${esc(st.w)}</b>. Vamos de novo? 💪`}</p>` : ''}
+        <div class="bq-keys">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => `<button type="button" class="${st.g.includes(l) ? (w.includes(l) ? 'hit' : 'miss') : ''}" data-a="${A({ t: 'g', l })}" ${st.g.includes(l) || st.end ? 'disabled' : ''}>${l}</button>`).join('')}</div>`;
+    },
+    summary: (st) => (st.g.length ? `Adivinhe a Palavra: “${st.w}” — ${st.end === 'ganhou' ? `descobriu com ${st.miss} erro(s)` : st.end === 'perdeu' ? `não descobriu (${st.miss} erros)` : `em andamento (${st.miss} erro(s))`}.` : ''),
+  };
+
+  // ---------- Quatro em Linha ----------
+  G.quatro = {
+    turn: true,
+    init: () => ({ g: Array(42).fill(''), turn: 'C', win: null, line: [], moves: 0 }),
+    reduce(st, a, by) {
+      if (a.t !== 'drop' || st.win || by !== st.turn || a.c < 0 || a.c > 6) return null;
+      let r = 5; while (r >= 0 && st.g[r * 7 + a.c]) r--; if (r < 0) return null;
+      const s = clone(st); const i = r * 7 + a.c; s.g[i] = by; s.moves++; s.last = i;
+      for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const cells = [i];
+        for (const k of [1, -1]) { let rr = r + dr * k; let cc = a.c + dc * k; while (rr >= 0 && rr < 6 && cc >= 0 && cc < 7 && s.g[rr * 7 + cc] === by) { cells.push(rr * 7 + cc); rr += dr * k; cc += dc * k; } }
+        if (cells.length >= 4) { s.win = by; s.line = cells; break; }
+      }
+      if (!s.win && s.moves === 42) s.win = 'empate';
+      if (!s.win) s.turn = other(by);
+      return s;
+    },
+    view(st, ctx) {
+      return `<div class="bq-c4">${Array.from({ length: 7 }, (_, c) => `<button type="button" class="bq-c4col" data-a="${A({ t: 'drop', c })}" ${st.win ? 'disabled' : ''} aria-label="Coluna ${c + 1}">${Array.from({ length: 6 }, (_, r) => { const v = st.g[r * 7 + c]; const i = r * 7 + c; return `<i class="${v ? `p-${v}` : ''}${st.line.includes(i) ? ' w' : ''}${st.last === i ? ' drop' : ''}"></i>`; }).join('')}</button>`).join('')}</div>
+        <p class="bq-score"><i class="bq-dot p-C"></i> ${esc(ctx.names.C)} · <i class="bq-dot p-T"></i> ${esc(ctx.names.T)}</p>
+        ${st.win ? `<p class="bq-res">${st.win === 'empate' ? 'Empate! 🤝' : `${ctx.who(st.win)} venceu! 🎉`}</p>` : ''}`;
+    },
+    summary: (st, ctx) => (st.moves ? `Quatro em Linha: ${st.win ? (st.win === 'empate' ? 'empate' : `vitória de ${ctx.names[st.win]}`) : 'partida não terminada'} em ${st.moves} jogada(s).` : ''),
+  };
+
+  // ---------- Damas (regras simplificadas) ----------
+  const own = (p) => (p ? (p.toLowerCase() === 'c' ? 'C' : 'T') : null);
+  const isKing = (p) => p && p === p.toUpperCase();
+  function dmoves(b, i) {
+    const p = b[i]; if (!p) return { steps: [], caps: [] };
+    const r = Math.floor(i / 8); const c = i % 8; const who = own(p); const fwd = who === 'C' ? -1 : 1;
+    const steps = []; const caps = [];
+    for (const [dr, dc] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const r1 = r + dr; const c1 = c + dc; if (r1 < 0 || r1 > 7 || c1 < 0 || c1 > 7) continue;
+      const j = r1 * 8 + c1;
+      if (!b[j]) { if (isKing(p) || dr === fwd) steps.push(j); }
+      else if (own(b[j]) !== who) { const r2 = r1 + dr; const c2 = c1 + dc; if (r2 >= 0 && r2 <= 7 && c2 >= 0 && c2 <= 7 && !b[r2 * 8 + c2]) caps.push({ to: r2 * 8 + c2, over: j }); }
+    }
+    return { steps, caps };
+  }
+  const canMove = (b, who) => b.some((p, i) => own(p) === who && (dmoves(b, i).steps.length || dmoves(b, i).caps.length));
+  G.damas = {
+    turn: true,
+    init() { const b = Array(64).fill(''); for (let i = 0; i < 64; i++) { const r = Math.floor(i / 8); if ((r + i % 8) % 2 === 1) { if (r < 3) b[i] = 't'; else if (r > 4) b[i] = 'c'; } } return { b, turn: 'C', sel: null, must: null, win: null, cap: { T: 0, C: 0 }, moves: 0 }; },
+    reduce(st, a, by) {
+      if (st.win || by !== st.turn) return null;
+      const s = clone(st);
+      if (a.t === 'sel') { if (own(s.b[a.i]) !== by || (s.must != null && a.i !== s.must)) return null; s.sel = a.i; return s; }
+      if (a.t !== 'mv' || s.sel == null) return null;
+      const m = dmoves(s.b, s.sel); const cap = m.caps.find((x) => x.to === a.to);
+      if (!cap && (s.must != null || !m.steps.includes(a.to))) return null;
+      const p = s.b[s.sel]; s.b[a.to] = p; s.b[s.sel] = ''; s.moves++;
+      if (cap) { s.b[cap.over] = ''; s.cap[by]++; }
+      const row = Math.floor(a.to / 8); let promoted = false;
+      if (!isKing(p) && ((by === 'C' && row === 0) || (by === 'T' && row === 7))) { s.b[a.to] = p.toUpperCase(); promoted = true; }
+      if (cap && !promoted && dmoves(s.b, a.to).caps.length) { s.must = a.to; s.sel = a.to; return s; }
+      s.sel = null; s.must = null; s.turn = other(by);
+      if (!s.b.some((x) => own(x) === s.turn) || !canMove(s.b, s.turn)) s.win = by;
+      return s;
+    },
+    view(st, ctx) {
+      const tg = st.sel != null ? dmoves(st.b, st.sel) : { steps: [], caps: [] };
+      const targets = new Set([...(st.must != null ? [] : tg.steps), ...tg.caps.map((x) => x.to)]);
+      return `<div class="bq-dm">${st.b.map((p, i) => { const dark = (Math.floor(i / 8) + i % 8) % 2 === 1;
+        const act = targets.has(i) ? { t: 'mv', to: i } : own(p) ? { t: 'sel', i } : null;
+        return `<button type="button" class="${dark ? 'dk' : 'lt'}${targets.has(i) ? ' tg' : ''}${st.sel === i ? ' sel' : ''}" ${act ? `data-a="${A(act)}"` : 'disabled'}>${p ? `<i class="pc p-${own(p)}">${isKing(p) ? '👑' : ''}</i>` : ''}</button>`; }).join('')}</div>
+        <p class="bq-score"><i class="bq-dot p-C"></i> ${esc(ctx.names.C)}: ${st.cap.C} captura(s) · <i class="bq-dot p-T"></i> ${esc(ctx.names.T)}: ${st.cap.T}</p>
+        ${st.must != null ? '<p class="bq-muted">Pode capturar de novo com a mesma peça!</p>' : ''}
+        ${st.win ? `<p class="bq-res">${ctx.who(st.win)} venceu! 🎉</p>` : ''}`;
+    },
+    summary: (st, ctx) => (st.moves ? `Damas: ${st.win ? `vitória de ${ctx.names[st.win]}` : 'partida não terminada'}; capturas — ${ctx.names.C}: ${st.cap.C}, ${ctx.names.T}: ${st.cap.T}; ${st.moves} jogada(s).` : ''),
+  };
+
+  // ======================================================================
+  // Motor: catálogo, cabeçalho, sincronização e registro
+  // ======================================================================
+  function mount(root, cfg) {
+    const role = cfg.role; const auth = role !== 'pac';
+    const catalog = cfg.catalog || []; const meta = Object.fromEntries(catalog.map((g) => [g.id, g]));
+    const names = { T: cfg.proName || 'Terapeuta', C: cfg.kid || 'Criança' };
+    const send = cfg.send || (() => {});
+    let S = null; let ages = 'todas'; let panel = ''; const timers = {};
+    const later = (k, ms, a) => { clearTimeout(timers[k]); timers[k] = setTimeout(() => { delete timers[k]; act(a, true); }, ms); };
+    const clearTimers = () => { for (const k of Object.keys(timers)) clearTimeout(timers[k]); };
+    const who = (p) => (p === 'C' ? `🧒 ${esc(names.C)}` : `🧑‍⚕️ ${esc(names.T)}`);
+    const me = () => (role === 'pro' ? 'T' : role === 'pac' ? 'C' : (S?.st.turn || 'C'));
+    const ctx = () => ({ role, auth, names, who, me: me(), later, act: (a) => act(a), locked: () => role === 'pac' && S?.lock });
+    const toast = (t) => { const el = root.querySelector('[data-bq-toast]'); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 2600); };
+
+    function openGame(id, opts = {}) {
+      if (!G[id]) return;
+      clearTimers(); S = { id, st: G[id].init(opts), seq: 0, lock: S?.lock || false, opts }; panel = '';
+      if (role === 'pro') send({ op: 'open', id, st: S.st, seq: 0, lock: S.lock, names });
+      render();
+    }
+    function closeGame() { clearTimers(); S = null; panel = ''; if (role === 'pro') send({ op: 'close' }); render(); }
+    function act(a, fromTimer = false) {
+      if (!S) return;
+      if (role === 'pac') { if (S.lock) { toast('Espere um pouquinho: agora quem mexe é a terapeuta 🙂'); return; } send({ op: 'act', a }); return; }
+      apply(a, fromTimer ? 'T' : me());
+    }
+    function apply(a, by) {
+      const g = G[S.id];
+      if (role === 'pro' && by === 'C' && S.lock) return;
+      const a2 = g.prepare ? g.prepare(S.st, a, by) : a;
+      const st2 = g.reduce(S.st, a2, by);
+      if (!st2) { if (g.turn && by !== S.st.turn && a.t !== 'hide') toast(`Agora é a vez de ${names[S.st.turn]}.`); return; }
+      S.st = st2; S.seq++;
+      if (role === 'pro') send({ op: 'apply', a: a2, by, seq: S.seq });
+      update(a2);
+    }
+    // mensagens da outra tela
+    function onMsg(m) {
+      if (!m || typeof m !== 'object') return;
+      if (role === 'pro') {
+        if (m.op === 'act' && S) apply(m.a, 'C');
+        else if (m.op === 'hello' && S) send({ op: 'open', id: S.id, st: S.st, seq: S.seq, lock: S.lock, names });
+        return;
+      }
+      if (m.op === 'open' && G[m.id]) { clearTimers(); if (m.names) { names.T = String(m.names.T || names.T).slice(0, 40); names.C = String(m.names.C || names.C).slice(0, 40); } S = { id: m.id, st: m.st, seq: m.seq, lock: !!m.lock }; cfg.onShow?.(true); render(); }
+      else if (m.op === 'apply' && S) {
+        if (m.seq !== S.seq + 1) { send({ op: 'hello' }); return; }
+        const st2 = G[S.id].reduce(S.st, m.a, m.by); if (st2) S.st = st2; S.seq = m.seq; update(m.a);
+      } else if (m.op === 'lock' && S) { S.lock = !!m.lock; render(); toast(S.lock ? 'A terapeuta vai mexer agora 🙂' : 'Pode jogar! 🎉'); }
+      else if (m.op === 'close') { clearTimers(); S = null; cfg.onShow?.(false); render(); }
+    }
+
+    // ---------- desenho da tela ----------
+    function header() {
+      const g = meta[S.id] || {}; const turnG = G[S.id].turn;
+      const turn = turnG ? (role === 'pac' ? (S.st.turn === 'C' ? '<span class="bq-turn me">Sua vez! 🎉</span>' : '<span class="bq-turn">Vez da terapeuta</span>') : `<span class="bq-turn${S.st.turn === 'C' ? ' me' : ''}">Vez de ${who(S.st.turn)}</span>`) : '';
+      const tools = role === 'pac' ? (S.lock ? '<span class="bq-lockmsg">🔒 Agora a terapeuta mexe</span>' : '')
+        : `${role === 'pro' ? `<button type="button" class="bq-hb${S.lock ? ' on' : ''}" data-cmd="lock" title="${S.lock ? 'A criança só olha. Clique para deixar a criança jogar.' : 'A criança pode jogar. Clique para só você mexer.'}">${S.lock ? '🔒 Só eu mexo' : '🔓 Criança joga'}</button>` : ''}
+          ${G[S.id].options ? '<button type="button" class="bq-hb" data-cmd="opts">⚙️ Opções</button>' : ''}
+          <button type="button" class="bq-hb" data-cmd="restart">↺ Recomeçar</button>
+          <button type="button" class="bq-hb" data-cmd="sheet">📋 Ficha</button>
+          ${cfg.canLog ? '<button type="button" class="bq-hb" data-cmd="log">📝 Registrar</button>' : ''}
+          <button type="button" class="bq-hb" data-cmd="back">← Jogos</button>`;
+      return `<header class="bq-h"><b class="bq-title"><span>${esc(g.emoji || '🎲')}</span>${esc(g.title || S.id)}</b>${turn}<span class="bq-sp"></span>${tools}</header>`;
+    }
+    function panelHtml() {
+      if (!S || role === 'pac') return '';
+      const g = meta[S.id] || {};
+      if (panel === 'sheet') return `<div class="bq-panel"><p><b>Objetivo:</b> ${esc(g.goal)}</p><p><b>Como usar:</b> ${esc(g.how)}</p><p><b>O que observar:</b> ${esc(g.observe)}</p><p class="bq-muted">Idade sugerida: ${g.ages?.[0]} a ${g.ages?.[1]} anos</p></div>`;
+      if (panel === 'opts') {
+        const o = S.opts || {};
+        return `<form class="bq-panel bq-opts" data-optsf>${G[S.id].options.map((f) => `<label><span>${esc(f.label)}</span>${f.type === 'select' ? `<select name="${f.k}">${f.choices.map(([v, l]) => `<option value="${esc(v)}" ${String(o[f.k] ?? f.def) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+          : f.type === 'textarea' ? `<textarea name="${f.k}" rows="4">${esc(o[f.k] || '')}</textarea>` : `<input name="${f.k}" value="${esc(o[f.k] || '')}" autocomplete="off">`}</label>`).join('')}
+          <button class="bq-btn">Começar com essas opções</button></form>`;
+      }
+      if (panel === 'log') {
+        const text = G[S.id].summary(S.st, ctx());
+        return `<form class="bq-panel" data-logf><label><span>O que vai para a sessão (pode editar)</span><textarea name="summary" rows="5">${esc(text || `${g.title}: `)}</textarea></label>
+          ${cfg.needPatient && !cfg.patient?.() ? '<p class="bq-warn">Escolha o paciente no alto da página para registrar.</p>' : ''}<button class="bq-btn">Salvar na sessão</button></form>`;
+      }
+      return '';
+    }
+    function catalogHtml() {
+      const fit = (g) => ages === 'todas' || (ages === '3' ? g.ages[0] <= 5 : ages === '6' ? g.ages[0] <= 8 && g.ages[1] >= 6 : g.ages[1] >= 9);
+      const groups = {}; for (const g of catalog.filter(fit)) (groups[g.groupLabel] ||= []).push(g);
+      return `<div class="bq-cat"><header class="bq-h"><b class="bq-title"><span>🧸</span>Brinquedoteca</b><span class="bq-sp"></span>
+          <span class="bq-ages">${[['todas', 'Todas as idades'], ['3', '3–5'], ['6', '6–8'], ['9', '9–12']].map(([v, l]) => `<button type="button" class="${ages === v ? 'on' : ''}" data-cmd="ages" data-v="${v}">${l}</button>`).join('')}</span>
+          ${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
+        ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela da criança também. Você decide se a criança pode mexer.</p>' : ''}
+        ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${g.ages[0]}–${g.ages[1]} anos · ${esc(g.goal)}</small></button>`).join('')}</div>`).join('')}</div>`;
+    }
+    function keepInputs() { const k = {}; root.querySelectorAll('[data-keep]').forEach((i) => { k[i.name] = { v: i.value, f: document.activeElement === i }; }); return k; }
+    function restoreInputs(k) { root.querySelectorAll('[data-keep]').forEach((i) => { if (k[i.name]) { i.value = k[i.name].v; if (k[i.name].f) i.focus(); } }); }
+    function render() {
+      if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden></div>`; return; }
+      const k = keepInputs();
+      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${G[S.id].view(S.st, ctx())}</div><div class="bq-toast" data-bq-toast hidden></div></div>`;
+      restoreInputs(k);
+      G[S.id].mount?.(root.querySelector('[data-bq-body]'), S.st, ctx());
+    }
+    function update(a) {
+      const body = root.querySelector('[data-bq-body]');
+      if (body && G[S.id].patch?.(body, S.st, a, ctx())) return;
+      const k = keepInputs();
+      const h = root.querySelector('.bq-h'); if (h) h.outerHTML = header();
+      if (body) { body.innerHTML = G[S.id].view(S.st, ctx()); restoreInputs(k); G[S.id].mount?.(body, S.st, ctx()); } else render();
+    }
+
+    // ---------- cliques ----------
+    root.addEventListener('click', async (e) => {
+      const pb = e.target.closest('[data-pen]'); if (pb) { const v = pb.dataset.pen; if (v === 'erase') pen.erase = true; else { pen.erase = false; pen.c = v; } root.querySelectorAll('[data-pen]').forEach((x) => x.classList.toggle('on', x === pb)); return; }
+      if (e.target.closest('[data-png]')) { const cv = root.querySelector('[data-canvas]'); if (cv) { const l = document.createElement('a'); l.href = cv.toDataURL('image/png'); l.download = 'desenho.png'; l.click(); } return; }
+      const ab = e.target.closest('[data-a]'); if (ab && !ab.disabled) { try { act(JSON.parse(ab.dataset.a)); } catch { /* ignora */ } return; }
+      const cb = e.target.closest('[data-cmd]'); if (!cb) return;
+      const c = cb.dataset.cmd;
+      if (c === 'pick') openGame(cb.dataset.v);
+      else if (c === 'ages') { ages = cb.dataset.v; render(); }
+      else if (c === 'back') closeGame();
+      else if (c === 'hide') { closeGame(); cfg.onHide?.(); }
+      else if (c === 'restart') { if (confirm('Recomeçar o jogo?')) openGame(S.id, S.opts); }
+      else if (c === 'lock') { S.lock = !S.lock; send({ op: 'lock', lock: S.lock }); const h = root.querySelector('.bq-h'); if (h) h.outerHTML = header(); }
+      else if (['sheet', 'opts', 'log'].includes(c)) { panel = panel === c ? '' : c; render(); }
+    });
+    root.addEventListener('submit', async (e) => {
+      const f = e.target; e.preventDefault();
+      if (f.matches('[data-af]')) { const a = JSON.parse(f.dataset.af); for (const [k, v] of new FormData(f)) a[k] = v; act(a); f.reset(); f.querySelector('input')?.focus(); }
+      else if (f.matches('[data-optsf]')) openGame(S.id, Object.fromEntries(new FormData(f)));
+      else if (f.matches('[data-logf]')) {
+        const summary = String(new FormData(f).get('summary') || '').trim(); if (!summary) return;
+        const b = f.querySelector('button'); b.disabled = true;
+        try { const ok = await cfg.onLog?.(S.id, summary); if (ok) { panel = ''; render(); toast('Registrado na sessão ✓'); } else b.disabled = false; } catch (err) { toast(err.message || 'Não foi possível registrar.'); b.disabled = false; }
+      }
+    });
+    render();
+    if (role === 'pac') send({ op: 'hello' });
+    return { onMsg, active: () => !!S, hello: () => { if (role === 'pac') send({ op: 'hello' }); else if (S) send({ op: 'open', id: S.id, st: S.st, seq: S.seq, lock: S.lock, names }); }, open: (id) => openGame(id), close: closeGame };
+  }
+  window.MZPlay = { mount, games: Object.keys(G) };
+
+  // ---------- página da Brinquedoteca (consultório e estudo) ----------
+  const page = document.querySelector('[data-bq-page]');
+  if (page) {
+    const cfg = JSON.parse(document.getElementById('bq-cfg').textContent);
+    const sel = document.querySelector('[data-bq-patient]');
+    const kidOf = () => sel?.selectedOptions?.[0]?.dataset.kid || 'Criança';
+    let eng = null;
+    const start = () => {
+      eng = mount(page, { role: 'local', catalog: cfg.catalog, kid: kidOf(), proName: cfg.proName, canLog: !!cfg.canLog, needPatient: true,
+        patient: () => sel?.value || '',
+        onLog: async (game, summary) => {
+          if (!sel?.value) throw new Error('Escolha o paciente no alto da página.');
+          const [pid, appt] = String(sel.value).split(':');
+          const r = await fetch(cfg.logUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patient: Number(pid), appt: Number(appt) || null, game, summary, mode: 'presencial' }) });
+          const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'Não foi possível registrar.');
+          return true;
+        } });
+      if (cfg.open) eng.open(cfg.open);
+    };
+    sel?.addEventListener('change', () => { cfg.open = null; start(); });
+    start();
+  }
+
+  // ---------- na teleconsulta ----------
+  const tele = document.querySelector('[data-tele]');
+  const box = tele?.querySelector('[data-play]');
+  if (tele && box) {
+    const tcfg = JSON.parse(document.getElementById('tele-cfg').textContent);
+    const P = tcfg.play || {}; const role = tcfg.role;
+    const btn = tele.querySelector('[data-play-toggle]');
+    const show = (on) => { box.hidden = !on; tele.dataset.playing = on ? 'on' : ''; btn?.classList.toggle('on', on); };
+    const send = (g) => window.MZTeleGame?.send(g);
+    const eng = mount(box, { role, catalog: P.catalog, kid: P.kid, proName: P.proName, canLog: role === 'pro', send,
+      onShow: show, onHide: () => show(false),
+      onLog: async (game, summary) => {
+        const r = await fetch(P.logUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patient: P.patient, appt: P.appt, game, summary, mode: 'online' }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'Não foi possível registrar.');
+        return true;
+      } });
+    document.addEventListener('mz-game', (e) => eng.onMsg(e.detail));
+    document.addEventListener('mz-game-ready', () => eng.hello());
+    btn?.addEventListener('click', () => { if (box.hidden) show(true); else { eng.close(); show(false); } });
+  }
+})();

@@ -4,7 +4,7 @@ resumo: Escrever a evolução com rascunho automático, finalizar a sessão com 
 icone: file-text
 ordem: 5
 publico: equipe
-atualizado: 2026-12-02
+atualizado: 2026-12-05
 palavras: pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
@@ -14,6 +14,9 @@ palavras: pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmi
 2. Escreva a evolução no editor. O texto é salvo sozinho como rascunho enquanto você digita.
 3. Se quiser, informe o CID.
 4. Clique em **Finalizar**: a sessão fica como realizada e você registra o pagamento (ou deixa em aberto).
+
+## Jogos da Brinquedoteca na sessão
+Jogos registrados com **📝 Registrar** (na teleconsulta ou no consultório) aparecem no quadro **Brinquedoteca nesta sessão**. **Inserir no registro** coloca o resumo no texto da evolução. Veja [Brinquedoteca](/ajuda/brinquedoteca).
 
 ## Sigilo
 - Cada evolução é visível **só para o profissional que escreveu**, inclusive para administradores.

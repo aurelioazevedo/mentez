@@ -8,6 +8,8 @@ import { migrate } from './lib/db.js';
 import * as Platform from './routes/platform.js';
 import * as Brand from './lib/brand.js';
 import * as Modules from './lib/modules.js';
+import * as Play from './lib/play.js';
+import playRoutes from './routes/play.js';
 import { FEATURES, HELPBOT } from './lib/html.js';
 import * as Billing from './lib/billing.js';
 import * as HelpBot from './lib/helpbot.js';
@@ -280,7 +282,7 @@ app.get('/live/since', (req, res, next) => Live.since(req, res).catch(next));
 app.use(notes);
 // Módulos ligáveis (menu): relê a configuração no máximo a cada 30 s
 const featuresAt = Tenancy.scoped({ at: 0 }); // por clínica
-app.use((req, res, next) => { if (Date.now() - featuresAt.at > 30e3) { featuresAt.at = Date.now(); Promise.all([Rental.config(), Modules.exercisesOn()]).then(() => next(), () => next()); } else next(); });
+app.use((req, res, next) => { if (Date.now() - featuresAt.at > 30e3) { featuresAt.at = Date.now(); Promise.all([Rental.config(), Modules.exercisesOn(), Play.isOn()]).then(() => next(), () => next()); } else next(); });
 app.use('/conta/teleconsulta', teleAccount);
 app.use('/conta/fiscal/nfse', (req, res, next) => (['admin', 'psicologo'].includes(req.user?.role) ? next() : res.status(403).send('Sem permissão')), nfseMine);
 app.use('/teleconsulta', teleStaff);
@@ -361,6 +363,7 @@ app.use('/escala', requirePerm('agenda'), escalaRoutes);
 app.use('/atendimento', requirePerm('agenda'), agentTeam);
 app.use('/crm', requirePerm('agenda'), crmRoutes);
 app.use('/financeiro', requirePerm('financeiro', 'meufin'), financeRoutes);
+app.use('/brinquedoteca', requirePerm('prontuario'), (req, res, next) => (FEATURES.brinquedoteca ? next() : res.redirect('/configuracoes/brinquedoteca')), playRoutes);
 app.use('/exercicios', requirePerm('prontuario'), (req, res, next) => (FEATURES.exercicios ? next() : res.redirect('/configuracoes/exercicios')), exerciseRoutes);
 app.use(dashRoutes);
 

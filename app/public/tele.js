@@ -92,6 +92,7 @@
     if (m.type === 'replaced') { ended = true; es?.close(); showWait('Esta sala foi aberta em outra aba ou aparelho.'); return; }
     if (m.type === 'bye') { finish(cfg.role === 'pac' ? 'A psicóloga encerrou a sessão. Obrigado!' : 'O paciente saiu da sessão.'); return; }
     if (m.type === 'chat') { gotChat(m.text, m.mid); return; }
+    if (m.type === 'game') { gotGame(m.g); return; }
     if (m.type === 'state') { const bd = $('[data-recbadge]'); if (bd && cfg.role === 'pac') bd.hidden = m.state !== 'rec-on'; return; }
     if (m.type === 'offer') {
       if (!pc || pc.signalingState !== 'stable' || cfg.role === 'pac') newPc(true); // mantém candidatos que chegaram antes da oferta
@@ -210,8 +211,20 @@
   function gotChat(text, mid) { if (mid) { if (seen.has(mid)) return; seen.add(mid); } addMsg(String(text || '').slice(0, 1000), false); }
   function useChannel(ch) {
     dc = ch;
-    ch.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.type === 'chat') gotChat(m.text, m.mid); } catch { /* ignora */ } };
+    ch.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.type === 'chat') gotChat(m.text, m.mid); else if (m.type === 'game') gotGame(m.g); } catch { /* ignora */ } };
+    ch.onopen = () => document.dispatchEvent(new CustomEvent('mz-game-ready'));
+    if (ch.readyState === 'open') ch.onopen();
   }
+  // Brinquedoteca: as jogadas vão pelo mesmo canal direto; sem ele, pelo servidor
+  function gotGame(g) { if (g && typeof g === 'object') document.dispatchEvent(new CustomEvent('mz-game', { detail: g })); }
+  window.MZTeleGame = {
+    role: cfg.role,
+    send(g) {
+      const msg = { type: 'game', g };
+      if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(msg)); return; } catch { /* usa o servidor */ } }
+      if (joined) post(msg);
+    },
+  };
   $('[data-chat-form]')?.addEventListener('submit', (e) => {
     e.preventDefault(); const i = e.target.m; const t = i.value.trim(); if (!t) return;
     const msg = { type: 'chat', text: t, mid: Math.random().toString(36).slice(2, 12) };
