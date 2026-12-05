@@ -24,6 +24,8 @@ Está incluída em todos os planos. Fica no menu **Brinquedoteca**.
 - **Atenção e memória:** 🧠 Jogo da Memória (8, 12 ou 16 cartas), 🔆 Sequência Luminosa (repetir a ordem das formas) e 🔤 Adivinhe a Palavra (temas ou uma palavra escrita por você).
 - **Jogos em dupla:** 🔴 Quatro em Linha e ⚪ Damas (regras simplificadas).
 
+Os jogos têm ilustrações próprias (rostinhos das emoções, a turma de bichinhos da memória) e o **Zelo**, mascote da Mentez, que conversa com a criança: comemora os acertos e incentiva quando ela erra. Já estão no Termômetro, na Roleta e na Memória; os outros jogos recebem em seguida.
+
 Cada jogo tem uma **📋 Ficha** com objetivo, como usar, o que observar e idade sugerida. No catálogo, filtre por idade (3–5, 6–8, 9–12).
 
 ## Jogar na teleconsulta

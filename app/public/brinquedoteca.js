@@ -18,6 +18,59 @@
   const emo = Object.fromEntries(EMO.map(([k, l, e, c]) => [k, { k, l, e, c }]));
   const LVL = ['um pouquinho', 'pouco', 'médio', 'forte', 'muito forte'];
 
+
+  // ======================================================================
+  // Ilustrações (vetor, desenhadas aqui: iguais em qualquer aparelho)
+  // ======================================================================
+  const FACE_C = { feliz: '#FFC93C', triste: '#6CA8F0', bravo: '#F2675A', medo: '#A88BEB', calmo: '#5CCB8F', ansioso: '#8E9CF5', envergonhado: '#F59BC4', surpreso: '#FFA45B', cansado: '#B8BCC8', nojo: '#A8D86A' };
+  const dk = (hex, f = 0.25) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * (1 - f))); return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`; };
+  const INK = '#2B2340';
+  const eye = (x, y, r = 5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.35}" r="${r * 0.32}" fill="#fff"/>`;
+  const line = (d, w = 3.2) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const cheeks = (o = 0.45) => `<ellipse cx="27" cy="60" rx="7" ry="4.5" fill="#FF7A9C" opacity="${o}"/><ellipse cx="73" cy="60" rx="7" ry="4.5" fill="#FF7A9C" opacity="${o}"/>`;
+  const FACES = {
+    feliz: () => line('M33 42q5-6 10 0M57 42q5-6 10 0') + `<path d="M32 58q18 20 36 0z" fill="${INK}"/><path d="M40 66q10 6 20 0q-10-3-20 0z" fill="#FF7A9C"/>` + cheeks(0.5),
+    triste: () => line('M30 36l12-4M70 36l-12-4', 2.6) + eye(38, 46, 4.6) + eye(62, 46, 4.6) + line('M38 70q12-10 24 0') + '<path d="M66 52q3 6 0 9q-3-3 0-9z" fill="#BFE3FF" stroke="#5B9BE0" stroke-width="1.2"/>',
+    bravo: () => line('M29 34l14 7M71 34l-14 7', 3.6) + eye(38, 47, 4.4) + eye(62, 47, 4.4) + line('M37 70q13-8 26 0', 3.6) + '<path d="M78 18l4 6M84 22l-6 2" stroke="#C0392B" stroke-width="2.4" stroke-linecap="round"/>',
+    medo: () => line('M30 33q8-6 14-1M70 33q-8-6-14-1', 2.6) + `<circle cx="38" cy="46" r="8" fill="#fff" stroke="${INK}" stroke-width="2"/><circle cx="62" cy="46" r="8" fill="#fff" stroke="${INK}" stroke-width="2"/>` + eye(38, 47, 3.6) + eye(62, 47, 3.6) + line('M36 70q4-5 7 0t7 0t7 0t7 0', 2.8),
+    calmo: () => line('M32 46q6 5 12 0M56 46q6 5 12 0') + line('M38 62q12 9 24 0') + cheeks(0.4),
+    ansioso: () => line('M30 34l12 3M70 34l-12 3', 2.6) + eye(38, 46, 4.2) + eye(62, 46, 4.2) + line('M34 67q4-4 8 0t8 0t8 0t8 0', 2.8) + '<path d="M76 30q4 7 0 10q-4-3 0-10z" fill="#BFE3FF" stroke="#5B9BE0" stroke-width="1.2"/>',
+    envergonhado: () => eye(42, 47, 4.4) + eye(64, 47, 4.4) + line('M44 64q7 5 14 0', 2.8) + `<ellipse cx="27" cy="59" rx="10" ry="6" fill="#FF5C8A" opacity=".55"/><ellipse cx="74" cy="59" rx="10" ry="6" fill="#FF5C8A" opacity=".55"/>` + line('M24 56l4 4M28 55l4 4M70 56l4 4M74 55l4 4', 1.4),
+    surpreso: () => line('M30 30q7-6 13 0M57 30q7-6 13 0', 2.6) + eye(38, 44, 5.4) + eye(62, 44, 5.4) + `<ellipse cx="50" cy="66" rx="7" ry="9" fill="${INK}"/>`,
+    cansado: () => line('M31 47h13M56 47h13', 3.2) + line('M33 44q5 3 10 0M57 44q5 3 10 0', 2) + line('M42 66q8-3 16 0', 2.8) + `<text x="70" y="26" font-size="13" font-weight="800" fill="${INK}" font-family="system-ui">z</text><text x="78" y="17" font-size="10" font-weight="800" fill="${INK}" font-family="system-ui">z</text>`,
+    nojo: () => line('M31 45l11-3M69 45l-11-3', 3) + line('M33 49q4 2 8 0M59 49q4 2 8 0', 2.4) + line('M36 64q7-5 14 0t14 0', 3) + '<path d="M50 65q3 9 8 4q1-5-8-4z" fill="#FF7A9C"/>',
+  };
+  // rostinho de uma emoção (rosto redondo com brilho e sombra)
+  const face = (k, size) => { const c = FACE_C[k] || '#FFC93C';
+    return `<svg class="bq-face" viewBox="0 0 100 100" ${size ? `width="${size}" height="${size}"` : ''} aria-hidden="true"><circle cx="50" cy="54" r="42" fill="${dk(c, 0.18)}"/><circle cx="50" cy="50" r="42" fill="${c}"/><ellipse cx="36" cy="24" rx="14" ry="7" fill="#fff" opacity=".35" transform="rotate(-20 36 24)"/>${(FACES[k] || FACES.feliz)()}</svg>`; };
+
+  // a turma de bichinhos (Jogo da Memória)
+  const ANIMAIS = {
+    cachorro: () => `<ellipse cx="22" cy="48" rx="11" ry="22" fill="#8A5A33" transform="rotate(18 22 48)"/><ellipse cx="78" cy="48" rx="11" ry="22" fill="#8A5A33" transform="rotate(-18 78 48)"/><circle cx="50" cy="54" r="32" fill="#D59A62"/><ellipse cx="62" cy="40" rx="10" ry="8" fill="#F3D9B8"/><ellipse cx="50" cy="68" rx="17" ry="13" fill="#F3D9B8"/>${eye(39, 50)}${eye(61, 50)}<ellipse cx="50" cy="62" rx="6" ry="4.5" fill="${INK}"/>${line('M44 70q6 5 12 0', 2.4)}<path d="M48 73q2 8 6 0z" fill="#FF7A9C"/>`,
+    gato: () => `<path d="M20 44L24 14L44 30Z" fill="#F4A259"/><path d="M80 44L76 14L56 30Z" fill="#F4A259"/><path d="M25 36L27 22L37 30Z" fill="#FFB4C0"/><path d="M75 36L73 22L63 30Z" fill="#FFB4C0"/><circle cx="50" cy="55" r="31" fill="#F4A259"/><path d="M36 30q4 6 0 10M50 26v10M64 30q-4 6 0 10" stroke="#D97F33" stroke-width="3" fill="none" stroke-linecap="round"/>${eye(39, 52)}${eye(61, 52)}<path d="M46 61h8l-4 4z" fill="#FF7A9C"/>${line('M44 68q3 3 6 0q3 3 6 0', 2.2)}${line('M22 62h12M22 68l12-2M78 62H66M78 68l-12-2', 1.6)}`,
+    panda: () => `<circle cx="25" cy="28" r="11" fill="${INK}"/><circle cx="75" cy="28" r="11" fill="${INK}"/><circle cx="50" cy="54" r="33" fill="#fff" stroke="#E6E2EE" stroke-width="2"/><ellipse cx="38" cy="50" rx="8" ry="10" fill="${INK}" transform="rotate(25 38 50)"/><ellipse cx="62" cy="50" rx="8" ry="10" fill="${INK}" transform="rotate(-25 62 50)"/><circle cx="39" cy="49" r="3" fill="#fff"/><circle cx="61" cy="49" r="3" fill="#fff"/><ellipse cx="50" cy="63" rx="5" ry="3.5" fill="${INK}"/>${line('M45 70q5 4 10 0', 2.2)}${cheeks(0.35)}`,
+    raposa: () => `<path d="M18 46L24 12L44 32Z" fill="#F07C2E"/><path d="M82 46L76 12L56 32Z" fill="#F07C2E"/><path d="M23 22L24 12L31 18Z" fill="${INK}"/><path d="M77 22L76 12L69 18Z" fill="${INK}"/><circle cx="50" cy="54" r="31" fill="#F07C2E"/><path d="M19 56q15 2 31 24q16-22 31-24q-6 28-31 30q-25-2-31-30z" fill="#FFF4E8"/>${eye(39, 50)}${eye(61, 50)}<ellipse cx="50" cy="70" rx="5" ry="4" fill="${INK}"/>`,
+    sapo: () => `<circle cx="32" cy="30" r="13" fill="#6CC46A"/><circle cx="68" cy="30" r="13" fill="#6CC46A"/><ellipse cx="50" cy="60" rx="38" ry="27" fill="#6CC46A"/><circle cx="32" cy="29" r="8" fill="#fff"/><circle cx="68" cy="29" r="8" fill="#fff"/>${eye(33, 30, 4.4)}${eye(67, 30, 4.4)}${line('M28 64q22 18 44 0', 3)}<ellipse cx="22" cy="58" rx="6" ry="4" fill="#FF7A9C" opacity=".5"/><ellipse cx="78" cy="58" rx="6" ry="4" fill="#FF7A9C" opacity=".5"/><circle cx="46" cy="54" r="1.6" fill="${INK}"/><circle cx="54" cy="54" r="1.6" fill="${INK}"/>`,
+    macaco: () => `<circle cx="18" cy="52" r="12" fill="#8B5E3C"/><circle cx="82" cy="52" r="12" fill="#8B5E3C"/><circle cx="18" cy="52" r="7" fill="#F1C79A"/><circle cx="82" cy="52" r="7" fill="#F1C79A"/><circle cx="50" cy="52" r="32" fill="#8B5E3C"/><path d="M50 40q-8-10-16-4q-8 8 0 18q-6 10 4 20q12 8 24 0q10-10 4-20q8-10 0-18q-8-6-16 4z" fill="#F1C79A"/>${eye(41, 50, 4.6)}${eye(59, 50, 4.6)}<circle cx="47" cy="62" r="1.6" fill="${INK}"/><circle cx="53" cy="62" r="1.6" fill="${INK}"/>${line('M42 68q8 7 16 0', 2.4)}`,
+    leao: () => `${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<circle cx="${(50 + 31 * Math.cos(a)).toFixed(1)}" cy="${(52 + 31 * Math.sin(a)).toFixed(1)}" r="12" fill="#D9822B"/>`; }).join('')}<circle cx="50" cy="52" r="32" fill="#D9822B"/><circle cx="30" cy="32" r="7" fill="#F5C35C"/><circle cx="70" cy="32" r="7" fill="#F5C35C"/><circle cx="50" cy="55" r="26" fill="#F5C35C"/>${eye(41, 50)}${eye(59, 50)}<ellipse cx="50" cy="62" rx="9" ry="7" fill="#FFF1D0"/><path d="M46 59h8l-4 4z" fill="${INK}"/>${line('M45 67q5 4 10 0', 2.2)}`,
+    coelho: () => `<ellipse cx="38" cy="22" rx="8" ry="20" fill="#F1EDE8" stroke="#E2DAD0" stroke-width="2"/><ellipse cx="62" cy="22" rx="8" ry="20" fill="#F1EDE8" stroke="#E2DAD0" stroke-width="2"/><ellipse cx="38" cy="24" rx="4" ry="14" fill="#FFB4C0"/><ellipse cx="62" cy="24" rx="4" ry="14" fill="#FFB4C0"/><circle cx="50" cy="60" r="28" fill="#F1EDE8" stroke="#E2DAD0" stroke-width="2"/>${eye(40, 56)}${eye(60, 56)}<path d="M46 65h8l-4 4z" fill="#FF7A9C"/><rect x="46" y="70" width="8" height="7" rx="2" fill="#fff" stroke="#D8CFC4" stroke-width="1.4"/><path d="M50 70v7" stroke="#D8CFC4" stroke-width="1.2"/>${cheeks(0.4)}`,
+    coala: () => `<circle cx="20" cy="40" r="16" fill="#A7AEB8"/><circle cx="80" cy="40" r="16" fill="#A7AEB8"/><circle cx="20" cy="40" r="9" fill="#E3E6EB"/><circle cx="80" cy="40" r="9" fill="#E3E6EB"/><circle cx="50" cy="56" r="31" fill="#A7AEB8"/>${eye(38, 52, 4.4)}${eye(62, 52, 4.4)}<ellipse cx="50" cy="63" rx="8" ry="11" fill="${INK}"/><ellipse cx="47" cy="59" rx="2.2" ry="3" fill="#fff" opacity=".5"/>`,
+    tigre: () => `<circle cx="26" cy="30" r="10" fill="#F59A3A"/><circle cx="74" cy="30" r="10" fill="#F59A3A"/><circle cx="26" cy="30" r="5" fill="#FFE2C2"/><circle cx="74" cy="30" r="5" fill="#FFE2C2"/><circle cx="50" cy="55" r="32" fill="#F59A3A"/><path d="M44 26l2 9M50 24v11M56 26l-2 9M19 50h9M20 58h8M81 50h-9M80 58h-8" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><ellipse cx="50" cy="68" rx="16" ry="12" fill="#FFF4E8"/>${eye(39, 50)}${eye(61, 50)}<path d="M45 61h10l-5 5z" fill="#FF7A9C"/>${line('M44 70q6 4 12 0', 2.2)}`,
+    porco: () => `<path d="M22 40L24 18L40 30Z" fill="#EF8AA2"/><path d="M78 40L76 18L60 30Z" fill="#EF8AA2"/><circle cx="50" cy="55" r="31" fill="#F6A5B7"/>${eye(38, 48)}${eye(62, 48)}<ellipse cx="50" cy="64" rx="13" ry="9" fill="#EF8AA2"/><ellipse cx="45" cy="64" rx="2.6" ry="3.4" fill="#B5536D"/><ellipse cx="55" cy="64" rx="2.6" ry="3.4" fill="#B5536D"/>${line('M44 77q6 3 12 0', 2.2)}`,
+    polvo: () => `${[20, 32, 44, 56, 68, 80].map((x, i) => `<path d="M${x} 62q${i % 2 ? 4 : -4} 14 ${i % 2 ? -2 : 2} 26" stroke="#9B7BE0" stroke-width="9" stroke-linecap="round" fill="none"/>`).join('')}<path d="M16 64q0-48 34-48t34 48z" fill="#9B7BE0"/>${eye(40, 46)}${eye(60, 46)}${line('M44 56q6 5 12 0', 2.4)}${cheeks(0.45)}<circle cx="34" cy="28" r="3" fill="#fff" opacity=".4"/><circle cx="42" cy="24" r="2" fill="#fff" opacity=".4"/>`,
+  };
+  const animal = (k) => `<svg viewBox="0 0 100 100" aria-hidden="true">${(ANIMAIS[k] || ANIMAIS.cachorro)()}</svg>`;
+  const ANIMAL_L = { cachorro: 'cachorro', gato: 'gato', panda: 'panda', raposa: 'raposa', sapo: 'sapo', macaco: 'macaco', leao: 'leão', coelho: 'coelho', coala: 'coala', tigre: 'tigre', porco: 'porquinho', polvo: 'polvo' };
+  // verso das cartas: cores da clínica com estrelinhas
+  const cardBack = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="#fff" opacity=".9"/><circle cx="22" cy="78" r="4" fill="#fff" opacity=".45"/><circle cx="80" cy="22" r="3" fill="#fff" opacity=".45"/><circle cx="78" cy="80" r="2.4" fill="#fff" opacity=".45"/></svg>';
+  // termômetro desenhado: enche até o nível escolhido
+  const LVL_C = ['#5CCB8F', '#A8D86A', '#FFC93C', '#FF9F43', '#F2675A'];
+  const thermo = (lvl) => { const c = lvl ? LVL_C[lvl - 1] : '#E5E7EB'; const h = lvl ? 26 + (lvl - 1) * 31 : 0;
+    return `<svg class="bq-thermo-svg" viewBox="0 0 80 240" aria-hidden="true"><rect x="22" y="10" width="36" height="180" rx="18" fill="#fff" stroke="#E2D8CB" stroke-width="4"/>${[1, 2, 3, 4, 5].map((n) => `<path d="M58 ${174 - (n - 1) * 31}h10" stroke="#CDBFAE" stroke-width="3" stroke-linecap="round"/>`).join('')}<rect class="bq-thermo-fill" x="31" y="${182 - h}" width="18" height="${h + 20}" rx="9" fill="${c}" style="transform-origin:40px 200px"/><circle cx="40" cy="206" r="26" fill="#fff" stroke="#E2D8CB" stroke-width="4"/><circle cx="40" cy="206" r="18" fill="${c}"/><circle cx="33" cy="199" r="5" fill="#fff" opacity=".5"/></svg>`; };
+  // Zelo, o mascote dos jogos (fala com a criança)
+  const MASCOT = '/static/img/mentez/assistente.png';
+  const mascot = (m) => (m ? `<div class="bq-mascot" data-mood="${m.mood || 'hi'}" aria-live="polite"><img src="${MASCOT}" alt="Zelo" width="72" height="72" draggable="false"><p>${esc(m.t)}</p></div>` : '');
+
   const G = {};
 
   // ---------- Termômetro das Emoções ----------
@@ -34,10 +87,18 @@
     },
     view(st) {
       return `<p class="bq-q">Como você está se sentindo agora?</p>
-        <div class="bq-emos">${EMO.map(([k, l, e, c]) => `<button type="button" class="bq-emo${st.emo === k ? ' on' : ''}" style="--c:${c}" data-a="${A({ t: 'emo', k })}"><span>${e}</span>${l}</button>`).join('')}</div>
-        <div class="bq-thermo-wrap"><p class="bq-q sm">Quanto?</p><div class="bq-thermo">${[5, 4, 3, 2, 1].map((n) => `<button type="button" class="bq-lv${st.lvl >= n ? ' on' : ''}" data-n="${n}" data-a="${A({ t: 'lvl', n })}"><b>${n}</b> ${LVL[n - 1]}</button>`).join('')}<i class="bq-bulb${st.lvl ? ' on' : ''}"></i></div></div>
+        <div class="bq-emos">${EMO.map(([k, l]) => `<button type="button" class="bq-emo${st.emo === k ? ' on' : ''}" style="--c:${FACE_C[k]}" data-a="${A({ t: 'emo', k })}">${face(k)}<span>${l}</span></button>`).join('')}</div>
+        <div class="bq-thermo-wrap"><p class="bq-q sm">${st.emo ? `${emo[st.emo].l}… quanto?` : 'Quanto?'}</p><div class="bq-thermo2">${thermo(st.lvl)}<div class="bq-lvs">${[5, 4, 3, 2, 1].map((n) => `<button type="button" class="bq-lv${st.lvl === n ? ' on' : ''}" style="--c:${LVL_C[n - 1]}" data-a="${A({ t: 'lvl', n })}"><b>${n}</b>${LVL[n - 1]}</button>`).join('')}</div></div></div>
         <p class="bq-row"><button type="button" class="bq-btn" data-a="${A({ t: 'ok' })}" ${st.emo && st.lvl ? '' : 'disabled'}>Pronto ✓</button></p>
-        ${st.regs.length ? `<p class="bq-chips">${st.regs.map((r, i) => `<span class="bq-chip">${i ? '→ ' : ''}${emo[r.emo].e} ${emo[r.emo].l} · ${r.lvl}/5</span>`).join('')} <button type="button" class="bq-link" data-a="${A({ t: 'undo' })}">desfazer</button></p>` : ''}`;
+        ${st.regs.length ? `<p class="bq-chips">${st.regs.map((r, i) => `<span class="bq-chip">${i ? '<i>→</i>' : ''}${face(r.emo, 22)} ${emo[r.emo].l} · ${r.lvl}/5</span>`).join('')} <button type="button" class="bq-link" data-a="${A({ t: 'undo' })}">desfazer</button></p>` : ''}`;
+    },
+    mascot(st) {
+      const last = st.regs[st.regs.length - 1];
+      if (st.emo && !st.lvl) return { t: `${emo[st.emo].l}. E esse sentimento está forte ou fraquinho? Pinte o termômetro.`, mood: 'think' };
+      if (st.emo && st.lvl) return { t: 'Quando estiver certo, toque em Pronto.', mood: 'hi' };
+      if (last && last.lvl >= 4) return { t: 'Obrigado por contar. Sentir isso tão forte não é fácil. Vamos conversar sobre isso?', mood: 'care' };
+      if (last) return { t: 'Obrigado por contar como você está! 💛', mood: 'yay' };
+      return { t: 'Oi! Eu sou o Zelo. Escolha o rostinho que mais parece com você agora.', mood: 'hi' };
     },
     summary: (st) => (st.regs.length ? `Termômetro das Emoções: ${st.regs.map((r) => `${emo[r.emo].l} (${r.lvl}/5 — ${LVL[r.lvl - 1]})`).join(' → ')}.` : ''),
   };
@@ -47,7 +108,7 @@
   const wheelSvg = (rot, anim) => {
     const n = WHEEL.length; const sz = 360 / n; const P = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [110 + r * Math.cos(a), 110 + r * Math.sin(a)]; };
     const segs = WHEEL.map((k, i) => { const [x0, y0] = P(i * sz, 100); const [x1, y1] = P((i + 1) * sz, 100); const [tx, ty] = P(i * sz + sz / 2, 66);
-      return `<path d="M110 110 L${x0} ${y0} A100 100 0 0 1 ${x1} ${y1}Z" fill="${emo[k].c}" stroke="#fff" stroke-width="2"/><text x="${tx}" y="${ty}" font-size="26" text-anchor="middle" dominant-baseline="central">${emo[k].e}</text>`; }).join('');
+      return `<path d="M110 110 L${x0} ${y0} A100 100 0 0 1 ${x1} ${y1}Z" fill="${emo[k].c}" stroke="#fff" stroke-width="2"/><g transform="translate(${tx - 17} ${ty - 17}) rotate(${i * sz + sz / 2} 17 17)"><svg width="34" height="34" viewBox="0 0 100 100">${face(k).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`; }).join('');
     return `<svg class="bq-wheel" viewBox="0 0 220 220" style="transform:rotate(${rot}deg);${anim ? '' : 'transition:none'}" data-wheel>${segs}<circle cx="110" cy="110" r="14" fill="#fff" stroke="#e5e7eb"/></svg>`;
   };
   G.roleta = {
@@ -63,7 +124,7 @@
       const r = st.res != null ? emo[WHEEL[st.res]] : null;
       return `<div class="bq-wheel-box"><span class="bq-pointer">▼</span>${wheelSvg(st.rot, false)}</div>
         <p class="bq-row"><button type="button" class="bq-btn" data-a="${A({ t: 'spin' })}">Girar a roleta 🎡</button></p>
-        <p class="bq-res" data-res>${r ? `${r.e} <b>${r.l}</b><br><span>Conte uma vez em que você se sentiu ${r.l.toLowerCase()}. O que aconteceu? O que o seu corpo sentiu?</span>` : 'Gire e descubra a emoção!'}</p>`;
+        <p class="bq-res" data-res>${r ? `${face(WHEEL[st.res], 44)}<br><b>${r.l}</b><br><span>Conte uma vez em que você se sentiu ${r.l.toLowerCase()}. O que aconteceu? O que o seu corpo sentiu?</span>` : 'Gire e descubra a emoção!'}</p>`;
     },
     patch(root, st, a) {
       if (a.t !== 'spin') return false;
@@ -71,7 +132,7 @@
       svg.style.transition = ''; svg.style.transform = `rotate(${st.rot}deg)`;
       if (res) res.innerHTML = 'Girando…';
       const r = emo[WHEEL[st.res]]; const n = st.spinAt;
-      setTimeout(() => { if (res && st.spinAt === n) res.innerHTML = `${r.e} <b>${r.l}</b><br><span>Conte uma vez em que você se sentiu ${r.l.toLowerCase()}. O que aconteceu? O que o seu corpo sentiu?</span>`; }, 3100);
+      setTimeout(() => { if (res && st.spinAt === n) res.innerHTML = `${face(WHEEL[st.res], 44)}<br><b>${r.l}</b><br><span>Conte uma vez em que você se sentiu ${r.l.toLowerCase()}. O que aconteceu? O que o seu corpo sentiu?</span>`; }, 3100);
       return true;
     },
     summary: (st) => (st.hist.length ? `Roleta das Emoções: ${st.hist.length} rodada(s) — ${st.hist.map((h) => emo[h.k].l).join(', ')}.` : ''),
@@ -185,7 +246,7 @@
   };
 
   // ---------- Jogo da Memória ----------
-  const BICHOS = ['🐶', '🐱', '🐼', '🦊', '🐸', '🐵', '🦁', '🐰', '🐨', '🐯', '🐷', '🐙'];
+  const BICHOS = Object.keys(ANIMAIS);
   G.memoria = {
     turn: true,
     options: [{ k: 'pairs', label: 'Cartas', type: 'select', choices: [['4', '8 cartas'], ['6', '12 cartas'], ['8', '16 cartas']], def: '6' }],
@@ -194,13 +255,13 @@
       const s = clone(st);
       if (a.t === 'flip') {
         if (by !== s.turn || s.wait || s.done[a.i] || s.open.includes(a.i) || a.i < 0 || a.i >= s.cards.length) return null;
-        s.open.push(a.i);
+        s.open.push(a.i); s.fl = a.i; s.hid = null;
         if (s.open.length === 2) {
           s.moves++;
           const [x, y] = s.open;
-          if (s.cards[x] === s.cards[y]) { s.done[x] = by; s.done[y] = by; s.score[by]++; s.open = []; } else s.wait = true;
+          if (s.cards[x] === s.cards[y]) { s.done[x] = by; s.done[y] = by; s.score[by]++; s.open = []; s.last = { ok: true, k: s.cards[x], by }; } else { s.wait = true; s.last = { ok: false, by }; }
         }
-      } else if (a.t === 'hide' && s.wait) { s.open = []; s.wait = false; s.turn = other(s.turn); }
+      } else if (a.t === 'hide' && s.wait) { s.hid = s.open; s.fl = null; s.open = []; s.wait = false; s.turn = other(s.turn); }
       else return null;
       return s;
     },
@@ -208,11 +269,18 @@
       const end = Object.keys(st.done).length === st.cards.length;
       const cols = st.cards.length > 12 ? 4 : st.cards.length > 8 ? 4 : 4;
       return `<div class="bq-mem" style="--cols:${cols}">${st.cards.map((e, i) => { const up = st.open.includes(i) || st.done[i];
-        return `<button type="button" class="bq-mc${up ? ' up' : ''}${st.done[i] ? ` ok by-${st.done[i]}` : ''}" data-a="${A({ t: 'flip', i })}" ${up ? 'disabled' : ''}>${up ? e : '❔'}</button>`; }).join('')}</div>
+        return `<button type="button" class="bq-mc${up ? ' up' : ''}${st.fl === i ? ' fl' : ''}${st.hid?.includes(i) ? ' unfl' : ''}${st.done[i] ? ` ok by-${st.done[i]}` : ''}" data-a="${A({ t: 'flip', i })}" ${up ? 'disabled' : ''} aria-label="${up ? ANIMAL_L[e] || 'carta' : 'carta virada'}"><span class="bq-mc-in"><span class="bq-mc-back">${cardBack}</span><span class="bq-mc-front">${ANIMAIS[e] ? animal(e) : esc(e)}</span></span></button>`; }).join('')}</div>
         <p class="bq-score">🧒 ${esc(ctx.names.C)}: <b>${st.score.C}</b> · 🧑‍⚕️ ${esc(ctx.names.T)}: <b>${st.score.T}</b> · ${st.moves} jogada(s)</p>
         ${end ? `<p class="bq-res">${st.score.C === st.score.T ? 'Empate! 🤝' : `${st.score.C > st.score.T ? '🧒 ' + esc(ctx.names.C) : '🧑‍⚕️ ' + esc(ctx.names.T)} achou mais pares! 🎉`}</p>` : ''}`;
     },
-    mount(root, st, ctx) { if (ctx.auth && st.wait) ctx.later('mem-hide', 1100, { t: 'hide' }); },
+    mount(root, st, ctx) { if (ctx.auth && st.wait) ctx.later('mem-hide', 1300, { t: 'hide' }); },
+    mascot(st, ctx) {
+      const end = Object.keys(st.done).length === st.cards.length;
+      if (end) return { t: st.score.C === st.score.T ? 'Empate! Vocês dois têm memória de elefante! 🐘' : `Fim de jogo! ${st.score.C > st.score.T ? ctx.names.C : ctx.names.T} achou mais pares. Que partida!`, mood: 'yay' };
+      if (st.last?.ok) return { t: `Achou o par do ${ANIMAL_L[st.last.k] || 'bichinho'}! Pode jogar de novo. 🎉`, mood: 'yay' };
+      if (st.last && !st.last.ok) return { t: 'Quase! Tente lembrar onde cada bichinho estava.', mood: 'oops' };
+      return { t: 'Vire duas cartas e encontre os bichinhos iguais!', mood: 'hi' };
+    },
     summary(st, ctx) {
       if (!st.moves) return '';
       const end = Object.keys(st.done).length === st.cards.length;
@@ -517,12 +585,20 @@
         ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela da criança também. Você decide se a criança pode mexer.</p>' : ''}
         ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${g.ages[0]}–${g.ages[1]} anos · ${esc(g.goal)}</small></button>`).join('')}</div>`).join('')}</div>`;
     }
+    // jogo + Zelo (o mascote só reaparece animado quando muda a fala)
+    let lastSay = '';
+    function view() {
+      const g = G[S.id]; const m = g.mascot?.(S.st, ctx());
+      const html = g.view(S.st, ctx()) + mascot(m);
+      if (m) { const key = `${m.mood}|${m.t}`; const same = key === lastSay; lastSay = key; return same ? html.replace('class="bq-mascot"', 'class="bq-mascot still"') : html; }
+      return html;
+    }
     function keepInputs() { const k = {}; root.querySelectorAll('[data-keep]').forEach((i) => { k[i.name] = { v: i.value, f: document.activeElement === i }; }); return k; }
     function restoreInputs(k) { root.querySelectorAll('[data-keep]').forEach((i) => { if (k[i.name]) { i.value = k[i.name].v; if (k[i.name].f) i.focus(); } }); }
     function render() {
       if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div>`; return; }
       const k = keepInputs();
-      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${G[S.id].view(S.st, ctx())}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
+      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${view()}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
       restoreInputs(k);
       G[S.id].mount?.(root.querySelector('[data-bq-body]'), S.st, ctx());
     }
@@ -531,7 +607,7 @@
       if (body && G[S.id].patch?.(body, S.st, a, ctx())) return;
       const k = keepInputs();
       const h = root.querySelector('.bq-h'); if (h) h.outerHTML = header();
-      if (body) { body.innerHTML = G[S.id].view(S.st, ctx()); restoreInputs(k); G[S.id].mount?.(body, S.st, ctx()); } else render();
+      if (body) { body.innerHTML = view(); restoreInputs(k); G[S.id].mount?.(body, S.st, ctx()); } else render();
     }
 
     // ---------- cliques ----------
@@ -563,7 +639,7 @@
     if (role === 'pac') send({ op: 'hello' });
     return { onMsg, active: () => !!S, hello: () => { if (role === 'pac') send({ op: 'hello' }); else if (S) send({ op: 'open', id: S.id, st: S.st, seq: S.seq, lock: S.lock, names }); }, open: (id) => openGame(id), close: closeGame };
   }
-  window.MZPlay = { mount, games: Object.keys(G) };
+  window.MZPlay = { mount, games: Object.keys(G), art: { face, animal, animals: Object.keys(ANIMAIS), emotions: Object.keys(FACE_C) } };
 
   // ---------- página da Brinquedoteca (consultório e estudo) ----------
   const page = document.querySelector('[data-bq-page]');
