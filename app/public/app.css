@@ -3865,3 +3865,14 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .dg-ev.dg-grp, .am-ev.dg-grp { border-left-style: double; border-left-width: 6px; }
 .appt-grp .appt-main span { font-weight: 600; }
 .pp-grp { margin: 0 0 4px; font-size: 14px; }
+.grp-online { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.grp-online legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.grp-form:has([name=modality] option[value=presencial]:checked) .grp-online { display: none; }
+.grp-form:has([name=tele_provider][value=meet]:checked) .grp-link { display: none; }
+.grp-form:has([name=tele_provider][value=manual]:checked) .grp-meet-now { display: none; }
+.grp-meet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.grp-meet p { margin: 0; word-break: break-all; }
+.grp-meet form { margin: 0; }
+.grp-online .fld.check { align-self: stretch; width: 100%; display: flex; flex-direction: row; justify-content: flex-start; align-items: flex-start; gap: 10px; text-align: left; margin: 0; }
+.grp-online .fld.check input { margin-top: 3px; flex: none; width: auto; }
+.grp-online .fld.check span { flex: 1; }

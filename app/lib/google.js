@@ -250,6 +250,61 @@ export async function syncAppointment(id) {
   }
 }
 
+// Grupo on-line com Google Meet: um evento (semanal, quando o grupo tem dia e horário fixos) na Google Agenda
+// do(a) responsável gera um link do Meet único para o grupo. O evento não leva nome de participante.
+// Devolve { link } ou { error } (mensagem para a tela).
+export async function groupMeet(g, start, { renew = false } = {}) {
+  if (!(await config())) return { error: 'A integração com o Google não está configurada nesta clínica.' };
+  const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [g.owner_id]);
+  if (!connected(owner)) return { error: `Para criar o link do Meet, ${owner?.name ? owner.name.split(' ')[0] : 'o(a) responsável'} precisa conectar a Google Agenda em Minha conta.` };
+  try {
+    // trocou de responsável: remove o evento da agenda antiga
+    if (g.google_event_id && g.google_owner_id && g.google_owner_id !== owner.id) {
+      const old = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [g.google_owner_id]);
+      if (connected(old)) await deleteEvent(old, g.google_cal || 'primary', g.google_event_id).catch(() => {});
+      g.google_event_id = null;
+    }
+    const cal = (g.google_event_id && g.google_cal) || owner.google_calendar_id || 'primary';
+    const path = `/calendar/v3/calendars/${encodeURIComponent(cal)}/events`;
+    if (renew && g.google_event_id) { await deleteEvent(owner, cal, g.google_event_id).catch(() => {}); g.google_event_id = null; }
+    const base = Tenancy.env('PUBLIC_URL') || '';
+    const body = {
+      summary: `Grupo · ${g.name}`,
+      description: `Encontro do grupo (${g.duration_min} min)${base ? `\n${base}/agenda/grupos/${g.id}` : ''}\n\nEvento criado pelo sistema do consultório. O link do Meet é o mesmo em todos os encontros.`,
+      start: { dateTime: rfc(start), timeZone: TZ },
+      end: { dateTime: rfc(addMinutes(start, g.duration_min)), timeZone: TZ },
+      visibility: 'private', transparency: 'opaque', reminders: { useDefault: true },
+      extendedProperties: { private: { lm_group: String(g.id) } },
+      ...(g.weekday !== null && g.weekday !== undefined && g.time ? { recurrence: ['RRULE:FREQ=WEEKLY'] } : {}),
+    };
+    let ev = null;
+    if (g.google_event_id) {
+      try { ev = await gapi(owner, 'PATCH', `${path}/${encodeURIComponent(g.google_event_id)}`, { query: { conferenceDataVersion: 1, sendUpdates: 'none' }, body }); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+    }
+    if (!ev || !ev.hangoutLink) {
+      body.conferenceData = { createRequest: { requestId: `lm-g${g.id}-${Date.now()}`, conferenceSolutionKey: { type: 'hangoutsMeet' } } };
+      ev = ev ? await gapi(owner, 'PATCH', `${path}/${encodeURIComponent(ev.id)}`, { query: { conferenceDataVersion: 1, sendUpdates: 'none' }, body })
+        : await gapi(owner, 'POST', path, { query: { conferenceDataVersion: 1, sendUpdates: 'none' }, body });
+    }
+    if (!ev.hangoutLink) throw new Error('O Google não devolveu o link do Meet (a conta Google pode não ter o Meet liberado).');
+    await q('UPDATE therapy_groups SET google_event_id = ?, google_cal = ?, google_owner_id = ?, google_error = NULL, meeting_link = ? WHERE id = ?', [ev.id, cal, owner.id, ev.hangoutLink, g.id]);
+    return { link: ev.hangoutLink };
+  } catch (e) {
+    console.error('google meet grupo', g.id, e.message);
+    await q('UPDATE therapy_groups SET google_error = ? WHERE id = ?', [String(e.message).slice(0, 250), g.id]);
+    return { error: `Não foi possível criar o link do Meet: ${e.message}` };
+  }
+}
+// Grupo encerrado ou que deixou de usar o Meet: tira o evento da Google Agenda.
+export async function groupMeetRemove(g) {
+  if (!g.google_event_id) return;
+  try {
+    const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [g.google_owner_id || g.owner_id]);
+    if (connected(owner)) await deleteEvent(owner, g.google_cal || 'primary', g.google_event_id);
+  } catch (e) { console.error('google meet grupo remover', g.id, e.message); }
+  await q('UPDATE therapy_groups SET google_event_id = NULL, google_cal = NULL, google_owner_id = NULL WHERE id = ?', [g.id]);
+}
+
 // Sincroniza em segundo plano (não atrasa a tela).
 export function syncLater(ids) {
   const list = [].concat(ids).filter(Boolean);

@@ -18,7 +18,13 @@ Em **Agenda → Grupos → Novo grupo**, preencha:
 - vagas;
 - dia da semana e horário fixos, e a duração do encontro;
 - valor por participante, por encontro (vazio ou zero = sem cobrança);
-- modalidade (presencial ou on-line), sala ou local, e o link da sala on-line (Meet, Zoom), que é o mesmo para todo o grupo.
+- modalidade (presencial ou on-line) e sala ou local;
+- sala on-line, a mesma para todo o grupo: **Google Meet — criar o link automaticamente** ou um link que você já tem (Meet, Zoom).
+
+## Link do Google Meet automático
+Com **Google Meet — criar o link automaticamente**, o sistema cria na Google Agenda do(a) responsável um evento semanal “Grupo · nome do grupo”, sem nome de participante, e usa o link do Meet desse evento em todos os encontros. O link aparece na página do grupo, com o botão **Copiar**, e vai no lembrete de cada participante.
+
+Para funcionar, o(a) responsável precisa ter conectado a Google Agenda em **Minha conta**. Sem isso, a página do grupo avisa, e depois de conectar basta clicar em **Criar link do Meet**. **Gerar novo link** troca o link nos próximos encontros. Se o grupo passar a presencial, usar outro link ou for encerrado, o evento sai da Google Agenda.
 
 O(a) psicólogo(a) vê só os grupos em que é responsável ou co-terapeuta. Administração e recepção veem todos.
 

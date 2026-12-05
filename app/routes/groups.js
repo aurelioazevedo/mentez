@@ -16,7 +16,7 @@ const r = router();
 const BASE = '/agenda/grupos';
 const nm = (p) => p.social_name || p.name;
 const first = (p) => String(nm(p)).trim().split(/\s+/)[0];
-const pros = () => q("SELECT id, name, title, crp FROM users WHERE active = 1 AND role IN ('admin','psicologo') ORDER BY role = 'admin' DESC, name");
+const pros = () => q("SELECT id, name, title, crp, (google_refresh_enc IS NOT NULL AND google_error IS NULL) gconn FROM users WHERE active = 1 AND role IN ('admin','psicologo') ORDER BY role = 'admin' DESC, name");
 const baseUrl = (req) => (Tenancy.env('PUBLIC_URL') || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
 const sel = (on) => (on ? raw('selected') : '');
 const whenTxt = (at) => `${weekday(at)}, ${brDate(at)} às ${String(at).slice(11, 16)}`;
@@ -84,7 +84,13 @@ async function groupForm(req, g, action, title) {
     <label class="fld"><span>Valor por participante, por encontro (R$)</span><input name="fee" inputmode="decimal" value="${g.fee != null ? String(g.fee).replace('.', ',') : ''}" placeholder="Ex.: 90,00"><small class="muted">Vazio ou zero: sem cobrança.</small></label>
     <label class="fld"><span>Modalidade</span><select name="modality" data-grp-mod><option value="presencial" ${sel(g.modality !== 'online')}>Presencial</option><option value="online" ${sel(g.modality === 'online')}>On-line</option></select></label>
     <label class="fld"><span>Sala / local</span><input name="place" maxlength="120" value="${g.place || ''}" placeholder="Ex.: Sala 2"></label>
-    <label class="fld span2"><span>Link da sala on-line (Meet, Zoom…) — o mesmo para todo o grupo</span><input name="meeting_link" type="url" maxlength="500" value="${g.meeting_link || ''}" placeholder="https://meet.google.com/…"><small class="muted">Cada participante recebe o link no próprio lembrete, sem ver quem mais participa.</small></label>
+    <fieldset class="fld span2 grp-online"><legend>Sala on-line — a mesma para todo o grupo</legend>
+      <label class="fld check"><input type="radio" name="tele_provider" value="meet" ${(g.tele_provider || (g.id ? 'manual' : 'meet')) === 'meet' ? raw('checked') : ''}><span><b>Google Meet — criar o link automaticamente</b><br><small class="muted">O link é criado pela Google Agenda do(a) responsável (um evento semanal “Grupo · nome”, sem nome de participante).${list.some((u) => u.id === owner && !u.gconn) ? html` <b>${(list.find((u) => u.id === owner)?.name || '').split(' ')[0]} ainda não conectou a Google Agenda</b> — conecte em <a class="link" href="/conta">Minha conta</a>.` : ''}</small></span></label>
+      <label class="fld check"><input type="radio" name="tele_provider" value="manual" ${(g.tele_provider || (g.id ? 'manual' : 'meet')) === 'manual' ? raw('checked') : ''}><span>Usar um link que eu já tenho (Meet, Zoom…)</span></label>
+      <label class="fld grp-link"><span>Link da sala</span><input name="meeting_link" type="url" maxlength="500" value="${g.tele_provider === 'meet' ? '' : g.meeting_link || ''}" placeholder="https://…"></label>
+      ${g.tele_provider === 'meet' && g.meeting_link ? html`<p class="muted small grp-meet-now">Link atual do Meet: <a class="link" href="${g.meeting_link}" target="_blank" rel="noopener">${g.meeting_link}</a></p>` : ''}
+      <small class="muted">Cada participante recebe o link no próprio lembrete, sem ver quem mais participa.</small>
+    </fieldset>
     <label class="fld span2"><span>Observação para a equipe</span><input name="notes" maxlength="500" value="${g.notes || ''}"></label>
     <div class="actions span2"><button class="btn">${g.id ? 'Salvar' : 'Cadastrar grupo'}</button><a class="btn ghost" href="${g.id ? `${BASE}/${g.id}` : BASE}">Cancelar</a></div>
   </form>`;
@@ -94,7 +100,7 @@ function checkForm(req, d) {
   if (!d.owner_id) return 'Escolha o(a) profissional responsável.';
   if (ownOnly(req.user) && d.owner_id !== req.user.id && d.cotherapist_id !== req.user.id) return 'Você precisa ser o(a) responsável ou o(a) co-terapeuta do grupo.';
   if (d.cotherapist_id === d.owner_id) d.cotherapist_id = null;
-  if (d.modality === 'online' && d.meeting_link && !/^https:\/\//i.test(d.meeting_link)) return 'O link da sala on-line precisa começar com https://';
+  if (d.modality === 'online' && d.tele_provider === 'manual' && d.meeting_link && !/^https:\/\//i.test(d.meeting_link)) return 'O link da sala on-line precisa começar com https://';
   return null;
 }
 r.get('/novo', async (req, res) => {
@@ -106,9 +112,11 @@ r.post('/', async (req, res) => {
   if (ownOnly(req.user)) d.owner_id = req.user.id;
   const err = checkForm(req, d);
   if (err) return res.flash(err, 'err').redirect(`${BASE}/novo`);
+  if (d.tele_provider === 'meet') d.meeting_link = null;
   const id = await G.create(d, req.user.id);
   await audit(req, 'grupo-criar', `group:${id}`);
-  res.flash('Grupo cadastrado. Agora inclua os participantes e marque os encontros.', 'ok').redirect(`${BASE}/${id}`);
+  const meet = d.tele_provider === 'meet' ? await G.syncMeet(id) : {};
+  res.flash(`Grupo cadastrado.${meet.link ? ' Link do Google Meet criado.' : ''} Agora inclua os participantes e marque os encontros.${meet.error ? ` Atenção: ${meet.error}` : ''}`, meet.error ? 'warn' : 'ok').redirect(`${BASE}/${id}`);
 });
 
 // ---------- encontro: presença, registro do grupo e evoluções ----------
@@ -245,6 +253,13 @@ r.get('/:gid', async (req, res, next) => {
         <form method="post" action="${BASE}/${g.id}/ativo" ${g.active ? raw('data-confirm="Encerrar o grupo? Os encontros futuros serão cancelados (sem cobrança)."') : ''}><input type="hidden" name="on" value="${g.active ? 0 : 1}"><button class="btn ghost">${g.active ? 'Encerrar grupo' : 'Reabrir grupo'}</button></form></div></header>
     ${agendaTabs('grupos')}
     ${!g.active ? html`<p class="flash warn">Grupo encerrado.</p>` : ''}
+    ${g.active && g.modality === 'online' ? html`<section class="card grp-meet">
+      ${g.meeting_link ? html`<p><b>Sala on-line${g.tele_provider === 'meet' ? ' (Google Meet)' : ''}:</b> <a class="link" href="${g.meeting_link}" target="_blank" rel="noopener">${g.meeting_link}</a> <button type="button" class="chip" data-copy-text="${g.meeting_link}">Copiar</button></p>
+        ${g.tele_provider === 'meet' ? html`<form method="post" action="${BASE}/${g.id}/meet" data-confirm="Criar um novo link do Meet? O link atual deixa de ser usado nos próximos encontros."><input type="hidden" name="novo" value="1"><button class="chip">Gerar novo link</button></form>` : ''}`
+      : g.tele_provider === 'meet' ? html`<p class="flash warn">O link do Google Meet ainda não foi criado.${g.google_error ? ` ${g.google_error}` : ''}</p>
+        <form method="post" action="${BASE}/${g.id}/meet"><button class="btn">Criar link do Meet</button></form>`
+      : html`<p class="flash warn">Grupo on-line sem link da sala. <a class="link" href="${BASE}/${g.id}/editar">Escolher o Google Meet ou informar um link</a>.</p>`}
+    </section>` : ''}
     <div class="grp-cols">
     <section class="card">
       <h2>Participantes <small class="muted">${act.length}/${g.capacity}</small></h2>
@@ -297,9 +312,18 @@ r.post('/:gid', async (req, res, next) => {
   if (ownOnly(req.user) && g.owner_id !== req.user.id) d.owner_id = g.owner_id;
   const err = checkForm(req, d);
   if (err) return res.flash(err, 'err').redirect(`${BASE}/${g.id}/editar`);
+  if (d.tele_provider === 'meet') d.meeting_link = g.tele_provider === 'meet' ? g.meeting_link : null;
   await G.update(g.id, d);
   await audit(req, 'grupo-editar', `group:${g.id}`);
-  res.flash('Grupo salvo. Link e modalidade valem para os próximos encontros.', 'ok').redirect(`${BASE}/${g.id}`);
+  const meet = await G.syncMeet(g.id); // cria, ajusta o horário ou remove o evento do Meet
+  res.flash(`Grupo salvo.${meet.link && meet.link !== g.meeting_link ? ' Link do Google Meet criado.' : ''} Link e modalidade valem para os próximos encontros.${meet.error ? ` Atenção: ${meet.error}` : ''}`, meet.error ? 'warn' : 'ok').redirect(`${BASE}/${g.id}`);
+});
+r.post('/:gid/meet', async (req, res, next) => {
+  const g = await loadGroup(req, req.params.gid);
+  if (!g) return next();
+  const out = await G.syncMeet(g.id, { renew: req.body.novo === '1' });
+  await audit(req, 'grupo-meet', `group:${g.id} ${out.link ? 'ok' : 'erro'}`);
+  res.flash(out.link ? (req.body.novo === '1' ? 'Novo link do Meet criado. Os próximos lembretes já levam o link novo.' : 'Link do Google Meet pronto.') : out.error || 'Nada a fazer.', out.link ? 'ok' : 'err').redirect(`${BASE}/${g.id}`);
 });
 r.post('/:gid/ativo', async (req, res, next) => {
   const g = await loadGroup(req, req.params.gid);
@@ -359,6 +383,7 @@ r.post('/:gid/encontros', async (req, res, next) => {
   const from = isYmd(req.body.from) && req.body.from >= todayLocal() ? req.body.from : todayLocal();
   const out = await G.generate(g, from, weeks, req.user.id);
   if (out.error) return res.flash(out.error, 'err').redirect(`${BASE}/${g.id}`);
+  if (g.modality === 'online' && g.tele_provider === 'meet' && !g.meeting_link) await G.syncMeet(g.id);
   await audit(req, 'grupo-encontros', `group:${g.id} n:${out.created}`);
   res.flash(out.created ? `${out.created} encontro(s) marcado(s). Cada participante recebe o próprio lembrete.` : 'Esses encontros já estavam marcados.', 'ok').redirect(`${BASE}/${g.id}`);
 });

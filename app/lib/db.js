@@ -1605,6 +1605,12 @@ const COLUMNS = [
   ['site_posts', 'source_url', 'VARCHAR(300) NULL'],
   // Atendimento em grupo: a sessão individual aponta para o encontro do grupo
   ['appointments', 'group_session_id', 'INT NULL'],
+  // Grupo on-line com Google Meet: um evento semanal na Google Agenda do(a) responsável gera o link do grupo
+  ['therapy_groups', 'tele_provider', 'VARCHAR(10) NULL'],
+  ['therapy_groups', 'google_event_id', 'VARCHAR(255) NULL'],
+  ['therapy_groups', 'google_cal', 'VARCHAR(255) NULL'],
+  ['therapy_groups', 'google_owner_id', 'INT NULL'],
+  ['therapy_groups', 'google_error', 'VARCHAR(255) NULL'],
 ];
 
 export async function getSetting(k) {

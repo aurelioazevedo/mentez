@@ -42,6 +42,7 @@ export function readForm(b, { int, str }) {
     cotherapist_id: int(b.cotherapist_id) || null,
     modality: b.modality === 'online' ? 'online' : 'presencial',
     place: str(b.place, 120) || null,
+    tele_provider: b.modality === 'online' ? (b.tele_provider === 'meet' ? 'meet' : 'manual') : null,
     meeting_link: str(b.meeting_link, 500) || null,
     capacity: Math.min(60, Math.max(2, int(b.capacity) || 8)),
     weekday: wd !== null && wd >= 0 && wd <= 6 ? wd : null,
@@ -51,20 +52,40 @@ export function readForm(b, { int, str }) {
     notes: str(b.notes, 500) || null,
   };
 }
-const COLS = ['name', 'kind', 'owner_id', 'cotherapist_id', 'modality', 'place', 'meeting_link', 'capacity', 'weekday', 'time', 'duration_min', 'fee', 'notes'];
+const COLS = ['name', 'kind', 'owner_id', 'cotherapist_id', 'modality', 'place', 'tele_provider', 'meeting_link', 'capacity', 'weekday', 'time', 'duration_min', 'fee', 'notes'];
 export async function create(d, userId) {
   const r = await q(`INSERT INTO therapy_groups (${COLS.join(', ')}, created_by) VALUES (${COLS.map(() => '?').join(',')}, ?)`, [...COLS.map((k) => d[k]), userId]);
   return r.insertId;
 }
 export async function update(id, d) {
   await q(`UPDATE therapy_groups SET ${COLS.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...COLS.map((k) => d[k]), id]);
-  // Link e modalidade valem para os encontros que ainda vão acontecer
+  await propagate(id, d);
+}
+// Link e modalidade valem para os encontros que ainda vão acontecer
+async function propagate(id, d) {
   await q(`UPDATE appointments a JOIN group_sessions s ON s.id = a.group_session_id
     SET a.modality = ?, a.meeting_link = ?, a.tele_provider = ? WHERE s.group_id = ? AND s.starts_at > NOW() AND a.status IN ('agendada','confirmada')`,
-  [d.modality, d.modality === 'online' ? d.meeting_link : null, d.modality === 'online' && d.meeting_link ? 'manual' : null, id]);
+  [d.modality, d.modality === 'online' ? d.meeting_link : null, d.modality === 'online' && d.meeting_link ? (d.tele_provider === 'meet' ? 'meet' : 'manual') : null, id]);
 }
+// Google Meet: cria (ou mantém) o link único do grupo pela Google Agenda do(a) responsável.
+// Sem Meet (presencial ou link próprio): tira o evento do grupo da Google Agenda.
+export async function syncMeet(id, { renew = false } = {}) {
+  const Google = await import('./google.js');
+  const g = await get(id);
+  if (!g) return {};
+  if (g.modality !== 'online' || g.tele_provider !== 'meet' || !g.active) { await Google.groupMeetRemove(g); return {}; }
+  // primeiro encontro de referência: o próximo marcado, ou o próximo dia fixo do grupo
+  let start = (await one("SELECT starts_at FROM group_sessions WHERE group_id = ? AND status = 'agendada' AND starts_at >= NOW() ORDER BY starts_at LIMIT 1", [id]))?.starts_at;
+  if (!start && g.weekday !== null && g.time) { let d = todayLocal(); while (dowOf(d) !== Number(g.weekday)) d = addDays(d, 1); start = `${d} ${g.time}:00`; if (start <= nowLocal()) start = `${addDays(d, 7)} ${g.time}:00`; }
+  if (!start) return { error: 'Para criar o link do Meet, defina o dia e o horário fixos do grupo ou marque um encontro.' };
+  const out = await Google.groupMeet(g, start, { renew });
+  if (out.link) await propagate(id, { ...g, meeting_link: out.link });
+  return out;
+}
+
 export async function setActive(id, on) {
   await q('UPDATE therapy_groups SET active = ? WHERE id = ?', [on ? 1 : 0, id]);
+  syncMeet(id).catch((e) => console.error('meet grupo', id, e.message));
   if (!on) { // encerrado: os encontros futuros são cancelados
     const fut = await q("SELECT id FROM group_sessions WHERE group_id = ? AND starts_at > NOW() AND status = 'agendada'", [id]);
     for (const s of fut) await cancelSession(s.id);
@@ -110,7 +131,7 @@ async function ensureAppt(g, s, pid) {
   if (await one('SELECT id FROM appointments WHERE group_session_id = ? AND patient_id = ?', [s.id, pid])) return 0;
   const online = g.modality === 'online';
   await q(`INSERT INTO appointments (patient_id, starts_at, duration_min, modality, meeting_link, tele_provider, created_by, plan_id, group_session_id)
-    VALUES (?,?,?,?,?,?,?,NULL,?)`, [pid, s.starts_at, s.duration_min, g.modality, online ? g.meeting_link : null, online && g.meeting_link ? 'manual' : null, s.created_by, s.id]);
+    VALUES (?,?,?,?,?,?,?,NULL,?)`, [pid, s.starts_at, s.duration_min, g.modality, online ? g.meeting_link : null, online && g.meeting_link ? (g.tele_provider === 'meet' ? 'meet' : 'manual') : null, s.created_by, s.id]);
   return 1;
 }
 // Marca um encontro e cria a sessão de cada participante ativo.
