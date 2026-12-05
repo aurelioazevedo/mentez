@@ -83,7 +83,8 @@ export async function professionals(c) {
 const hoursUntil = (dt) => (new Date(`${dt.replace(' ', 'T')}-03:00`) - Date.now()) / 3600e3;
 async function busy(ownerId, start, dur, ignoreId = 0) {
   const end = addMinutes(start, dur);
-  return one(`SELECT a.id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.status <> 'cancelada' AND p.owner_id <=> ? AND a.starts_at < ? AND DATE_ADD(a.starts_at, INTERVAL a.duration_min MINUTE) > ? AND a.id <> ?`, [ownerId, end, start, ignoreId || 0]);
+  if (await (await import('./groups.js')).busyAt(ownerId, start, dur)) return { id: 0 };
+  return one(`SELECT a.id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.status <> 'cancelada' AND a.group_session_id IS NULL AND p.owner_id <=> ? AND a.starts_at < ? AND DATE_ADD(a.starts_at, INTERVAL a.duration_min MINUTE) > ? AND a.id <> ?`, [ownerId, end, start, ignoreId || 0]);
 }
 // Grade do profissional (escala) > a do agendamento online > a do atendente virtual
 export async function gridFor(c, ownerId) { return SC.gridOf(await SC.getSchedule(ownerId), c.durationEff, c.stepEff); }

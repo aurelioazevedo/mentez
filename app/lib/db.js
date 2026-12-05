@@ -1334,6 +1334,54 @@ const SCHEMA = [
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY (token)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Atendimento em grupo: o grupo (cadastro fixo), quem participa (e a fila de espera do grupo) e cada encontro.
+  // Cada encontro gera uma sessão (appointments) por participante: lembrete, presença e cobrança continuam individuais.
+  `CREATE TABLE IF NOT EXISTS therapy_groups (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    kind VARCHAR(60) NOT NULL DEFAULT '',
+    owner_id INT NOT NULL,
+    cotherapist_id INT NULL,
+    modality ENUM('online','presencial') NOT NULL DEFAULT 'presencial',
+    place VARCHAR(120) NULL,
+    meeting_link VARCHAR(500) NULL,
+    capacity SMALLINT NOT NULL DEFAULT 8,
+    weekday TINYINT NULL,
+    time CHAR(5) NULL,
+    duration_min SMALLINT NOT NULL DEFAULT 90,
+    fee DECIMAL(10,2) NULL,
+    notes VARCHAR(500) NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    created_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX (owner_id), INDEX (active)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS group_members (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    group_id INT NOT NULL,
+    patient_id INT NOT NULL,
+    status ENUM('ativo','espera','saiu') NOT NULL DEFAULT 'ativo',
+    joined_at DATE NULL,
+    left_at DATE NULL,
+    term_link_id INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY (group_id, patient_id), INDEX (patient_id),
+    FOREIGN KEY (group_id) REFERENCES therapy_groups(id) ON DELETE CASCADE,
+    FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS group_sessions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    group_id INT NOT NULL,
+    starts_at DATETIME NOT NULL,
+    duration_min SMALLINT NOT NULL DEFAULT 90,
+    status ENUM('agendada','realizada','cancelada') NOT NULL DEFAULT 'agendada',
+    record_enc MEDIUMTEXT NULL,
+    record_by INT NULL,
+    created_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY (group_id, starts_at), INDEX (starts_at),
+    FOREIGN KEY (group_id) REFERENCES therapy_groups(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS site_media_var (
     media_id INT NOT NULL,
     aspect VARCHAR(6) NOT NULL,
@@ -1555,6 +1603,8 @@ const COLUMNS = [
   // Blog do site: artigo trazido do portal Bem-Estar Mental (original com crédito e canonical, ou adaptado com IA)
   ['site_posts', 'bem_id', 'INT NULL'],
   ['site_posts', 'source_url', 'VARCHAR(300) NULL'],
+  // Atendimento em grupo: a sessão individual aponta para o encontro do grupo
+  ['appointments', 'group_session_id', 'INT NULL'],
 ];
 
 export async function getSetting(k) {

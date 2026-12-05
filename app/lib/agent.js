@@ -458,8 +458,9 @@ async function resolvePro(c, conv, requested) {
 }
 async function conflict(ownerId, start, dur, ignoreId = 0) {
   const end = addMinutes(start, dur);
+  if (await (await import('./groups.js')).busyAt(ownerId, start, dur)) return { id: 0 };
   return one(`SELECT a.id FROM appointments a JOIN patients p ON p.id = a.patient_id
-    WHERE a.status <> 'cancelada' AND a.id <> ? AND p.owner_id <=> ? AND a.starts_at < ? AND DATE_ADD(a.starts_at, INTERVAL a.duration_min MINUTE) > ?`, [ignoreId, ownerId, end, start]);
+    WHERE a.status <> 'cancelada' AND a.group_session_id IS NULL AND a.id <> ? AND p.owner_id <=> ? AND a.starts_at < ? AND DATE_ADD(a.starts_at, INTERVAL a.duration_min MINUTE) > ?`, [ignoreId, ownerId, end, start]);
 }
 const hoursUntil = (dt) => (new Date(`${dt.replace(' ', 'T')}-03:00`) - Date.now()) / 3600e3;
 async function validSlot(c, ownerId, start, dur, ignoreId = 0, busy = null) {
@@ -684,6 +685,7 @@ async function runTool0(name, input, ctx) {
       if (!c.canReschedule) return { ok: false, erro: 'Remarcação pelo atendente virtual está desativada. Transfira para humano.' };
       const a = await ownAppt(conv, input.sessao_id);
       if (!a) return { ok: false, erro: 'Sessão não encontrada entre as sessões deste contato.' };
+      if (a.group_session_id) return { ok: false, erro: 'É um encontro de grupo, com dia e horário fixos: não dá para remarcar só para esta pessoa. Ofereça cancelar a presença neste encontro (avisando a equipe) ou transfira para humano.' };
       if (!isYmd(input.nova_data) || !isHm(input.nova_hora)) return { ok: false, erro: 'Data ou hora em formato inválido.' };
       if (hoursUntil(a.starts_at) < c.cancelMinHours) return { ok: false, erro: `A sessão é em menos de ${c.cancelMinHours} horas; remarcações em cima da hora são tratadas pela equipe. Transfira para humano.` };
       const start = `${input.nova_data} ${input.nova_hora}:00`;

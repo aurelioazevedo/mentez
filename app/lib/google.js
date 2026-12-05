@@ -210,7 +210,7 @@ async function deleteEvent(user, cal, eventId) {
 // Envia (cria, atualiza ou remove) uma sessão para a agenda Google do(a) responsável.
 export async function syncAppointment(id) {
   const a = await one(`SELECT a.*, p.name, p.social_name, p.owner_id, p.demo FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?`, [id]);
-  if (!a) return;
+  if (!a || a.group_session_id) return; // grupo: o link é o do grupo e o encontro não vira um evento por participante
   // Teleconsulta: gera/atualiza o link da plataforma escolhida (sala própria, Zoom ou Meet)
   let prov = null;
   try { prov = await (await import('./tele.js')).ensureLink(a); } catch (e) { console.error('teleconsulta', a.id, e.message); }

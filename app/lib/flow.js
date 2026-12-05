@@ -62,7 +62,7 @@ export async function setStatus(apptId, status, userId) {
   }
   // Sessão futura cancelada: o horário vai para a lista de espera.
   let freed = null;
-  if (status === 'cancelada' && ['agendada', 'confirmada'].includes(a.status)) freed = await Waitlist.slotFreed(a, userId);
+  if (status === 'cancelada' && ['agendada', 'confirmada'].includes(a.status) && !a.group_session_id) freed = await Waitlist.slotFreed(a, userId);
   return { ...a, status, freed };
 }
 

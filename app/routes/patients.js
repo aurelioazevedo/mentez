@@ -361,7 +361,7 @@ r.get('/:id', async (req, res, next) => {
         <p class="muted small sub-h">O paciente (ou o responsável legal) lê e aceita pelo link. Ficam registrados o texto exato, data, hora e IP.</p>
         ${newLink ? html`<div class="flash ok consent-new">Link criado: <input readonly value="${newLink}" id="consent-link" aria-label="Link"> <button type="button" class="chip" data-copy="#consent-link">Copiar</button></div>` : ''}
         <form method="post" action="/termos/enviar/${p.id}" class="stack">
-          ${Object.entries(tpl).filter(([, d]) => d.active).map(([k, d]) => html`<label class="fld check"><input type="checkbox" name="k_${k}" value="1" ${k !== 'gravacao_ia' ? raw('checked') : ''}><span>${d.title}${k === 'gravacao_ia' ? ' (opcional)' : ''}</span></label>`)}
+          ${Object.entries(tpl).filter(([k, d]) => d.active && k !== 'sigilo_grupo').map(([k, d]) => html`<label class="fld check"><input type="checkbox" name="k_${k}" value="1" ${k !== 'gravacao_ia' ? raw('checked') : ''}><span>${d.title}${k === 'gravacao_ia' ? ' (opcional)' : ''}</span></label>`)}
           <div class="actions"><button class="btn" name="via" value="enviar">Enviar por WhatsApp e e-mail</button><button class="btn ghost" name="via" value="link">Só gerar o link</button>
             <small class="muted">${[p.phone && p.whatsapp_optin && waOn ? 'WhatsApp ✓' : 'sem WhatsApp', p.email ? 'e-mail ✓' : 'sem e-mail'].join(' · ')}</small>
             ${can(req.user, 'usuarios') ? html`<a class="link small" href="/configuracoes/termos">Editar textos</a>` : ''}</div>

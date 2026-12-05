@@ -231,6 +231,7 @@ ${ui !== 'lateral' ? raw('<div class="glass-tip" aria-hidden="true"></div>') : '
 // Abas da área Agenda (a Escala fica dentro da Agenda)
 export const agendaTabs = (active) => html`<nav class="tabs agenda-tabs">
   <a href="/agenda" class="${active === 'semana' ? 'on' : ''}">Agenda</a>
+  <a href="/agenda/grupos" class="${active === 'grupos' ? 'on' : ''}">Grupos</a>
   <a href="/agenda/lista-espera" class="${active === 'espera' ? 'on' : ''}">Lista de espera</a>
   <a href="/escala" class="${active === 'escala' ? 'on' : ''}">Escala e bloqueios</a>
 </nav>`;

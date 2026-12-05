@@ -16,6 +16,7 @@ import * as Flow from '../lib/flow.js';
 import * as Waitlist from '../lib/waitlist.js';
 import * as Tele from '../lib/tele.js';
 import * as Ins from '../lib/insurance.js';
+import * as Groups from '../lib/groups.js';
 import { apptCard as insuranceCard } from './insurance.js';
 import { can, patientScope, canSeePatient, forbidden, ownOnly, proName } from '../lib/perm.js';
 import { todayLocal, addDays, startOfWeek, addMinutes, isYmd, isHm, longDate } from '../lib/time.js';
@@ -68,7 +69,13 @@ async function loadRange(req, start, end, profSel = null) {
       (SELECT x.id FROM payments x WHERE x.appointment_id = a.id ORDER BY x.id DESC LIMIT 1) pay_id,
       (SELECT x.paid_at IS NOT NULL FROM payments x WHERE x.appointment_id = a.id ORDER BY x.id DESC LIMIT 1) pay_paid,
       (SELECT COUNT(*) FROM appointments z WHERE z.patient_id = a.patient_id AND z.starts_at < a.starts_at AND z.status <> 'cancelada') prev_n FROM appointments a JOIN patients p ON p.id = a.patient_id LEFT JOIN users u ON u.id = p.owner_id
-    WHERE a.starts_at >= ? AND a.starts_at < ? ${sc.sql} ORDER BY a.starts_at`, [start, end, ...sc.params]);
+    WHERE a.starts_at >= ? AND a.starts_at < ? AND a.group_session_id IS NULL ${sc.sql} ORDER BY a.starts_at`, [start, end, ...sc.params]);
+  // Grupos: um bloco por encontro (“Grupo X · 6/8”), no lugar de uma sessão por participante
+  for (const s of await Groups.inRange(req.user, start, end, ownOnly(req.user) ? null : profSel)) {
+    rows.push({ id: `g${s.id}`, isGroup: true, gsid: s.id, starts_at: s.starts_at, duration_min: s.duration_min, status: s.status, modality: s.modality,
+      owner_id: s.owner_id, patient_id: 0, prof: s.prof, prev_n: 1, plan_id: null, name: `${s.name} · ${s.n_in}/${s.capacity}`, social_name: null });
+  }
+  rows.sort((x, y) => (x.starts_at < y.starts_at ? -1 : x.starts_at > y.starts_at ? 1 : 0));
   const allPros = ownOnly(req.user) ? [{ id: req.user.id, name: req.user.name, title: req.user.title }] : await q("SELECT id, name, title FROM users WHERE active = 1 AND role IN ('admin','psicologo') AND attends = 1 ORDER BY name");
   const pros = profSel && !ownOnly(req.user) ? allPros.filter((u) => u.id === profSel) : allPros;
   const showProf = pros.length > 1 && new Set(rows.map((x) => x.owner_id)).size > 1;
@@ -99,11 +106,18 @@ const busyChip = (b, d) => html`<div class="gbusy" title="Compromisso na Google 
 // Atributos do menu de contexto (botão direito / segurar) e do arrastar para remarcar.
 const movable = (a) => ['agendada', 'confirmada'].includes(a.status);
 const waDigits = (phone) => { const d = WA.normalizePhone(phone); return d || ''; };
-const ctxData = (a) => html`data-ctx="appt" data-prof="${a.owner_id || ''}" data-id="${a.id}" data-st="${a.status}" data-pid="${a.patient_id}" data-name="${nm(a)}" data-when="${a.starts_at.slice(0, 16)}" data-dur="${a.duration_min}" data-phone="${waDigits(a.phone)}" data-optin="${a.whatsapp_optin ? 1 : 0}" data-link="${a.meeting_link || ''}" data-pay="${a.pay_id || ''}" data-paid="${a.pay_paid ? 1 : 0}" ${movable(a) ? raw('draggable="true" data-move="1"') : ''}`;
+const hrefOf = (a) => (a.isGroup ? `/agenda/grupos/encontro/${a.gsid}` : `/agenda/${a.id}`);
+const ctxData = (a) => (a.isGroup ? '' : ctxData0(a));
+const ctxData0 = (a) => html`data-ctx="appt" data-prof="${a.owner_id || ''}" data-id="${a.id}" data-st="${a.status}" data-pid="${a.patient_id}" data-name="${nm(a)}" data-when="${a.starts_at.slice(0, 16)}" data-dur="${a.duration_min}" data-phone="${waDigits(a.phone)}" data-optin="${a.whatsapp_optin ? 1 : 0}" data-link="${a.meeting_link || ''}" data-pay="${a.pay_id || ''}" data-paid="${a.pay_paid ? 1 : 0}" ${movable(a) ? raw('draggable="true" data-move="1"') : ''}`;
 
 const offTags = (list) => (list || []).map((o) => html`<span class="off-tag ${o.blocked ? 'blk' : ''}">${o.blocked ? '⊘' : '☾'} ${o.name ? `${o.name}: ` : ''}${o.text}</span>`);
 
 function apptCard(a, ctx, back) {
+  if (a.isGroup) {
+    return html`<article class="appt appt-grp s-${a.status}" style="--pro:${proColor(a.owner_id)}">
+      <a href="${hrefOf(a)}" class="appt-main"><b>${a.starts_at.slice(11, 16)}–${addMinutes(a.starts_at, a.duration_min).slice(11, 16)}</b><span>👥 ${a.name}</span><small>Grupo · ${label(a.modality)}${ctx.showProf && a.prof ? ` · ${a.prof.split(' ')[0]}` : ''}</small></a>
+      <div class="appt-actions"><a class="chip" href="${hrefOf(a)}">${a.status === 'agendada' ? 'Presença e registro' : 'Ver encontro'}</a></div></article>`;
+  }
   const wa = reminder(a);
   return html`<article class="appt s-${a.status}" ${ctxData(a)} style="--pro:${proColor(a.owner_id)}">
     <button type="button" class="ctx-btn" data-ctx-open aria-label="Mais ações">⋯</button>
@@ -148,7 +162,7 @@ function dayGrid(d, ctxIn, today, opts = {}) {
     ${work.map((w) => html`<div class="dg-work" style="top:${w.top}px;height:${w.h}px" title="Horário de atendimento"></div>`)}
     ${Array.from({ length: (to - from) / 60 + 1 }, (_, i) => html`<div class="dg-hour" style="top:${i * 60 * PX}px"><span>${hhmm(from + i * 60)}</span></div>`)}
     ${busy.map(({ b, s, e }) => html`<div class="dg-busy" style="top:${(s - from) * PX}px;height:${Math.max(18, (e - s) * PX - 2)}px" title="Compromisso na Google Agenda${b.prof ? ` de ${b.prof}` : ''} (detalhes ocultos)"><span>${hhmm(s)}–${hhmm(e)} · Ocupado (Google)${b.prof ? ` · ${b.prof}` : ''}</span></div>`)}
-    ${place.map(({ a, s, e, lane }) => html`<a href="/agenda/${a.id}" class="dg-ev s-${a.status} ${opts.week ? 'wk-ev' : ''}" ${ctxData(a)} style="--pro:${opts.color ? opts.color(a) : proColor(a.owner_id)};top:${(s - from) * PX}px;height:${Math.max(24, (e - s) * PX - 2)}px;left:calc(${L}px + (100% - ${W}px) * ${lane / nLanes});width:calc((100% - ${W}px) / ${nLanes} - ${opts.week ? 2 : 4}px)" title="${a.starts_at.slice(11, 16)}–${hhmm(e)} · ${nm(a)} · ${label(a.modality)} · ${label(a.status)}">
+    ${place.map(({ a, s, e, lane }) => html`<a href="${hrefOf(a)}" class="dg-ev s-${a.status} ${opts.week ? 'wk-ev' : ''} ${a.isGroup ? 'dg-grp' : ''}" ${ctxData(a)} style="--pro:${opts.color ? opts.color(a) : proColor(a.owner_id)};top:${(s - from) * PX}px;height:${Math.max(24, (e - s) * PX - 2)}px;left:calc(${L}px + (100% - ${W}px) * ${lane / nLanes});width:calc((100% - ${W}px) / ${nLanes} - ${opts.week ? 2 : 4}px)" title="${a.starts_at.slice(11, 16)}–${hhmm(e)} · ${nm(a)} · ${label(a.modality)} · ${label(a.status)}">
       <b>${a.starts_at.slice(11, 16)}–${hhmm(e)}</b> <span>${nm(a)}</span><small>${opts.week ? kindLabel(a) : label(a.modality)}${ctx.showProf && a.prof ? ` · ${a.prof.split(' ')[0]}` : ''}</small></a>`)}
     ${d === today && now >= from && now <= to ? html`<div class="dg-now" style="top:${(now - from) * PX}px" title="Agora"></div>` : ''}
   </div>`;
@@ -158,9 +172,9 @@ function dayGrid(d, ctxIn, today, opts = {}) {
 // Agenda nova: pacientes ao lado, semana em grade de horas, ações no topo, resumo do dia
 // =====================================================================
 // Cores das sessões: por tipo de atendimento (padrão), por paciente ou por profissional
-const KIND_COLORS = { online: '#2F80ED', presencial: '#8065E8', primeira: '#E8A33D', convenio: '#16A37F' };
-const KIND_LABELS = { online: 'On-line', presencial: 'Presencial', primeira: 'Primeira sessão', convenio: 'Convênio' };
-const kindOf = (a) => (Number(a.prev_n) === 0 ? 'primeira' : a.plan_id ? 'convenio' : a.modality === 'online' ? 'online' : 'presencial');
+const KIND_COLORS = { online: '#2F80ED', presencial: '#8065E8', primeira: '#E8A33D', convenio: '#16A37F', grupo: '#C2410C' };
+const KIND_LABELS = { online: 'On-line', presencial: 'Presencial', primeira: 'Primeira sessão', convenio: 'Convênio', grupo: 'Grupo' };
+const kindOf = (a) => (a.isGroup ? 'grupo' : Number(a.prev_n) === 0 ? 'primeira' : a.plan_id ? 'convenio' : a.modality === 'online' ? 'online' : 'presencial');
 const kindLabel = (a) => KIND_LABELS[kindOf(a)];
 const PATIENT_COLORS = ['#2F80ED', '#8065E8', '#E8A33D', '#16A37F', '#D9488F', '#0EA5B7', '#C2410C', '#6D28D9', '#0F766E', '#B45309'];
 const colorFn = (mode) => (a) => (mode === 'paciente' ? PATIENT_COLORS[(Number(a.patient_id) * 7) % PATIENT_COLORS.length] : mode === 'profissional' ? proColor(a.owner_id) : KIND_COLORS[kindOf(a)]);
@@ -280,7 +294,7 @@ r.get('/', async (req, res) => {
         return html`<div class="am-cell ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : ''} ${off.length && !list.length ? 'off' : ''}" data-slot-day="${d}" data-drop-day="${d}">
           <a class="am-num" href="${url('dia', d)}" title="Ver o dia">${Number(d.slice(8))}</a>
           ${off.length ? html`<span class="am-off" title="${off.map((o) => `${o.name ? `${o.name}: ` : ''}${o.text}`).join(' · ')}">${off.some((o) => o.blocked) ? '⊘' : '☾'}</span>` : ''}
-          <div class="am-evs">${list.slice(0, 3).map((a) => html`<a href="/agenda/${a.id}" class="am-ev s-${a.status}" ${ctxData(a)} style="--pro:${proColor(a.owner_id)}" title="${a.starts_at.slice(11, 16)} ${nm(a)} · ${label(a.status)}"><b>${a.starts_at.slice(11, 16)}</b> ${nm(a).split(' ')[0]}</a>`)}
+          <div class="am-evs">${list.slice(0, 3).map((a) => html`<a href="${hrefOf(a)}" class="am-ev s-${a.status} ${a.isGroup ? 'dg-grp' : ''}" ${ctxData(a)} style="--pro:${proColor(a.owner_id)}" title="${a.starts_at.slice(11, 16)} ${nm(a)} · ${label(a.status)}"><b>${a.starts_at.slice(11, 16)}</b> ${nm(a).split(' ')[0]}</a>`)}
             ${list.length > 3 ? html`<a class="am-more" href="${url('dia', d)}">+${list.length - 3} mais</a>` : ''}
             ${(() => { const bz = dayBusy(ctx, d); return bz.length ? html`<span class="am-busy" title="Compromissos na Google Agenda (detalhes ocultos)">${bz[0].allDay ? 'Dia todo' : busyLabel(bz[0], d).slice(0, 5)} ocupado${bz.length > 1 ? ` +${bz.length - 1}` : ''}</span>` : ''; })()}</div>
           ${list.length ? html`<a class="am-count" href="${url('dia', d)}">${list.length}</a>` : ''}
@@ -465,8 +479,10 @@ r.get('/nova', async (req, res) => {
 // Conflito = mesmo(a) profissional responsável com sessões sobrepostas.
 async function conflicts(start, dur, ownerId, ignoreId = 0) {
   const end = addMinutes(start, dur);
-  return q(`SELECT a.starts_at, p.name, p.social_name FROM appointments a JOIN patients p ON p.id = a.patient_id
-    WHERE a.status <> 'cancelada' AND a.id <> ? AND p.owner_id <=> ? AND a.starts_at < ? AND DATE_ADD(a.starts_at, INTERVAL a.duration_min MINUTE) > ?`, [ignoreId, ownerId, end, start]);
+  const rows = await q(`SELECT a.starts_at, p.name, p.social_name FROM appointments a JOIN patients p ON p.id = a.patient_id
+    WHERE a.status <> 'cancelada' AND a.group_session_id IS NULL AND a.id <> ? AND p.owner_id <=> ? AND a.starts_at < ? AND DATE_ADD(a.starts_at, INTERVAL a.duration_min MINUTE) > ?`, [ignoreId, ownerId, end, start]);
+  const g = await Groups.busyAt(ownerId, start, dur);
+  return g ? [...rows, { starts_at: start, name: `grupo ${g.name}`, social_name: null }] : rows;
 }
 
 r.post('/nova', async (req, res) => {
@@ -538,7 +554,7 @@ r.get('/:id', async (req, res, next) => {
   const waLast = await one("SELECT * FROM wa_messages WHERE appointment_id = ? AND direction = 'out' ORDER BY id DESC LIMIT 1", [a.id]);
   send(res, page(req, {
     title: 'Sessão', active: 'agenda',
-    body: html`<header class="ph"><div><p class="eyebrow">${weekday(a.starts_at)}, ${longDate(a.starts_at.slice(0, 10))} · ${a.starts_at.slice(11, 16)}</p><h1><a href="/pacientes/${a.patient_id}">${nm(a)}</a></h1></div>
+    body: html`<header class="ph"><div><p class="eyebrow">${weekday(a.starts_at)}, ${longDate(a.starts_at.slice(0, 10))} · ${a.starts_at.slice(11, 16)}</p><h1><a href="/pacientes/${a.patient_id}">${nm(a)}</a></h1>${a.group_session_id ? html`<p class="muted">Sessão de grupo · <a class="link" href="/agenda/grupos/encontro/${a.group_session_id}">abrir o encontro do grupo</a></p>` : ''}</div>
       <div class="ph-actions">${badge(a.status)}${a.modality === 'online' && a.meeting_link ? (Tele.staffLink(a) !== a.meeting_link ? html`<a class="btn" href="${Tele.staffLink(a)}">${Tele.presence(a.id).pac ? html`<i class="tele-dot" aria-hidden="true"></i>Paciente aguardando — entrar` : 'Entrar na teleconsulta'}</a>` : html`<a class="btn" href="${a.meeting_link}" target="_blank" rel="noopener">${(a.tele_used || Tele.guessUsed(a.meeting_link)) === 'manual' ? 'Entrar na chamada' : `Entrar no ${Tele.SHORT[a.tele_used || Tele.guessUsed(a.meeting_link)]}`}</a>`) : ''}${!waOn && wa ? html`<a class="btn ghost" href="${wa}" target="_blank" rel="noopener">Lembrete no WhatsApp</a>` : ''}
       ${can(req.user, 'prontuario') ? html`<a class="btn ghost" href="/pacientes/${a.patient_id}?aba=prontuario">Registrar evolução</a>` : ''}
       ${FEATURES.brinquedoteca && can(req.user, 'prontuario') && a.modality === 'online' && !(a.tele_used === 'propria' || /\/tc\//.test(a.meeting_link || '')) ? html`<a class="btn ghost" href="/jogos/online/${a.id}" title="Jogos da Brinquedoteca com link para a criança (sessão pelo Meet ou Zoom)">🎲 Jogos</a>` : ''}</div></header>

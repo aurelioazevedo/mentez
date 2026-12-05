@@ -146,7 +146,7 @@ export async function list(status = 'aguardando') {
 export async function slotFreed(a, userId = null) {
   try {
     const c = await config();
-    if (!c.enabled || !a?.starts_at) return null;
+    if (!c.enabled || !a?.starts_at || a.group_session_id) return null; // vaga de grupo não vai para a lista de espera individual
     const ownerId = a.owner_id ?? (await one('SELECT p.owner_id FROM appointments x JOIN patients p ON p.id = x.patient_id WHERE x.id = ?', [a.id]))?.owner_id;
     if (!ownerId || hoursUntil(a.starts_at) < Math.max(0.5, c.minLeadHours)) return null;
     const dur = Number(a.duration_min) || 40;

@@ -3832,3 +3832,36 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 @media (prefers-reduced-motion: reduce) { .bq-vul.hot, .bq-vul .erupt, .bq-vul .smoke, .bq-wd-r i[class^="c-"], .bq-2048 i span, .bq-dots .bx { animation: none !important; } }
 .cf-copy { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; font: 14px var(--sans); margin: 6px 0 14px; }
 .tele-mhelp-t { flex-basis: 100%; margin: 0 0 4px; text-align: center; color: #fde68a; font-size: 14px; line-height: 1.5; max-width: 560px; margin-inline: auto; }
+
+/* ---------- Atendimento em grupo (Agenda → Grupos) ---------- */
+.grp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin: 14px 0; }
+.grp-card { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink); transition: border-color .15s; }
+.grp-card:hover { border-color: var(--terracota); }
+.grp-card.off { opacity: .65; }
+.grp-card p { margin: 0; }
+.grp-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.grp-top b { font-size: 16px; }
+.grp-occ { font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grp-bar { display: inline-block; width: 90px; height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.grp-bar i { display: block; height: 100%; background: var(--terracota); border-radius: 99px; }
+.grp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grp-cols { grid-template-columns: 1fr; } }
+.grp-mem li, .grp-ses li, .grp-att-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.grp-mem li:last-child, .grp-ses li:last-child, .grp-att-list li:last-child { border-bottom: 0; }
+.grp-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.grp-acts form, .grp-add, .grp-gen { margin: 0; }
+.grp-add { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.grp-gen { margin-top: 12px; }
+.grp-who { display: flex; flex-direction: column; min-width: 160px; }
+.grp-seg label { position: relative; cursor: pointer; }
+.grp-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.grp-seg span { display: inline-block; padding: 6px 11px; border-radius: 7px; font: 500 13px var(--sans); color: var(--muted); }
+.grp-seg input:checked + span { background: var(--terracota); color: #fff; }
+.grp-seg input[value="falta"]:checked + span { background: var(--err); }
+.grp-seg input[value="cancelada"]:checked + span { background: var(--creme-deep); color: var(--ink); }
+.grp-seg input:focus-visible + span { outline: 2px solid var(--terracota); outline-offset: 2px; }
+.grp-rec textarea { width: 100%; }
+.grp-rec h3 { margin-top: 18px; }
+.dg-ev.dg-grp, .am-ev.dg-grp { border-left-style: double; border-left-width: 6px; }
+.appt-grp .appt-main span { font-weight: 600; }
+.pp-grp { margin: 0 0 4px; font-size: 14px; }

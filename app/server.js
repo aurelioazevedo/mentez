@@ -50,6 +50,7 @@ import * as Intake from './lib/intake.js';
 import { publicView as consentView, publicDecide as consentDecide, internal as consentRoutes, settings as consentSettings } from './routes/consent.js';
 import privacyRoutes from './routes/privacy.js';
 import waitlistRoutes, { settings as waitlistSettings } from './routes/waitlist.js';
+import groupRoutes from './routes/groups.js';
 import importRoutes from './routes/importar.js';
 import * as Waitlist from './lib/waitlist.js';
 import * as SessionAI from './lib/sessionai.js';
@@ -358,6 +359,7 @@ app.use('/recepcao', requirePerm('agenda'), recepcaoRoutes);
 app.use('/relatorios/satisfacao', requirePerm('financeiro', 'meufin'), surveyFollowup);
 app.use('/relatorios', requirePerm('financeiro', 'meufin'), reportsRoutes);
 app.use('/agenda/lista-espera', requirePerm('agenda'), waitlistRoutes);
+app.use('/agenda/grupos', requirePerm('agenda'), groupRoutes); // atendimento em grupo
 app.use('/agenda', requirePerm('agenda'), agendaRoutes);
 app.use('/marketing/site', requirePerm('usuarios'), siteAdmin); // site da clínica (Marketing → Site)
 app.use('/marketing/bem-estar', requirePerm('agenda'), bemAdmin); // perfil no Bem-Estar Mental

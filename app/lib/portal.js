@@ -121,7 +121,8 @@ export const revokeAll = (pid) => q('UPDATE portal_sessions SET revoked_at = NOW
 export const activeSessions = (pid) => one('SELECT COUNT(*) n, MAX(last_seen_at) last FROM portal_sessions WHERE patient_id = ? AND revoked_at IS NULL AND expires_at > NOW()', [pid]);
 
 // ---------- dados do paciente ----------
-export const upcoming = (pid) => q(`SELECT a.*, u.name pro_name, u.title pro_title FROM appointments a JOIN patients p ON p.id = a.patient_id LEFT JOIN users u ON u.id = p.owner_id
+export const upcoming = (pid) => q(`SELECT a.*, COALESCE(gu.name, u.name) pro_name, COALESCE(gu.title, u.title) pro_title, g.name group_name, g.place group_place FROM appointments a JOIN patients p ON p.id = a.patient_id LEFT JOIN users u ON u.id = p.owner_id
+  LEFT JOIN group_sessions gs ON gs.id = a.group_session_id LEFT JOIN therapy_groups g ON g.id = gs.group_id LEFT JOIN users gu ON gu.id = g.owner_id
   WHERE a.patient_id = ? AND a.status IN ('agendada','confirmada','aguardando','em_atendimento') AND DATE_ADD(a.starts_at, INTERVAL a.duration_min MINUTE) >= NOW() ORDER BY a.starts_at LIMIT 20`, [pid]);
 export const past = (pid) => q("SELECT * FROM appointments WHERE patient_id = ? AND (starts_at < NOW() OR status = 'cancelada') AND status IN ('realizada','falta','cancelada') ORDER BY starts_at DESC LIMIT 30", [pid]);
 export const ownAppt = (pid, id) => one("SELECT a.*, p.name, p.social_name, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ? AND a.patient_id = ? AND a.status IN ('agendada','confirmada') AND a.starts_at > NOW()", [id, pid]);
@@ -148,6 +149,7 @@ export async function rescheduleSlots(c, pid, id) {
   const a = await ownAppt(pid, id);
   if (!a) return { error: 'Sessão não encontrada.' };
   if (!c.allowReschedule) return { error: 'A remarcação pelo portal está desativada. Fale com o consultório.' };
+  if (a.group_session_id) return { error: 'Os encontros do grupo têm dia e horário fixos. Se não puder ir, cancele esta sessão.' };
   if (hoursUntil(a.starts_at) < c.rescheduleMinHours) return { a, late: true, error: `Faltam menos de ${c.rescheduleMinHours} horas para a sessão: para remarcar, fale com o consultório pelo WhatsApp.` };
   const bc = await Booking.config();
   return { a, days: await Booking.slots(bc, a.owner_id, null, 21, { ignoreId: a.id, dur: a.duration_min }) };

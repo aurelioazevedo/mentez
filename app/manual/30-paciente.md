@@ -4,7 +4,7 @@ resumo: Respostas para pacientes: entrar no app, confirmar ou remarcar, pagar co
 icone: user
 ordem: 30
 publico: paciente
-atualizado: 2026-12-01
+atualizado: 2026-12-05
 palavras: paciente, app, entrar, código, confirmar sessão, remarcar, cancelar, pix, pagar, recibo, termo, formulário, pré-anamnese, teleconsulta, link, câmera, microfone, sala de espera
 ---
 # Guia do paciente
@@ -14,6 +14,9 @@ Acesse o endereço da clínica seguido de /paciente e informe o WhatsApp cadastr
 
 ## Confirmar, remarcar ou cancelar
 Responda ao lembrete do WhatsApp (confirmar, remarcar ou cancelar) ou use o app. Remarcações e cancelamentos seguem o prazo combinado com a clínica.
+
+## Encontros de grupo
+Se você participa de um grupo, a sessão aparece como “Encontro do grupo”, com o nome do grupo. Os encontros têm dia e horário fixos: se não puder ir, cancele a sua presença naquele encontro. Você não vê quem mais participa, e ninguém vê os seus dados.
 
 ## Pagar com Pix
 A cobrança chega pelo WhatsApp com o Pix copia e cola e o QR code. No app, os pagamentos em aberto ficam em "Pagamentos". O recibo fica disponível depois da confirmação.

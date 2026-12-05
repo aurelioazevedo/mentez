@@ -14,8 +14,9 @@ export const KINDS = {
   consentimento: 'Termo de Consentimento Livre e Esclarecido',
   contrato: 'Contrato Terapêutico',
   gravacao_ia: 'Autorização de gravação de áudio e uso de inteligência artificial',
+  sigilo_grupo: 'Termo de sigilo do grupo terapêutico',
 };
-export const VARS = { paciente: 'nome do paciente', profissional: 'Dr./Dra. responsável', crp: 'CRP do profissional', valor_sessao: 'valor da sessão', politica_faltas: 'regra de faltas', modalidade: 'presencial/on-line', data: 'data de hoje', clinica: 'nome do consultório' };
+export const VARS = { paciente: 'nome do paciente', profissional: 'Dr./Dra. responsável', crp: 'CRP do profissional', valor_sessao: 'valor da sessão', politica_faltas: 'regra de faltas', modalidade: 'presencial/on-line', data: 'data de hoje', clinica: 'nome do consultório', grupo: 'nome do grupo (termo de sigilo do grupo)' };
 
 const DEFAULTS = {
   consentimento: `Eu, {paciente}, declaro que fui informado(a) e concordo com as condições do atendimento psicológico realizado por {profissional} (CRP {crp}), no consultório {clinica}.
@@ -65,6 +66,20 @@ Eu, {paciente}, autorizo {profissional} (CRP {crp}) a captar o áudio das sessõ
 - Esta autorização é opcional: posso recusar ou revogar a qualquer momento, sem prejuízo do atendimento.
 
 {data}`,
+  sigilo_grupo: `TERMO DE SIGILO DO GRUPO TERAPÊUTICO
+
+Eu, {paciente}, ao participar de {grupo}, conduzido por {profissional} (CRP {crp}), comprometo-me a:
+
+1. Manter em sigilo tudo o que for dito nos encontros, inclusive depois que eu deixar o grupo.
+2. Não revelar a ninguém a identidade dos demais participantes nem qualquer informação que permita reconhecê-los.
+3. Não gravar, fotografar, filmar nem fazer capturas de tela dos encontros, presenciais ou on-line.
+4. Nos encontros on-line, participar de local reservado, sem outras pessoas ouvindo.
+5. Respeitar os combinados do grupo e o espaço de fala de cada participante.
+
+Estou ciente de que o(a) profissional mantém sigilo sobre o que é tratado no grupo, nos termos do Código de Ética Profissional do Psicólogo, mas não pode garantir o sigilo por parte dos demais participantes. O descumprimento deste termo pode levar ao meu desligamento do grupo.
+
+Declaro que li, compreendi e concordo com este termo.
+{data}`,
 };
 
 export async function templates() {
@@ -82,7 +97,7 @@ export async function saveTemplate(kind, { title, body, active }, userId) {
 }
 export const defaultBody = (kind) => DEFAULTS[kind];
 
-async function vars(patient) {
+async function vars(patient, extra = {}) {
   const pro = patient.owner_id ? await one('SELECT name, title, crp FROM users WHERE id = ?', [patient.owner_id]) : null;
   const clinic = await Fin.clinic(); const pol = await Fin.policy();
   return {
@@ -90,14 +105,15 @@ async function vars(patient) {
     valor_sessao: patient.session_fee ? Fin.brl(patient.session_fee) : 'combinado com o(a) profissional', politica_faltas: Fin.policyText(pol),
     modalidade: { online: 'on-line', presencial: 'presencial', hibrido: 'presencial e on-line' }[patient.modality] || 'presencial',
     data: `${Brand.get().city ? `${Brand.get().city}, ` : ''}${longDate(todayLocal())}.`, clinica: clinic.name || Brand.get().name,
+    grupo: 'um grupo terapêutico', ...Object.fromEntries(Object.entries(extra).filter(([, x]) => x)),
   };
 }
 const fill = (text, v) => String(text).replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
 export const hashOf = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
 // Cria o link (válido por 30 dias) com o texto exato de cada documento escolhido.
-export async function createLink(patient, kinds, userId) {
-  const tpl = await templates(); const v = await vars(patient);
+export async function createLink(patient, kinds, userId, extra = {}) {
+  const tpl = await templates(); const v = await vars(patient, extra);
   const docs = kinds.filter((k) => KINDS[k]).map((k) => { const body = fill(tpl[k].body, v); return { kind: k, title: tpl[k].title, version: tpl[k].version, body, hash: hashOf(body) }; });
   if (!docs.length) return null;
   const token = crypto.randomBytes(24).toString('base64url');
@@ -119,8 +135,8 @@ export const forPatient = (pid) => q('SELECT l.*, u.name who FROM consent_links 
 
 // Cria o link e envia ao paciente pelo WhatsApp e por e-mail (o que estiver disponível).
 // Devolve o link e o resultado de cada canal, para a tela avisar o que saiu e o que não saiu.
-export async function sendLink(patient, kinds, userId, { base, wa = true, email = true } = {}) {
-  const l = await createLink(patient, kinds, userId);
+export async function sendLink(patient, kinds, userId, { base, wa = true, email = true, extra = {} } = {}) {
+  const l = await createLink(patient, kinds, userId, extra);
   if (!l) return null;
   const url = `${String(base || Tenancy.env('PUBLIC_URL') || '').replace(/\/+$/, '')}/t/${l.token}`;
   const first = String(patient.social_name || patient.name).split(' ')[0];

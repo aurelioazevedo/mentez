@@ -4,7 +4,7 @@ resumo: Marcar, remarcar, repetir e cancelar sessões; situações da sessão, c
 icone: calendar
 ordem: 2
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-05
 palavras: agendar, marcar sessão, consulta, horário, recorrente, semanal, quinzenal, remarcar, cancelar, falta, confirmada, bloqueio, férias, google agenda, cores
 ---
 # Agenda
@@ -34,6 +34,9 @@ Em **Agenda → Escala e bloqueios** ([abrir](/escala)) cadastre bloqueios de ho
 
 ## Google Agenda
 [Configurações → Google Agenda](/configuracoes/google): conecte a conta Google do profissional. As sessões vão para o Google Agenda e os compromissos pessoais de lá bloqueiam o horário na Mentez.
+
+## Grupos
+Encontros de grupo aparecem como um só bloco (“Grupo X · 6/8”). Clique nele para marcar a presença e fazer o registro. Veja o artigo **Atendimento em grupo**.
 
 ## Lembretes
 Os lembretes de sessão saem pelo WhatsApp conectado (e, se configurado, por e-mail e SMS em [Lembretes](/configuracoes/lembretes)). O paciente pode confirmar, pedir para remarcar ou cancelar respondendo.

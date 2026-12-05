@@ -181,12 +181,13 @@ function apptCard(a, c, big = false) {
   const late = (h) => P.hoursUntil(a.starts_at) < h;
   const canMove = ['agendada', 'confirmada'].includes(a.status) && P.hoursUntil(a.starts_at) > 0;
   return html`<article class="pp-appt ${big ? 'big' : ''}">
+    ${a.group_name ? html`<p class="pp-grp">👥 Encontro do grupo <b>${a.group_name}</b>${a.group_place && a.modality === 'presencial' ? ` · ${a.group_place}` : ''}</p>` : ''}
     <div class="pp-when"><b>${when(a.starts_at)}</b><small>${a.duration_min} min · ${label(a.modality)}${a.pro_name ? ` · ${proName({ name: a.pro_name, title: a.pro_title })}` : ''}</small></div>
     <span class="badge ${a.status === 'confirmada' ? 'b-confirmada' : 'b-agendada'}">${a.status === 'confirmada' ? 'Confirmada' : a.status === 'agendada' ? 'Agendada' : label(a.status)}</span>
     ${a.modality === 'online' && a.meeting_link && P.hoursUntil(a.starts_at) < 1 ? html`<a class="btn" href="${a.meeting_link}" target="_blank" rel="noopener">Entrar na sessão on-line</a>` : a.modality === 'online' && a.meeting_link ? html`<p class="muted small">O link da sessão on-line aparece aqui 1 hora antes.</p>` : ''}
     ${canMove ? html`<div class="pp-acts">
       ${c.allowConfirm && a.status === 'agendada' ? html`<form method="post" action="${BASE}/sessoes/${a.id}/confirmar"><button class="btn">Confirmar presença</button></form>` : ''}
-      ${c.allowReschedule ? (late(c.rescheduleMinHours) ? '' : html`<a class="btn ghost" href="${BASE}/sessoes/${a.id}/remarcar">Remarcar</a>`) : ''}
+      ${c.allowReschedule && !a.group_session_id ? (late(c.rescheduleMinHours) ? '' : html`<a class="btn ghost" href="${BASE}/sessoes/${a.id}/remarcar">Remarcar</a>`) : ''}
       ${c.allowCancel ? (late(c.cancelMinHours) ? '' : html`<a class="btn ghost danger-text" href="${BASE}/sessoes/${a.id}/cancelar">Cancelar</a>`) : ''}
     </div>
     ${(c.allowReschedule && late(c.rescheduleMinHours)) || (c.allowCancel && late(c.cancelMinHours)) ? html`<p class="muted small">Faltam menos de ${Math.max(c.rescheduleMinHours, c.cancelMinHours)} horas: para remarcar ou cancelar, fale com o consultório.</p>` : ''}` : ''}
@@ -333,7 +334,7 @@ r.get('/sessoes/:id/cancelar', async (req, res) => {
   if (!a) return res.redirect(`${BASE}/sessoes`);
   send(res, await shell(req, 'Cancelar', 'sessoes', html`<h1>Cancelar sessão</h1>
     <section class="pp-card"><p>Cancelar a sessão de <b>${when(a.starts_at)}</b>?</p>
-    ${req.ppc.allowReschedule ? html`<p class="muted small">Se preferir, você pode <a class="link" href="${BASE}/sessoes/${a.id}/remarcar">remarcar para outro horário</a>.</p>` : ''}
+    ${req.ppc.allowReschedule && !a.group_session_id ? html`<p class="muted small">Se preferir, você pode <a class="link" href="${BASE}/sessoes/${a.id}/remarcar">remarcar para outro horário</a>.</p>` : ''}
     <form method="post" class="stack"><label class="fld"><span>Motivo (opcional)</span><input name="reason" maxlength="120"></label>
       <div class="actions"><button class="btn danger">Cancelar a sessão</button><a class="btn ghost" href="${BASE}/sessoes">Voltar</a></div></form></section>`));
 });

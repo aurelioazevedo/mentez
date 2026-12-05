@@ -136,7 +136,7 @@ export async function receive(paymentId, { method, paidAt, receiver, userId, act
 }
 
 export async function onAppointmentStatus(a, userId = null) {
-  let appt = await one('SELECT id, patient_id, starts_at, status, package_id, plan_id, auth_id FROM appointments WHERE id = ?', [a.id]);
+  let appt = await one('SELECT id, patient_id, starts_at, status, package_id, plan_id, auth_id, group_session_id FROM appointments WHERE id = ?', [a.id]);
   if (!appt) return;
   // Sessão por convênio: autorização + conta a receber da operadora (+ coparticipação); falta segue a política abaixo
   if (appt.plan_id) {
@@ -166,6 +166,20 @@ export async function onAppointmentStatus(a, userId = null) {
   // 2) aplica o que vale agora
   if (!live && !chargeFalta) return;
   if (appt.package_id || charged) return;
+  // Sessão de grupo: cobra o valor por participante do grupo (sem pacote individual)
+  if (appt.group_session_id) {
+    const g = await one('SELECT g.name, g.fee, g.owner_id FROM group_sessions s JOIN therapy_groups g ON g.id = s.group_id WHERE s.id = ?', [appt.group_session_id]);
+    const pp = await one('SELECT pay_to, fee_type FROM patients WHERE id = ?', [appt.patient_id]);
+    if (!g || !(Number(g.fee) > 0) || pp?.fee_type === 'voluntario') return;
+    const amount = live ? r2(g.fee) : noShowAmount(g.fee, pol);
+    if (amount <= 0) return;
+    const gd = appt.starts_at.slice(0, 10); const gbr = gd.split('-').reverse().join('/');
+    const gr = await rule(g.owner_id);
+    const ins = await q('INSERT IGNORE INTO payments (patient_id, appointment_id, description, amount, due_date, professional_id, receiver, issuer, origin, fee_type) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      [appt.patient_id, appt.id, live ? `Sessão de psicoterapia em grupo — ${g.name} (${gbr})` : `Falta sem aviso prévio — grupo ${g.name} (${gbr})`, amount, gd, g.owner_id, pp?.pay_to || null, gr.receipt_by, live ? 'sessao' : 'falta', 'padrao']);
+    if (ins.affectedRows) await logPay(ins.insertId, 'criado', userId, live ? 'Sessão em grupo' : 'Falta sem aviso (grupo)');
+    return;
+  }
   const pk = await activePackage(appt.patient_id);
   if (pk && (live || pol.noShowPackage)) {
     await q("UPDATE fin_packages SET sessions_used = sessions_used + 1, status = IF(sessions_used >= sessions_total, 'encerrado', status) WHERE id = ?", [pk.id]);
