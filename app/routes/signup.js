@@ -16,6 +16,7 @@ import { send, str } from '../lib/router.js';
 import { startSession } from '../lib/auth.js';
 import * as RL from '../lib/ratelimit.js';
 import * as BemF from '../lib/bemfunnel.js';
+import { TITLES, titleOk, proName, roleByTitle } from '../lib/perm.js';
 
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const crpOk = (c) => /^\d{2}\/\d{3,7}$/.test(c);
@@ -107,8 +108,8 @@ export function mount(r, layout) {
             ${pf.id ? html`<input type="hidden" name="bem" value="${bemTok}"><p class="lp-flash ok">Seu perfil do Bem-Estar Mental já preencheu os dados. Confira, crie a senha e pronto: o perfil passa a mostrar seus horários livres e ganha o destaque Bronze.</p>` : ''}
             ${origem ? html`<input type="hidden" name="origem" value="${origem}">` : ''}
             <label class="lp-fld"><span>Seu nome completo</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Ana Souza" value="${pf.name || ''}"></label>
-            <div class="lp-row lp-l"><label class="lp-fld"><span>Tratamento</span><select name="title"><option value="Dra.">Dra.</option><option value="Dr." ${pf.title === 'Dr.' ? raw('selected') : ''}>Dr.</option></select></label>
-              <label class="lp-fld"><span>CRP</span><input name="crp" required maxlength="10" placeholder="09/12345" pattern="\\d{2}/\\d{3,7}" inputmode="numeric" value="${pf.crp || ''}"></label></div>
+            <div class="lp-row lp-l"><label class="lp-fld"><span>Tratamento</span><select name="title">${TITLES.map((t) => html`<option value="${t}" ${pf.title === t ? raw('selected') : ''}>${t === 'sem' ? 'Sem' : t}</option>`)}</select></label>
+              <label class="lp-fld"><span>CRP</span><input name="crp" required maxlength="10" placeholder="09/12345" pattern="\\d{2}/\\d{3,7}" inputmode="numeric" autocomplete="off" value="${pf.crp || ''}"></label></div>
             <label class="lp-fld"><span>Nome do consultório ou clínica</span><input name="clinic" required maxlength="120" placeholder="Consultório Ana Souza" data-signup-clinic value="${pf.clinic || ''}"></label>
             <label class="lp-fld"><span>Seu endereço na Mentez</span><span class="lp-slug"><input name="slug" required maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" data-signup-slug autocomplete="off" placeholder="anasouza"><small>.${T.baseDomain()}</small></span><small class="lp-help" data-signup-slug-msg>Letras minúsculas, números e hífen.</small></label>
             <div class="lp-row"><label class="lp-fld"><span>E-mail</span><input type="email" name="email" required maxlength="190" autocomplete="email" placeholder="voce@email.com" value="${pf.email || ''}"></label>
@@ -168,7 +169,7 @@ export function mount(r, layout) {
 
   r.post('/criar-conta', RL.limit({ name: 'mentez-cadastro', windowMs: 3600e3, max: 5 }), RL.botGuard, async (req, res) => {
     const b = req.body;
-    const d = { name: str(b.name, 120), title: b.title === 'Dr.' ? 'Dr.' : 'Dra.', crp: str(b.crp, 10), clinic: str(b.clinic, 120), slug: str(b.slug, 40).toLowerCase(), email: str(b.email, 190).toLowerCase(), phone: str(b.phone, 40), city: str(b.city, 80), uf: str(b.uf, 2).toUpperCase() };
+    const d = { name: str(b.name, 120), title: titleOk(b.title) ? b.title : 'Dra.', crp: str(b.crp, 10), clinic: str(b.clinic, 120), slug: str(b.slug, 40).toLowerCase(), email: str(b.email, 190).toLowerCase(), phone: str(b.phone, 40), city: str(b.city, 80), uf: str(b.uf, 2).toUpperCase() };
     const err = !d.name || d.name.split(/\s+/).length < 2 ? 'Informe seu nome completo.' : !crpOk(d.crp) ? 'Informe o CRP no formato 00/00000.' : !d.clinic ? 'Informe o nome do consultório.'
       : !emailOk(d.email) ? 'Informe um e-mail válido.' : d.phone.replace(/\D/g, '').length < 10 ? 'Informe o WhatsApp com DDD.' : String(b.password || '').length < 10 ? 'A senha precisa ter pelo menos 10 caracteres.' : !b.terms ? 'É preciso aceitar os Termos de Uso.' : null;
     const back = `/criar-conta${b.bem ? `?bem=${encodeURIComponent(String(b.bem).slice(0, 300))}&origem=bem` : ''}`;
@@ -186,7 +187,7 @@ export function mount(r, layout) {
     const uid = await T.run(t, async () => {
       await migrate();
       const r2 = await q("INSERT INTO users (name, email, crp, title, phone, role, attends, modalities, password_hash, is_master) VALUES (?,?,?,?,?,'admin',1,'online,presencial',?,1)", [d.name, d.email, d.crp, d.title, d.phone, await bcrypt.hash(String(b.password), 12)]);
-      await Brand.save({ name: d.clinic, short: d.name, proName: `${d.title} ${d.name}`, proFirst: `${d.title} ${d.name.split(/\s+/)[0]}`, proRole: d.title === 'Dr.' ? 'Psicólogo' : 'Psicóloga', crp: d.crp, phone: d.phone, email: d.email, city: d.city, uf: d.uf });
+      await Brand.save({ name: d.clinic, short: d.name, proName: proName({ name: d.name, title: d.title }), proFirst: proName({ name: d.name.split(/\s+/)[0], title: d.title }), proRole: roleByTitle(d.title), crp: d.crp, phone: d.phone, email: d.email, city: d.city, uf: d.uf });
       await audit({ ip: req.ip, user: { id: r2.insertId } }, 'conta-criada', `cadastro Mentez ${d.slug}`);
       return r2.insertId;
     });

@@ -4,14 +4,14 @@ resumo: Convidar a equipe, perfis de acesso e o que cada um vê.
 icone: user-cog
 ordem: 21
 publico: equipe
-atualizado: 2026-12-04
-palavras: usuário, equipe, convidar, perfil de acesso, permissão, administrador, psicólogo, secretária, recepção, financeiro, desativar, redefinir senha, valor social, vagas
+atualizado: 2026-12-05
+palavras: tratamento, Dra., Dr., Sra., Sr., Srta., sem tratamento, CRP, usuário, equipe, convidar, perfil de acesso, permissão, administrador, psicólogo, secretária, recepção, financeiro, desativar, redefinir senha, valor social, vagas
 ---
 # Usuários e permissões
 
 ## Convidar
 1. Menu **Usuários** ([abrir](/usuarios)) → **Novo usuário**.
-2. Nome, e-mail, perfil e, para psicólogos, CRP e se atende (aparece na agenda e na escala).
+2. Nome, e-mail, perfil e, para psicólogos, tratamento, CRP e se atende (aparece na agenda e na escala). O **tratamento** (Dra., Dr., Sra., Sr., Srta. ou Sem tratamento) é como pacientes, documentos e o atendente virtual chamam o profissional; com “Sem tratamento”, aparece só o nome. O CRP é digitado só com números: a barra entra sozinha (ex.: 09/12345).
 3. A pessoa recebe o convite por e-mail e cria a senha.
 
 ## Valores do atendimento

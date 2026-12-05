@@ -4,7 +4,7 @@ resumo: O que configurar no primeiro dia para a clínica funcionar redondo: iden
 icone: rocket
 ordem: 0
 publico: equipe
-atualizado: 2026-12-03
+atualizado: 2026-12-05
 palavras: começar, configurar, primeiro acesso, primeiro login, implantação, onboarding, checklist
 ---
 # Primeiros passos
@@ -13,7 +13,7 @@ Na primeira vez que você entra, o **Início** mostra o cartão **Primeiros pass
 
 ## 1. Identidade da clínica
 1. Clique na **engrenagem** no topo → **Identidade da clínica** ([abrir](/configuracoes/identidade)).
-2. Preencha o nome da clínica (ou o seu, se atende sozinho), CRP, telefone, WhatsApp e endereço.
+2. Preencha o nome da clínica (ou o seu, se atende sozinho), CRP, telefone, WhatsApp e endereço. No CRP, digite só os números: a barra entra sozinha, inclusive no celular.
 3. Envie o logo (versão clara e escura), o símbolo e escolha as cores e o estilo visual.
 4. Clique em **Salvar**. A identidade aparece nos documentos, recibos, mensagens, site e app do paciente.
 

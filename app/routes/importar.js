@@ -4,7 +4,7 @@ import { audit } from '../lib/db.js';
 import { page, html, raw, brDateTime, money } from '../lib/html.js';
 import { router, send, int } from '../lib/router.js';
 import { q } from '../lib/db.js';
-import { TITLES } from '../lib/perm.js';
+import { TITLES, titleLabel } from '../lib/perm.js';
 import { canAddPro } from './subscription.js';
 import * as I from '../lib/dataimport.js';
 
@@ -92,7 +92,7 @@ async function draftPage(req, res, b) {
           <label class="fld check"><input type="checkbox" name="extras" value="1" ${opt.extras !== 0 ? raw('checked') : ''}><span>Guardar as colunas não ligadas (convênio, carteirinha, indicação…) nas observações administrativas do paciente</span></label>
           <label class="fld check"><input type="checkbox" name="messages" value="1" ${opt.messages ? raw('checked') : ''}><span>Os pacientes autorizaram receber mensagens: ligar lembretes de sessão, aniversário e pesquisa para os importados</span></label>
           <p class="muted small">Deixando desmarcado, nenhum paciente importado recebe mensagem automática. Dá para ligar depois, de uma vez, na tela desta importação, ou na ficha de cada um.</p>`
-        : html`<label class="fld"><span>Tratamento quando a planilha não indicar (Dr./Dra.)</span><select name="title">${TITLES.map((t) => html`<option ${(opt.title || 'Dra.') === t ? raw('selected') : ''}>${t}</option>`)}</select></label>
+        : html`<label class="fld"><span>Tratamento quando a planilha não indicar</span><select name="title">${TITLES.map((t) => html`<option value="${t}" ${(opt.title || 'Dra.') === t ? raw('selected') : ''}>${titleLabel(t)}</option>`)}</select></label>
           <p class="muted small">Perfis reconhecidos: psicólogo(a)/terapeuta, secretária/recepção, financeiro e administrador. Sem coluna de perfil, todos entram como Psicólogo(a). Profissionais que atendem contam no limite do plano.</p>`}
         <div class="actions"><button class="btn ghost">Atualizar prévia</button></div>
       </section>

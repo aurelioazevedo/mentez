@@ -1,4 +1,5 @@
 // LGPD e CFP: prazos de guarda, limpeza automática de contatos antigos do CRM, anonimização e exportação dos dados do paciente.
+import { proName } from './perm.js';
 import * as Brand from './brand.js';
 import * as Tenancy from './tenancy.js';
 import * as RT from './richtext.js';
@@ -95,7 +96,7 @@ export async function exportPatient(id, { withRecords }) {
   const cad = {
     nome: p.name, nome_social: p.social_name, nascimento: p.birth_date, telefone: p.phone, email: p.email, cpf: decrypt(p.cpf_enc) || null,
     endereco: decrypt(p.address_enc) || null, contato_emergencia: decrypt(p.emergency_enc) || null, modalidade: p.modality, situacao: p.status,
-    valor_sessao: p.session_fee, responsavel_financeiro: p.payer_name, responsavel_contato: p.responsible_name, profissional: p.pro ? `${p.pro_title || ''} ${p.pro} (CRP ${p.crp || '—'})`.trim() : null,
+    valor_sessao: p.session_fee, responsavel_financeiro: p.payer_name, responsavel_contato: p.responsible_name, profissional: p.pro ? `${proName({ name: p.pro, title: p.pro_title })} (CRP ${p.crp || '—'})` : null,
     autoriza_whatsapp: !!p.whatsapp_optin, consentimento_registrado_em: p.consent_at, cadastrado_em: p.created_at,
   };
   z.addFile('cadastro.json', Buffer.from(JSON.stringify(cad, null, 2)));

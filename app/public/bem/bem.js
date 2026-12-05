@@ -86,3 +86,12 @@ document.addEventListener('submit', function (e) {
   e.preventDefault(); var sub = e.submitter;
   bemModal(m, true).then(function (yes) { if (!yes) return; f.__ok = true; if (f.requestSubmit) f.requestSubmit(sub && sub.form === f ? sub : undefined); else f.submit(); f.__ok = false; });
 });
+(function () {
+// CRP: máscara 00/000000 (no celular abre o teclado numérico, que não tem “/”: a barra entra sozinha)
+var crpFmt = function (v) { var d = String(v).replace(/\D/g, '').slice(0, 9); return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; };
+document.addEventListener('input', function (e) {
+  var i = e.target; if (!(i instanceof HTMLInputElement) || i.name !== 'crp') return;
+  var v = crpFmt(i.value); if (v !== i.value) { i.value = v; i.setSelectionRange(v.length, v.length); }
+});
+document.querySelectorAll('input[name=crp]').forEach(function (i) { i.setAttribute('inputmode', 'numeric'); if (!i.placeholder) i.placeholder = '09/12345'; if (/^\d{3,9}$/.test(i.value)) i.value = crpFmt(i.value); });
+})();

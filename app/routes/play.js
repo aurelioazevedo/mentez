@@ -5,7 +5,7 @@ import { q, one, audit } from '../lib/db.js';
 import { page, bare, html, raw, VERSION, waLink, appLogo } from '../lib/html.js';
 import * as Brand from '../lib/brand.js';
 import { router, send, int, str } from '../lib/router.js';
-import { patientScope, canSeePatient, forbidden, isClinician } from '../lib/perm.js';
+import { patientScope, canSeePatient, forbidden, isClinician, proName } from '../lib/perm.js';
 import * as Play from '../lib/play.js';
 
 const r = router();
@@ -118,7 +118,7 @@ kid.get('/:tok', async (req, res) => {
   const { a, closed } = await kidAppt(req);
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
   const proU = a ? await one('SELECT name, title FROM users WHERE id = ?', [a.owner_id]).catch(() => null) : null;
-  const pro = proU ? `${proU.title ? `${proU.title} ` : ''}${proU.name}`.trim() : (Brand.get().proName || '');
+  const pro = proU ? proName(proU) : (Brand.get().proName || '');
   const cfg = { catalog: Play.catalog().map(({ id, emoji, title }) => ({ id, emoji, title })), sigUrl: `/brincar/${req.params.tok}/sinal` };
   send(res, bare('Jogos', html`<main class="bq-kid">
     <header class="bq-kid-top"><span class="tele-brand">${appLogo('tele-logo')}</span><div><b>${a ? `Olá, ${first(a.social_name || a.name)}!` : 'Jogos'}</b>${pro ? html`<small>com ${pro}</small>` : ''}</div></header>

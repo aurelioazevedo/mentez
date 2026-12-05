@@ -76,7 +76,7 @@ function form(u, action, isNew) {
     <label class="fld"><span>Nome *</span><input name="name" required maxlength="120" value="${u.name || ''}"></label>
     <label class="fld"><span>E-mail de acesso *</span><input type="email" name="email" required maxlength="190" value="${u.email || ''}" autocomplete="off"></label>
     <label class="fld"><span>Telefone</span><input name="phone" maxlength="40" value="${u.phone || ''}" inputmode="tel"></label>
-    <label class="fld"><span>Tratamento (como pacientes e o atendente se referem)</span><select name="title"><option value="">— escolha (obrigatório para psicólogos) —</option>${TITLES.map((t) => html`<option value="${t}" ${(u.title || (u.name && isClinician(u.role) ? proTitle(u) : '')) === t ? raw('selected') : ''}>${t} ${u.name ? String(u.name).split(' ')[0] : '(nome)'}</option>`)}</select></label>
+    <label class="fld"><span>Tratamento (como pacientes e o atendente se referem)</span><select name="title"><option value="">— escolha (obrigatório para psicólogos) —</option>${TITLES.map((t) => html`<option value="${t}" ${(u.title || (u.name && isClinician(u.role) ? proTitle(u) : '')) === t ? raw('selected') : ''}>${t === 'sem' ? `Sem tratamento (só ${u.name ? String(u.name).split(' ')[0] : 'o nome'})` : `${t} ${u.name ? String(u.name).split(' ')[0] : '(nome)'}`}</option>`)}</select></label>
     <label class="fld"><span>CRP (perfis clínicos)</span><input name="crp" maxlength="30" value="${u.crp || ''}" placeholder="09/00000"></label>
     <fieldset class="fld span2"><legend>Perfil de acesso *</legend>
       <div class="roles">${ROLE_KEYS.map((k) => html`<label class="role-opt"><input type="radio" name="role" value="${k}" required ${k === (u.role || 'secretaria') ? raw('checked') : ''}>

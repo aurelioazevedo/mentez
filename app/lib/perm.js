@@ -70,8 +70,14 @@ export function homeFor(user) {
 
 // Tratamento dos(as) psicólogos(as) para pacientes: “Dra. Lorrainy Mendes”, “Dr. Aurélio …”.
 // Usa o escolhido no cadastro; sem escolha (usuários antigos), deduz pelo primeiro nome (terminado em “a”/“y” → Dra.).
-export const TITLES = ['Dra.', 'Dr.'];
+// “sem”: a pessoa prefere ser chamada só pelo nome
+export const TITLES = ['Dra.', 'Dr.', 'Sra.', 'Sr.', 'Srta.', 'sem'];
+export const titleLabel = (t) => (t === 'sem' ? 'Sem tratamento' : t);
+export const titleOk = (t) => TITLES.includes(t);
+// profissão no feminino/masculino a partir do tratamento (sem tratamento: forma neutra)
+export const roleByTitle = (t) => (['Dr.', 'Sr.'].includes(t) ? 'Psicólogo' : t === 'sem' ? 'Psicólogo(a)' : 'Psicóloga');
 export function proTitle(u) {
+  if (u?.title === 'sem') return '';
   if (u?.title && TITLES.includes(u.title)) return u.title;
   const first = String(u?.name || '').trim().split(/\s+/)[0].toLowerCase();
   return /[ay]$/.test(first) ? 'Dra.' : 'Dr.';
@@ -79,6 +85,7 @@ export function proTitle(u) {
 export function proName(u) {
   const name = String(u?.name || '').trim();
   if (!name) return '';
-  if (/^dra?\.?\s/i.test(name)) return name; // já tem o título no nome
-  return `${proTitle(u)} ${name}`;
+  if (/^(dra?|sra?|srta)\.?\s/i.test(name)) return name; // já tem o tratamento no nome
+  const t = proTitle(u);
+  return t ? `${t} ${name}` : name;
 }
