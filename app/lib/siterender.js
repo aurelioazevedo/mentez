@@ -237,7 +237,7 @@ ${body.map(String).join('\n')}
   </div>
   <div class="wrap footer__small"><span>© ${new Date().getFullYear()} ${esc(b.name || b.who)}</span><span>Em caso de crise ou emergência, ligue 188 (CVV) ou 192 (SAMU).</span><a href="https://mentez.com.br" target="_blank" rel="noopener">Site feito com Mentez</a></div>
 </footer>
-${waUrl ? `<a class="wa-float${barOn ? ' wa-float--bar' : ''}" href="${esc(waUrl)}" target="_blank" rel="noopener" aria-label="Conversar pelo WhatsApp">${String(ico('wa'))}<span>WhatsApp</span></a>` : ''}
+${waUrl ? `<a class="wa-float wa-float--${esc(site.chat?.waShape || 'pilula')} wa-float--c-${esc(site.chat?.waColor || 'verde')}${barOn ? ' wa-float--bar' : ''}" href="${esc(waUrl)}" target="_blank" rel="noopener" aria-label="Conversar pelo WhatsApp">${String(ico('wa'))}<span>WhatsApp</span></a>` : ''}
 ${barOn ? `<div class="cta-bar" data-ctabar data-target="${esc(ctaHref)}"><div class="cta-bar__in"><a class="btn cta-bar__main" href="${pre}${esc(ctaHref)}">${esc(barLabel)}${String(ico('arrow', 'i btn__i'))}</a>${waUrl ? `<a class="cta-bar__wa" href="${esc(waUrl)}" target="_blank" rel="noopener" aria-label="Conversar pelo WhatsApp">${String(ico('wa'))}</a>` : ''}</div></div>` : ''}
 ${motionLoop ? `<button type="button" class="motion-toggle" data-motion-toggle aria-pressed="false">${String(ico('pause'))}<span>Pausar animações</span></button>` : ''}
 <script src="/static/site/site.js?v=${VERSION}" defer></script>

@@ -45,6 +45,10 @@ Em **Marketing → Site → Aparência**, no bloco **Atendimento no site**, ligu
 - **Chat do Zelo**: o botão **Fale com Zelo** no canto da página. Só aparece se o Zelo também estiver ligado para o site em [Configurações → Atendente virtual](/configuracoes/agente).
 - **WhatsApp**: o botão flutuante, os botões “Falar no WhatsApp”, o WhatsApp no contato e os links “Prefere conversar?” nas seções e nos artigos do blog.
 
+No mesmo bloco, escolha o **botão flutuante do WhatsApp**:
+- **Formato:** pílula com o texto “WhatsApp” (padrão; no celular mostra só o ícone), círculo, quadrado ou cantos arredondados.
+- **Cor:** verde escuro (padrão), verde oficial do WhatsApp ou cores da clínica (a cor dos botões do site, com contraste ajustado).
+
 A mudança vale depois de clicar em **Publicar**. Cada landing page tem a sua própria escolha, na aba Aparência dela.
 
 ## Domínio próprio

@@ -28,6 +28,7 @@ admin.use((req, res, next) => { req.sp = ''; req.sb = B; next(); });
 const allowFrame = (res) => { res.set('Content-Security-Policy', String(res.get('Content-Security-Policy') || '').replace("frame-ancestors 'none'", "frame-ancestors 'self'")); res.removeHeader('X-Frame-Options'); };
 const kb = (n) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
+const WA_ICO = '<svg viewBox="0 0 32 32"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.1-.5-.2-.7.1l-1 1.3c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.7 5 2.8 1.1 3.4.9 4 .8.6-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5l-.5-.4z"/></svg>';
 const TABS = [['', 'Conteúdo'], ['aparencia', 'Aparência'], ['imagens', 'Imagens e PDFs'], ['blog', 'Blog'], ['landing', 'Landing pages'], ['resultados', 'Resultados'], ['endereco', 'Endereço'], ['seo', 'Google e privacidade'], ['versoes', 'Versões']];
 const LP_TABS = [['', 'Conteúdo'], ['aparencia', 'Aparência'], ['seo', 'Google e endereço'], ['versoes', 'Versões']];
 async function shell(req, tab, title, body) {
@@ -147,13 +148,17 @@ ed.get('/aparencia', async (req, res) => {
       <section class="card"><h2>Atendimento no site</h2><p class="muted small">Escolha o que aparece para o visitante. Vale depois de publicar.</p>
         ${await (async () => { const z = await ZW.info().catch(() => ({ on: false })); return html`
         <label class="fld check"><input type="checkbox" name="chat_zelo" value="1" ${ck(site.chat?.zelo !== false)}><span><b>Chat do ${z.name || 'Zelo'}</b> — balão de conversa no canto da página, que tira dúvidas, mostra horários e marca a primeira sessão.${z.on ? '' : html` <span class="muted">O ${z.name || 'Zelo'} está desligado para o site em <a href="/configuracoes/agente">Configurações → Atendente virtual</a>, então o chat não aparece mesmo marcado.</span>`}</span></label>`; })()}
-        <label class="fld check"><input type="checkbox" name="chat_wa" value="1" ${ck(site.chat?.wa !== false)}><span><b>WhatsApp</b> — botão flutuante, botões “Falar no WhatsApp”, contato e links “Prefere conversar?” nas seções e no blog.</span></label></section>
+        <label class="fld check"><input type="checkbox" name="chat_wa" value="1" ${ck(site.chat?.wa !== false)}><span><b>WhatsApp</b> — botão flutuante, botões “Falar no WhatsApp”, contato e links “Prefere conversar?” nas seções e no blog.</span></label>
+        <div class="site-wa"><p class="small"><b>Botão flutuante do WhatsApp</b></p>
+          <div class="site-wa__row">${Object.entries(Sites.WA_SHAPES).map(([k, l]) => html`<label class="site-wa__opt"><input type="radio" name="wa_shape" value="${k}" ${ck((site.chat?.waShape || 'pilula') === k)}><span class="site-wa__btn site-wa__btn--${k}" aria-hidden="true">${raw(WA_ICO)}${k === 'pilula' ? html`<i>WhatsApp</i>` : ''}</span><small>${l}</small></label>`)}</div>
+          <div class="site-wa__row">${Object.entries(Sites.WA_COLORS).map(([k, l]) => html`<label class="site-wa__opt"><input type="radio" name="wa_color" value="${k}" ${ck((site.chat?.waColor || 'verde') === k)}><span class="site-wa__sw site-wa__sw--${k}" style="${k === 'clinica' ? (() => { const pl = Sites.palette(site, b); return `background:${pl.accent};color:${pl.onAccent}`; })() : ''}" aria-hidden="true">${raw(WA_ICO)}</span><small>${l}</small></label>`)}</div>
+          <p class="muted small">“Cores da clínica” usa a cor dos botões do site, com o contraste já ajustado. No celular, a pílula mostra só o ícone.</p></div></section>
       <div class="actions"><button class="btn">Salvar aparência</button><a class="btn ghost" href="${req.sb}/previa" target="_blank" rel="noopener">Ver prévia</a></div>
     </form>`));
 });
 ed.post('/aparencia', async (req, res) => {
   const site = await Sites.draft(req.sp);
-  await Sites.saveDraft({ ...site, layout: str(req.body.layout, 20), style: str(req.body.style, 20), motion: str(req.body.motion, 10) || site.motion, nav: str(req.body.nav, 10) || site.nav, chat: { zelo: req.body.chat_zelo === '1', wa: req.body.chat_wa === '1' } }, req.sp);
+  await Sites.saveDraft({ ...site, layout: str(req.body.layout, 20), style: str(req.body.style, 20), motion: str(req.body.motion, 10) || site.motion, nav: str(req.body.nav, 10) || site.nav, chat: { zelo: req.body.chat_zelo === '1', wa: req.body.chat_wa === '1', waShape: str(req.body.wa_shape, 12), waColor: str(req.body.wa_color, 12) } }, req.sp);
   await audit(req, 'site-aparencia');
   res.flash('Aparência salva no rascunho.').redirect(`${req.sb}/aparencia`);
 });

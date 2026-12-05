@@ -263,6 +263,9 @@ async function landingDefaults(tpl, name, main) {
 
 // garante a forma do site (seções conhecidas, todas presentes, campos limitados)
 const str = (v, n) => String(v ?? '').replace(/\r/g, '').slice(0, n);
+// Botão flutuante do WhatsApp: formato e cor
+export const WA_SHAPES = { pilula: 'Pílula com texto (atual)', circulo: 'Círculo', quadrado: 'Quadrado', arredondado: 'Cantos arredondados' };
+export const WA_COLORS = { verde: 'Verde escuro (atual)', oficial: 'Verde oficial do WhatsApp', clinica: 'Cores da clínica' };
 export function normalize(s) {
   const out = { layout: LAYOUTS[s?.layout] ? s.layout : 'editorial', style: STYLES[s?.style] ? s.style : 'areia', motion: MOTION[s?.motion] ? s.motion : 'suave', nav: NAVS[s?.nav] ? s.nav : 'classico', name: str(s?.name, 120), landing: !!s?.landing, sections: [], seo: {}, privacy: {} };
   const seen = new Set();
@@ -282,7 +285,7 @@ export function normalize(s) {
   for (const type of ORDER) if (!seen.has(type)) out.sections.push({ type, on: false });
   out.seo = { title: str(s?.seo?.title, 70), description: str(s?.seo?.description, 170), image: Number(s?.seo?.image) > 0 ? Number(s.seo.image) : null, google: str(s?.seo?.google, 100).replace(/[^A-Za-z0-9_-]/g, '') };
   out.privacy = { extra: str(s?.privacy?.extra, 4000) };
-  out.chat = { zelo: s?.chat?.zelo !== false, wa: s?.chat?.wa !== false }; // atendimento no site: chat do Zelo e botões do WhatsApp
+  out.chat = { zelo: s?.chat?.zelo !== false, wa: s?.chat?.wa !== false, waShape: WA_SHAPES[s?.chat?.waShape] ? s.chat.waShape : 'pilula', waColor: WA_COLORS[s?.chat?.waColor] ? s.chat.waColor : 'verde' }; // atendimento no site: chat do Zelo e botões do WhatsApp
   return out;
 }
 

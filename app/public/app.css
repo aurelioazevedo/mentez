@@ -3946,3 +3946,15 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 }
 .tele .tele-share .btn { background: rgba(255, 255, 255, .06); border: 1px solid color-mix(in srgb, var(--terracota-l) 45%, transparent); color: #fff; box-shadow: none; }
 .tele .tele-share .btn:hover { background: color-mix(in srgb, var(--terracota) 30%, transparent); border-color: var(--terracota-l); }
+/* Marketing → Site → Aparência: botão flutuante do WhatsApp (formato e cor) */
+.site-wa { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.site-wa__row { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 12px; }
+.site-wa__opt { display: grid; justify-items: center; gap: 6px; min-width: 112px; padding: 12px 10px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; text-align: center; }
+.site-wa__opt:has(input:checked) { border-color: var(--terracota); background: color-mix(in srgb, var(--terracota) 8%, transparent); }
+.site-wa__opt input { position: absolute; opacity: 0; pointer-events: none; }
+.site-wa__opt small { font-size: 12px; color: var(--muted); }
+.site-wa__btn, .site-wa__sw { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; background: #15803D; color: #fff; }
+.site-wa__btn svg, .site-wa__sw svg { width: 24px; height: 24px; }
+.site-wa__btn--pilula { padding: 0 14px 0 10px; border-radius: 999px; } .site-wa__btn--pilula i { font: 700 13px var(--sans); font-style: normal; }
+.site-wa__btn--circulo { width: 44px; border-radius: 50%; } .site-wa__btn--quadrado { width: 44px; border-radius: 4px; } .site-wa__btn--arredondado { width: 44px; border-radius: 13px; }
+.site-wa__sw { width: 44px; border-radius: 50%; } .site-wa__sw--oficial { background: #25D366; }

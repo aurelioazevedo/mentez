@@ -170,6 +170,16 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .wa-float .i { width: 28px; height: 28px; }
 .wa-float:hover { transform: translateY(-2px); }
 .wa-float.is-hidden { transform: translateY(160%); }
+/* formatos: pílula com texto (padrão), círculo, quadrado e cantos arredondados (só o ícone) */
+.wa-float--circulo, .wa-float--quadrado, .wa-float--arredondado { width: 60px; height: 60px; padding: 0; justify-content: center; }
+.wa-float--circulo span, .wa-float--quadrado span, .wa-float--arredondado span { display: none; }
+.wa-float--circulo .i, .wa-float--quadrado .i, .wa-float--arredondado .i { width: 32px; height: 32px; }
+.wa-float--quadrado { border-radius: 6px; }
+.wa-float--arredondado { border-radius: 18px; }
+/* cores: verde escuro (padrão), verde oficial do WhatsApp e cores da clínica */
+.wa-float--c-oficial { background: #25D366; color: #fff; }
+.wa-float--c-oficial span { color: #08361B; } /* texto escuro: branco sobre o verde oficial fica ilegível */
+.wa-float--c-clinica { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 600px) { .wa-float span { display: none; } .wa-float { padding: 0; width: 56px; justify-content: center; } }
 
 /* páginas simples (privacidade, 404) */
