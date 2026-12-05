@@ -40,8 +40,12 @@ palavras: site, página, layout, modelo, blog, artigo, landing page, formulário
 ## Resultados
 Visitas, origem (Instagram, Google, WhatsApp), cliques em agendar e WhatsApp e versões publicadas ficam na aba **Resultados**. Com a tag do Google Ads ligada (Marketing → Google Ads), o site mostra um aviso de cookies e mede as conversões do anúncio; veja o artigo **Google Ads e Perfil da Empresa**.
 
-## Zelo no site
-Com o Zelo ligado e a opção do chat do site ativada, aparece o botão **Fale com Zelo** no canto da página.
+## Zelo e WhatsApp no site
+Em **Marketing → Site → Aparência**, no bloco **Atendimento no site**, ligue ou desligue:
+- **Chat do Zelo**: o botão **Fale com Zelo** no canto da página. Só aparece se o Zelo também estiver ligado para o site em [Configurações → Atendente virtual](/configuracoes/agente).
+- **WhatsApp**: o botão flutuante, os botões “Falar no WhatsApp”, o WhatsApp no contato e os links “Prefere conversar?” nas seções e nos artigos do blog.
+
+A mudança vale depois de clicar em **Publicar**. Cada landing page tem a sua própria escolha, na aba Aparência dela.
 
 ## Domínio próprio
 [Configurações → Domínio próprio](/configuracoes/dominio): cadastre o domínio e crie no DNS o registro indicado (A ou CNAME). Com Cloudflare, o proxy pode ficar ligado (nuvem laranja), desde que em SSL/TLS o modo seja **Full**; desligado (nuvem cinza) também funciona.

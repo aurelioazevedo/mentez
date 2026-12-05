@@ -27,7 +27,7 @@ export async function context(site, { preview = false, mediaBase = '/m', path = 
   const bk = await BK.config().catch(() => ({ enabled: false }));
   const { wa } = await BK.siteWhatsApp(bk).catch(() => ({ wa: b.wa }));
   return {
-    b, preview, path, form, wa: wa || b.wa, base: clinicBase(), bookingOn: !!bk.enabled, blogCount: await Blog.count().catch(() => 0), zelo: preview ? false : (await ZW.info().catch(() => ({ on: false }))).on,
+    b, preview, path, form, wa: site?.chat?.wa === false ? '' : wa || b.wa, base: clinicBase(), bookingOn: !!bk.enabled, blogCount: await Blog.count().catch(() => 0), zelo: preview || site?.chat?.zelo === false ? false : (await ZW.info().catch(() => ({ on: false }))).on,
     gads: preview ? null : await Gads.config().then((c) => (Gads.on(c) ? c : null)).catch(() => null),
     siteUrl: preview ? '' : await Sites.siteUrl(), mediaMap: new Map(list.map((m) => [m.id, m])),
     media: (id, v, aspect, w) => `${mediaBase}/${id}/${v}/${aspect}/${w}.${list.find((m) => m.id === Number(id))?.kind === 'svg' ? 'svg' : 'webp'}`,

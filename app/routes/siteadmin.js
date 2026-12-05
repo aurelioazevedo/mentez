@@ -3,6 +3,7 @@ import express from 'express';
 import * as Tenancy from '../lib/tenancy.js';
 import * as Brand from '../lib/brand.js';
 import * as D from '../lib/domains.js';
+import * as ZW from '../lib/zeloweb.js';
 import * as Sites from '../lib/sites.js';
 import * as R from '../lib/siterender.js';
 import { context, siteHeaders, sendMedia, clinicBase } from './sitepub.js';
@@ -143,12 +144,16 @@ ed.get('/aparencia', async (req, res) => {
           <b>${st.name}</b><small class="muted">${p.serif}${p.serif !== p.sans ? ` + ${p.sans}` : ''}</small></label>`; })}</div>
         ${(() => { const m = Sites.palette({ style: 'marca', layout: 'editorial' }, b); return m.adjusted ? html`<p class="muted small">Na opção “Cores da marca”, o tom dos botões passa de <b>${m.adjusted.from}</b> para <b>${m.adjusted.to}</b>, para o texto ficar legível.</p>` : ''; })()}
         <p class="muted small">✓ Todos os estilos seguem o padrão de leitura WCAG AA (contraste mínimo de 4,5:1). As fontes são hospedadas pela Mentez, sem Google Fonts, o que deixa o site mais rápido e não envia dados do visitante ao Google.</p></section>
+      <section class="card"><h2>Atendimento no site</h2><p class="muted small">Escolha o que aparece para o visitante. Vale depois de publicar.</p>
+        ${await (async () => { const z = await ZW.info().catch(() => ({ on: false })); return html`
+        <label class="fld check"><input type="checkbox" name="chat_zelo" value="1" ${ck(site.chat?.zelo !== false)}><span><b>Chat do ${z.name || 'Zelo'}</b> — balão de conversa no canto da página, que tira dúvidas, mostra horários e marca a primeira sessão.${z.on ? '' : html` <span class="muted">O ${z.name || 'Zelo'} está desligado para o site em <a href="/configuracoes/agente">Configurações → Atendente virtual</a>, então o chat não aparece mesmo marcado.</span>`}</span></label>`; })()}
+        <label class="fld check"><input type="checkbox" name="chat_wa" value="1" ${ck(site.chat?.wa !== false)}><span><b>WhatsApp</b> — botão flutuante, botões “Falar no WhatsApp”, contato e links “Prefere conversar?” nas seções e no blog.</span></label></section>
       <div class="actions"><button class="btn">Salvar aparência</button><a class="btn ghost" href="${req.sb}/previa" target="_blank" rel="noopener">Ver prévia</a></div>
     </form>`));
 });
 ed.post('/aparencia', async (req, res) => {
   const site = await Sites.draft(req.sp);
-  await Sites.saveDraft({ ...site, layout: str(req.body.layout, 20), style: str(req.body.style, 20), motion: str(req.body.motion, 10) || site.motion, nav: str(req.body.nav, 10) || site.nav }, req.sp);
+  await Sites.saveDraft({ ...site, layout: str(req.body.layout, 20), style: str(req.body.style, 20), motion: str(req.body.motion, 10) || site.motion, nav: str(req.body.nav, 10) || site.nav, chat: { zelo: req.body.chat_zelo === '1', wa: req.body.chat_wa === '1' } }, req.sp);
   await audit(req, 'site-aparencia');
   res.flash('Aparência salva no rascunho.').redirect(`${req.sb}/aparencia`);
 });
