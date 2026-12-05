@@ -29,7 +29,7 @@ Para funcionar, o(a) responsável precisa ter conectado a Google Agenda em **Min
 O(a) psicólogo(a) vê só os grupos em que é responsável ou co-terapeuta. Administração e recepção veem todos.
 
 ## Participantes e fila de espera do grupo
-Na página do grupo, escolha o paciente em **Incluir paciente**. Quem entra ganha uma sessão em cada encontro já marcado a partir de hoje. Com o grupo cheio, a pessoa vai para a **fila de espera do grupo**. Quando abrir vaga, use **Entrar no grupo**.
+Na página do grupo, em **Incluir paciente**, digite o nome ou o telefone e escolha na lista. Se a pessoa ainda não é paciente, clique em **+ Cadastrar “nome” como novo paciente**, informe o WhatsApp (e o e-mail, se quiser) e use **Cadastrar e selecionar**; depois clique em **Incluir**. Os demais dados podem ser completados depois na ficha do paciente. Quem entra ganha uma sessão em cada encontro já marcado a partir de hoje. Com o grupo cheio, a pessoa vai para a **fila de espera do grupo**. Quando abrir vaga, use **Entrar no grupo**.
 
 **Saiu do grupo** encerra a participação: as sessões futuras dela no grupo são canceladas, sem cobrança. A lista **Já participaram** guarda as datas de entrada e saída.
 

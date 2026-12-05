@@ -37,7 +37,7 @@ async function loadSession(req, id) {
 // Pacientes que o usuário pode pôr no grupo
 async function patientsFor(req) {
   const sc = patientScope(req.user);
-  return q(`SELECT p.id, p.name, p.social_name, p.owner_id FROM patients p WHERE p.status IN ('ativo','pausa') AND p.demo = 0 ${sc.sql} ORDER BY p.name`, sc.params);
+  return q(`SELECT p.id, p.name, p.social_name, p.owner_id, p.phone FROM patients p WHERE p.status IN ('ativo','pausa') AND p.demo = 0 ${sc.sql} ORDER BY p.name`, sc.params);
 }
 
 // ---------- lista ----------
@@ -268,7 +268,7 @@ r.get('/:gid', async (req, res, next) => {
           <form method="post" action="${BASE}/${g.id}/participantes/${m.patient_id}/sair" data-confirm="${first(m)} sai do grupo? As sessões futuras no grupo serão canceladas."><button class="chip">Saiu do grupo</button></form></div></li>`)}</ul>`
       : html`<p class="muted">Nenhum participante ainda.</p>`}
       ${g.active ? html`<form method="post" action="${BASE}/${g.id}/participantes" class="grp-add">
-        <label class="fld"><span>Incluir paciente</span><select name="patient_id" required><option value="">Escolha…</option>${pts.map((p) => html`<option value="${p.id}">${nm(p)}</option>`)}</select></label>
+        <label class="fld"><span>Incluir paciente</span><select name="patient_id" required data-patient-combo data-quick="${can(req.user, 'cadastro') ? 1 : 0}" data-prof="${g.owner_id || ''}"><option value="">Escolha…</option>${pts.map((p) => html`<option value="${p.id}" data-phone="${p.phone || ''}">${nm(p)}</option>`)}</select></label>
         <label class="fld check"><input type="checkbox" name="espera" value="1" ${full ? raw('checked disabled') : ''}><span>Pôr na fila de espera do grupo${full ? ' (grupo cheio)' : ''}</span></label>
         <div class="actions"><button class="btn">${full ? 'Pôr na espera' : 'Incluir'}</button></div>
         <p class="muted small">Quem entra ganha uma sessão em cada encontro já marcado a partir de hoje. ${termOn ? 'Envie o termo de sigilo do grupo a cada participante.' : ''}</p>
