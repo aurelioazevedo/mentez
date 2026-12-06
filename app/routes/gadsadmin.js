@@ -34,7 +34,9 @@ async function adsSection(req) {
       <p class="muted small">Conectado como ${a.email || 'conta Google'}.</p>
       ${err ? html`<p class="flash err">${err}</p>` : ''}
       ${usable.length ? html`<form method="post" action="/marketing/google-ads/conta" class="gads-accs">${usable.map((x) => html`<label class="gbp-item"><input type="radio" name="id" value="${x.id}" required><span><b>${x.name}</b><small>${GAA.fmtId(x.id)} · ${x.currency || ''}${x.test ? ' · conta de teste' : ''}${x.via ? ` · pela conta de administrador ${GAA.fmtId(x.via)}` : ''}</small></span></label>`)}
-        <div class="actions"><button class="btn">Usar esta conta</button></div></form>` : !err ? html`<p>Nenhuma conta comum e ativa do Google Ads nesta conta Google. Crie em ads.google.com (ou peça acesso à conta da clínica) e conecte de novo.</p>` : ''}
+        <div class="actions"><button class="btn">Usar esta conta</button></div></form>` : !err ? html`<p>Nenhuma conta comum e ativa do Google Ads nesta conta Google. Crie em ads.google.com (ou peça acesso à conta da clínica) e conecte de novo.</p>
+        ${accs.some((x) => x.manager) ? html`<p class="muted small">Só há conta de administrador (ela não veicula anúncios). Entre nela em ads.google.com, vá em <b>Contas → + → Criar nova conta</b> e crie uma conta comum dentro dela; depois recarregue esta página.</p>` : ''}` : ''}
+      <p class="muted small">As campanhas e o bloco <b>Automático</b> aparecem depois que você escolhe uma conta comum.</p>
       ${other.length ? html`<details class="small"><summary>Contas encontradas que não podem ser usadas (${other.length})</summary><ul>${other.map((x) => html`<li><b>${x.name}</b> ${GAA.fmtId(x.id)}${x.test ? ' · teste' : ''}: ${why(x)}</li>`)}</ul></details>` : ''}
       <form method="post" action="/marketing/google-ads/desconectar"><button class="btn ghost btn-sm">Desconectar</button></form></section>`;
   }
