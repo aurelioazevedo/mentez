@@ -3975,3 +3975,17 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .gbp-edit { width: 100%; font: inherit; line-height: 1.5; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: var(--ink); resize: vertical; margin: 6px 0 2px; }
 .gbp-edit:focus { outline: 2px solid color-mix(in srgb, var(--terracota) 40%, transparent); border-color: var(--terracota); }
 .gbp-savebar { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); }
+/* Google Ads automático */
+.gads-auto { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 14px 0; background: color-mix(in srgb, var(--brand, #2a9d8f) 5%, transparent); }
+.gads-auto h3 { margin: 0 0 6px; }
+.gads-auto-st { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.gads-auto-st li::before { content: '○ '; color: var(--muted); }
+.gads-auto-st li.ok::before { content: '✓ '; color: var(--ok, #2e7d32); }
+.gads-auto-pgs { display: grid; gap: 6px; }
+.gads-auto-pgs small { overflow-wrap: anywhere; }
+.gads-auto-log { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; font-size: 14px; }
+.gads-auto-log:empty { display: none; }
+.gads-auto-log li.ok { color: var(--ok, #2e7d32); }
+.gads-auto-made { display: grid; gap: 10px; padding-left: 1.1rem; margin-top: 8px; }
+.gads-auto-made li small { display: block; overflow-wrap: anywhere; }
+.gads-auto-log li.gads-auto-done { list-style: none; margin-left: -1.2rem; margin-top: 4px; }

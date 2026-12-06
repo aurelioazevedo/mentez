@@ -160,13 +160,14 @@ Responda SOMENTE com JSON válido, sem comentários, neste formato:
 - descriptions: exatamente 4 descrições com NO MÁXIMO 90 caracteres cada.
 - tips: 3 dicas curtas de configuração (orçamento inicial, segmentação por local, horários), lembrando que não é permitido remarketing nem público por condição de saúde.`;
 
-export async function generateAds({ city, services, modality, extra, userId }) {
+export async function generateAds({ city, services, modality, extra, page, userId }) {
   const svc = String(services || '').trim().slice(0, 300);
   const cty = String(city || '').trim().slice(0, 80);
-  if (!svc) return { ok: false, error: 'Informe os serviços ou temas que quer anunciar.' };
+  const pg = String(page || '').trim().slice(0, 2000);
+  if (!svc && !pg) return { ok: false, error: 'Informe os serviços ou temas que quer anunciar.' };
   const key = await D.aiKeyFor(await D.aiConfig(), userId);
   if (key.error) return { ok: false, error: key.error };
-  const user = `Serviços/temas: ${svc}\nCidade/região: ${cty || 'não informada (atendimento on-line)'}\nModalidade: ${MODALITIES[modality] || MODALITIES.ambos}${extra ? `\nObservações: ${String(extra).slice(0, 300)}` : ''}`;
+  const user = `${pg ? `Conteúdo da página de destino (anuncie o que ela oferece, com as palavras dela):\n${pg}\n\n` : ''}Serviços/temas: ${svc || 'os da página de destino'}\nCidade/região: ${cty || 'não informada (atendimento on-line)'}\nModalidade: ${MODALITIES[modality] || MODALITIES.ambos}${extra ? `\nObservações: ${String(extra).slice(0, 300)}` : ''}`;
   const r = await D.aiWrite(key, AD_SYSTEM, user, { effort: 'low' });
   if (!r.ok) return r;
   await D.logUse(userId, key, 'mkt-gads', r.model, r.inTok, r.outTok, r.cost).catch(() => {});

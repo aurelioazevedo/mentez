@@ -7,6 +7,7 @@ import { router, send } from '../lib/router.js';
 import * as Gads from '../lib/gads.js';
 import * as Sites from '../lib/sites.js';
 import * as GAA from '../lib/gadsapi.js';
+import * as Auto from '../lib/gadsauto.js';
 import { q } from '../lib/db.js';
 import { int } from '../lib/router.js';
 
@@ -58,6 +59,7 @@ async function adsSection(req) {
       <div class="kpi"><span>Contatos</span><b>${tot.leads}</b><small>${tot.leads ? `${BRL(tot.cost / tot.leads)} por contato` : 'formulário ou WhatsApp'}</small></div>
       <div class="kpi"><span>Pacientes</span><b>${tot.pats}</b><small>${tot.pats ? `${BRL(tot.cost / tot.pats)} por paciente` : 'com sessão realizada'}</small></div>
     </section>
+    ${await autoCard(g, camps)}
     ${camps.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Orçamento/dia</th><th class="num">Cliques</th><th class="num">Custo</th><th class="num">Contatos</th><th class="num">Pacientes</th><th class="num">Custo/paciente</th><th></th></tr></thead><tbody>
       ${camps.map((x) => { const k = byId.get(x.id) || { leads: 0, pats: 0 }; return html`<tr><td>${x.name}${x.type && x.type !== 'SEARCH' ? html` <small class="muted">· ${x.type.toLowerCase()}</small>` : ''}</td>
         <td><span class="badge ${x.status === 'ENABLED' ? 'b-realizada' : 'b-falta'}">${GAA.STATUS[x.status] || x.status}</span></td>
@@ -83,6 +85,29 @@ async function adsSection(req) {
         <p class="muted small span2">Antes de enviar, o Mentez confere os limites de caracteres e as normas do CFP e do Google (sem promessa de resultado, preço como chamariz, depoimentos ou superlativos). Remarketing e públicos por condição de saúde não são usados.</p>
         <div class="actions span2"><button class="btn" data-confirm="Criar a campanha no Google Ads? Ela nasce pausada e não gera custo até você ativar.">Criar campanha (pausada)</button></div>
       </form></details>
+  </section>`;
+}
+
+// ---------- Automático: conversões + uma campanha por página (site e landing pages) ----------
+async function autoCard(g, camps) {
+  const pgs = await Auto.pages();
+  const made = await Auto.created();
+  const geo = await Auto.defaultGeo().catch(() => []);
+  const convOn = Gads.on(g) && Object.keys(g.conv).length === 3;
+  const byPath = new Map(); for (const m of made) if (camps.some((x) => x.id === m.id && x.status !== 'REMOVED') && !byPath.has(m.path)) byPath.set(m.path, m);
+  return html`<section class="gads-auto" id="automatico">
+    <h3>Automático: anúncios para o site e as landing pages</h3>
+    <p class="muted small">O Mentez faz tudo de uma vez: cria as conversões no Google Ads (WhatsApp, formulário e agendamento), pega as etiquetas e liga a tag no site, ativa a marcação automática da conta e cria <b>uma campanha de pesquisa por página</b>, com palavras-chave, títulos e descrições gerados pela IA a partir do texto da própria página, dentro das normas do CFP e do Google. As campanhas nascem <b>pausadas</b>: revise e clique em <b>Ativar</b>.</p>
+    <ul class="gads-auto-st"><li class="${convOn ? 'ok' : ''}">${convOn ? html`Conversões ligadas: tag ${g.tagId}, 3 etiquetas` : 'Conversões: serão criadas e as etiquetas, salvas aqui'}</li><li>Marcação automática (gclid): conferida e ligada se precisar</li></ul>
+    ${pgs.length ? html`<form class="form-grid" data-gads-auto>
+      <fieldset class="fld span2"><legend>Páginas para anunciar</legend><div class="gads-auto-pgs">${pgs.map((p) => html`<label class="gbp-item"><input type="checkbox" data-auto-page value="${p.path}" data-name="${p.name}" ${!p.path && !byPath.has('') ? raw('checked') : ''}><span><b>${p.name}</b><small>${p.url}${p.kind === 'landing' ? ' · landing page' : ''}${byPath.has(p.path) ? html` · já tem campanha automática: ${byPath.get(p.path).name}` : ''}</small></span></label>`)}</div></fieldset>
+      <label class="fld"><span>Orçamento diário por campanha (R$)</span><input name="daily" inputmode="decimal" value="20" required></label>
+      <label class="fld"><span>Destaques <small class="muted">(opcional)</small></span><input name="extra" maxlength="300" placeholder="Ex.: ansiedade, terapia de casal, atendimento on-line"></label>
+      <div class="fld span2 gads-geo" data-gads-geo data-geo-init="${JSON.stringify(geo)}"><span>Cidades ou regiões</span><input type="search" placeholder="Digite a cidade e escolha" data-geo-q autocomplete="off" aria-label="Buscar cidade ou região"><ul class="gads-geo-list" data-geo-list></ul><div class="gads-geo-sel" data-geo-sel></div><textarea name="geo" hidden data-geo-val></textarea></div>
+      <div class="actions span2"><button class="btn">Criar tudo automaticamente</button></div>
+      <ol class="gads-auto-log span2" data-auto-log aria-live="polite"></ol>
+    </form>` : html`<p class="muted small">Publique o site ou uma landing page em <a href="/marketing/site">Marketing → Site</a> para anunciar.</p>`}
+    ${made.length ? html`<details class="small"><summary>Anúncios criados automaticamente (${made.length})</summary><ul class="gads-auto-made">${made.map((m) => html`<li><b>${m.name}</b> <small class="muted">${m.url}</small><small>Títulos: ${m.headlines.join(' · ')}</small><small>Descrições: ${m.descriptions.join(' · ')}</small><small class="muted">Palavras-chave: ${m.keywords.join(', ')}</small></li>`)}</ul></details>` : ''}
   </section>`;
 }
 
@@ -205,5 +230,13 @@ r.post('/campanhas/:id/status', guard(async (req, res) => {
   back(res, s === 'ENABLED' ? 'Campanha ativada. O Google pode levar até 1 dia útil para revisar os anúncios.' : 'Campanha pausada.');
 }));
 r.post('/campanhas/:id/orcamento', guard(async (req, res) => { await GAA.setBudget(req.params.id, req.body.daily); await audit(req, 'gads-orcamento', `${req.params.id} ${req.body.daily}`); back(res, 'Orçamento atualizado.'); }));
+r.post('/auto/preparar', async (req, res) => {
+  try { const o = await Auto.prepare(); await audit(req, 'gads-auto-preparar'); res.json({ ok: true, ...o }); } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+r.post('/auto/pagina', express.json({ limit: '8kb' }), async (req, res) => {
+  const b = req.body || {};
+  try { const o = await Auto.forPage({ path: b.path, daily: b.daily, geo: b.geo, extra: b.extra, userId: req.user.id }); await audit(req, 'gads-auto-campanha', `${o.id} ${o.name}`); res.json({ ok: true, ...o }); }
+  catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
 r.get('/locais', async (req, res) => { try { res.json({ ok: true, items: await GAA.geoSuggest(req.query.q) }); } catch (e) { res.json({ ok: false, error: e.message }); } });
 export default r;

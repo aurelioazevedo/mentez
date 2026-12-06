@@ -2042,7 +2042,34 @@ document.querySelectorAll('[data-gads-geo]').forEach((box) => {
       r.items.forEach((g) => { const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; b.textContent = g.name; b.addEventListener('click', () => { chosen.set(g.id, g.name.split(',').slice(0, 2).join(',')); sync(); list.textContent = ''; qi.value = ''; qi.focus(); }); li.append(b); list.append(li); });
     }, 300);
   });
-  box.closest('form').addEventListener('submit', (e) => { if (!chosen.size) { e.preventDefault(); mzAlert('Escolha ao menos uma cidade ou região.'); qi.focus(); } });
+  try { JSON.parse(box.dataset.geoInit || '[]').forEach((g) => chosen.set(String(g.id), g.name)); } catch { /* sem cidade padrão */ }
+  sync();
+  box.closest('form').addEventListener('submit', (e) => { if (!chosen.size) { e.preventDefault(); e.stopImmediatePropagation(); mzAlert('Escolha ao menos uma cidade ou região.'); qi.focus(); } });
+});
+
+// Google Ads automático: prepara a conta e cria uma campanha (pausada) por página escolhida, mostrando o andamento
+document.querySelectorAll('[data-gads-auto]').forEach((f) => {
+  const log = f.querySelector('[data-auto-log]'); const btn = f.querySelector('button');
+  const line = (t, cls = '') => { const li = document.createElement('li'); li.className = cls; li.textContent = t; log.append(li); return li; };
+  const post = async (url, body) => { const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body || {}) }); const d = await r.json().catch(() => ({})); if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`); return d; };
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pgs = [...f.querySelectorAll('[data-auto-page]:checked')];
+    if (!pgs.length) { mzAlert('Escolha ao menos uma página.'); return; }
+    const daily = f.elements.daily.value; const geo = f.elements.geo.value.split('\n').filter(Boolean); const extra = f.elements.extra.value;
+    if (!(nativeConfirm() ? window.confirm(`Criar ${pgs.length} campanha(s)? Elas nascem pausadas.`) : await mzAsk(`Criar ${pgs.length} campanha(s) no Google Ads? Elas nascem pausadas e não geram custo até você ativar.`))) return;
+    btn.disabled = true; log.textContent = ''; let made = 0;
+    const w = line('Preparando a conta (conversões e marcação automática)…', 'muted');
+    try { const d = await post('/marketing/google-ads/auto/preparar'); w.remove(); d.steps.forEach((s) => line(s.t, s.ok ? 'ok' : 'err-txt')); }
+    catch (err) { w.textContent = `Preparação: ${err.message}`; w.className = 'err-txt'; }
+    for (const p of pgs) {
+      const li = line(`${p.dataset.name}: gerando os textos e criando a campanha…`, 'muted');
+      try { const d = await post('/marketing/google-ads/auto/pagina', { path: p.value, daily, geo, extra }); li.textContent = `${p.dataset.name}: campanha “${d.name}” criada (pausada) com ${d.keywords} palavras-chave, ${d.headlines} títulos e ${d.descriptions} descrições.`; li.className = 'ok'; made++; }
+      catch (err) { li.textContent = `${p.dataset.name}: ${err.message}`; li.className = 'err-txt'; }
+    }
+    btn.disabled = false;
+    if (made) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'Ver as campanhas'; b.addEventListener('click', () => location.reload()); const li = document.createElement('li'); li.className = 'gads-auto-done'; li.append(b); log.append(li); }
+  });
 });
 
 // Agenda → nova sessão: o campo “Atendimento” mostra os convênios do paciente escolhido (padrão: o da ficha)

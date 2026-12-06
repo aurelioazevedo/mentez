@@ -270,6 +270,15 @@ export async function createCampaign(b) {
   return { id, name: v.name };
 }
 
+// Marcação automática (gclid) na conta: liga se estiver desligada. Devolve true quando ligou agora.
+export async function ensureAutoTagging() {
+  const cid = await cidOf();
+  const [r] = await search('SELECT customer.auto_tagging_enabled FROM customer LIMIT 1');
+  if (r?.customer?.autoTaggingEnabled) return false;
+  await call('POST', `customers/${cid}:mutate`, { operation: { update: { resourceName: `customers/${cid}`, autoTaggingEnabled: true }, updateMask: 'auto_tagging_enabled' } });
+  return true;
+}
+
 // ---------- conversões automáticas: cria as 3 ações no Google Ads e preenche a Etapa 1 ----------
 const CONV_DEF = {
   wa: { name: 'Mentez · Clique no WhatsApp', category: 'CONTACT' },

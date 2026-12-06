@@ -60,9 +60,16 @@ Se aparecer “A Mentez ainda está concluindo a ativação da integração com 
 Quando a Mentez libera a integração, aparece no topo da tela o bloco **Campanhas no Google Ads**:
 1. Clique em **Conectar Google Ads**, entre com a conta Google que acessa o Google Ads da clínica e autorize.
 2. Escolha a **conta do Google Ads**. Aparecem as contas comuns e ativas que a conta Google acessa, inclusive as que ficam dentro de uma conta de administrador (marcadas “pela conta de administrador…”). Contas de administrador e contas encerradas não podem ser escolhidas; elas ficam listadas em **Contas encontradas que não podem ser usadas**, com o motivo.
-3. Clique em **Configurar conversões automaticamente**: o Mentez cria as três conversões no Google Ads e liga a tag no site, sem copiar código.
+3. Clique em **Configurar conversões automaticamente** (ou use o **Automático**, abaixo): o Mentez cria as três conversões no Google Ads, salva as etiquetas e liga a tag no site, sem copiar código.
 
-**Criar uma campanha:** gere o anúncio no **Assistente de anúncios** e clique em **Usar na nova campanha** (títulos e descrições com aviso ficam de fora). Depois:
+**Automático (site e landing pages):** no bloco **Automático: anúncios para o site e as landing pages**, marque as páginas publicadas que quer anunciar, informe o **orçamento diário por campanha**, confira as **cidades ou regiões** (a cidade da clínica já vem escolhida) e, se quiser, escreva **destaques** (temas que devem aparecer no anúncio). Clique em **Criar tudo automaticamente**. O Mentez:
+1. cria as três conversões no Google Ads (WhatsApp, formulário e agendamento), pega a tag (AW-…) e as etiquetas, salva tudo em **Tag e conversões** e liga a tag no site e nas landing pages;
+2. liga a **marcação automática (gclid)** da conta;
+3. para cada página, a IA lê o texto da própria página (sem preços) e gera palavras-chave, negativas, títulos e descrições dentro das normas do CFP e do Google; o Mentez cria uma campanha de pesquisa **pausada** apontando para aquela página, com **Maximizar conversões** quando as conversões estão ligadas.
+
+O andamento aparece passo a passo na tela. Ao final, clique em **Ver as campanhas**, revise e clique em **Ativar**. Os textos usados ficam em **Anúncios criados automaticamente**. Páginas que já têm campanha automática aparecem indicadas e vêm desmarcadas.
+
+**Criar uma campanha manualmente:** gere o anúncio no **Assistente de anúncios** e clique em **Usar na nova campanha** (títulos e descrições com aviso ficam de fora). Depois:
 - dê um nome e informe o **orçamento diário**;
 - escolha a estratégia: **Maximizar cliques** para começar, ou **Maximizar conversões** com as conversões ligadas;
 - busque e escolha as **cidades ou regiões**;
