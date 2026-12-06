@@ -82,7 +82,7 @@ async function adsSection(req) {
   </section>`;
 }
 
-const tabs = html`<nav class="tabs"><a href="/marketing">Reativação de pacientes</a><a href="/marketing/aniversarios">Aniversários</a><a href="/marketing/cartao">Cartão digital</a><a href="/marketing/links">Link na bio</a><a href="/marketing/bem-estar">Bem-Estar Mental</a><a href="/marketing/site">Site</a><a href="/marketing/google-ads" class="on">Google Ads</a></nav>`;
+const tabs = html`<nav class="tabs"><a href="/marketing">Reativação de pacientes</a><a href="/marketing/aniversarios">Aniversários</a><a href="/marketing/cartao">Cartão digital</a><a href="/marketing/links">Link na bio</a><a href="/marketing/bem-estar">Bem-Estar Mental</a><a href="/marketing/site">Site</a><a href="/marketing/google-ads" class="on">Google Ads</a><a href="/marketing/perfil-google">Perfil no Google</a></nav>`;
 const table = (rows, head) => (rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${head}</th><th class="num">Contatos</th><th class="num">Viraram pacientes</th></tr></thead>
   <tbody>${rows.map(([k, v]) => html`<tr><td>${k}</td><td class="num">${v.leads}</td><td class="num">${v.patients}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">Ainda sem contatos vindos de anúncio.</p>`);
 
@@ -98,7 +98,7 @@ r.get('/', async (req, res) => {
       <div class="kpi"><span>Tag no site</span><b>${Gads.on(c) ? 'Ligada' : 'Desligada'}</b><small>${Gads.on(c) ? `${c.tagId} · ${Object.keys(c.conv).length} de 3 conversões` : 'configure abaixo'}</small></div>
       <div class="kpi"><span>Contatos de anúncio (${rep.days} dias)</span><b>${rep.total}</b><small>formulário ou WhatsApp</small></div>
       <div class="kpi"><span>Viraram pacientes</span><b>${rep.patients}</b><small>${rep.total ? `${Math.round((rep.patients / rep.total) * 100)}% dos contatos` : 'com pelo menos 1 sessão realizada'}</small></div>
-      <div class="kpi"><span>Perfil da Empresa</span><b>${gbpDone}/${Gads.GBP.length}</b><small>passos concluídos</small></div>
+      <a class="kpi" href="/marketing/perfil-google"><span>Perfil da Empresa</span><b>${gbpDone}/${Gads.GBP.length}</b><small>passos concluídos</small></a>
     </section>
     ${await adsSection(req)}
 
@@ -141,12 +141,11 @@ r.get('/', async (req, res) => {
       <div class="gads-out" data-g-out aria-live="polite"></div>
     </section>
 
-    <form method="post" action="/marketing/google-ads/perfil" class="card" id="perfil">
+    <section class="card" id="perfil">
       <h2>5. Perfil da Empresa no Google (gratuito)</h2>
-      <p class="muted small">É o cartão do consultório no Google Maps e na pesquisa. Não precisa de anúncio e costuma trazer muitos contatos. Marque o que já fez:</p>
-      <ul class="gbp-list">${Gads.GBP.map((x) => html`<li><label class="gbp-item"><input type="checkbox" name="done" value="${x.key}" ${c.gbp[x.key] ? raw('checked') : ''}><span><b>${x.title}</b><small>${x.text}</small></span></label></li>`)}</ul>
-      <div class="actions"><button class="btn ghost">Salvar progresso</button></div>
-    </form>
+      <p class="muted small">O cartão do consultório no Google Maps. Não precisa de anúncio e costuma trazer muitos contatos. Dados prontos para copiar, textos gerados com IA e o passo a passo ficam em <b>Perfil no Google</b> (${gbpDone}/${Gads.GBP.length} passos concluídos).</p>
+      <div class="actions"><a class="btn ghost" href="/marketing/perfil-google">Abrir Perfil no Google</a></div>
+    </section>
 
     <section class="card">
       <h2>6. Resultados</h2>

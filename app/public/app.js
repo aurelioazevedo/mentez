@@ -2423,3 +2423,30 @@ document.addEventListener('input', (e) => {
   const v = crpFmt(i.value); if (v !== i.value) { i.value = v; i.setSelectionRange(v.length, v.length); }
 });
 document.querySelectorAll('input[name=crp]').forEach((i) => { i.setAttribute('inputmode', 'numeric'); if (!i.placeholder) i.placeholder = '09/12345'; if (/^\d{3,9}$/.test(i.value)) i.value = crpFmt(i.value); });
+
+// Marketing → Perfil no Google: textos gerados com IA (descrição, categorias, serviços, publicações, perguntas)
+document.querySelectorAll('[data-gbp-ai]').forEach((box) => {
+  const out = box.querySelector('[data-g-out]'); const go = box.querySelector('[data-g-go]');
+  const val = (k) => box.querySelector(`[data-g="${k}"]`).value;
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const copyBtn = (text, label = 'Copiar') => { const b = el('button', 'btn ghost btn-sm', label); b.type = 'button'; b.dataset.copyText = text; return b; };
+  const head = (title, text) => { const h = el('div', 'gads-blk-h'); h.append(el('h3', '', title)); if (text) h.append(copyBtn(text)); return h; };
+  const note = (x, max) => { const w = el('div', 'gbp-meta'); w.append(el('small', x.over ? 'err-txt' : 'muted', `${x.len}/${max} caracteres`)); if (x.risks?.length) w.append(el('small', 'err-txt', `Atenção: ${x.risks.join(', ')}`)); return w; };
+  go.addEventListener('click', async () => {
+    go.disabled = true; out.textContent = 'Gerando os textos…';
+    try {
+      const publics = [...box.querySelectorAll('[data-pub]:checked')].map((i) => i.value);
+      const r = await fetch('/marketing/perfil-google/ia', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ services: val('services'), approach: val('approach'), modality: val('modality'), city: val('city'), extra: val('extra'), publics }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`);
+      out.textContent = '';
+      const desc = el('div', 'gads-blk'); desc.append(head('Descrição (até 750 caracteres)', d.description.text), el('p', 'gbp-text', d.description.text), note(d.description, 750)); out.append(desc);
+      const cat = el('div', 'gads-blk'); cat.append(head('Categorias', d.categories.join('\n'))); const ul = el('ul', 'gads-chips'); d.categories.forEach((c, i) => ul.append(el('li', '', i ? c : `${c} (principal)`))); cat.append(ul, el('small', 'muted', 'Digite cada uma no perfil e escolha o nome exato na lista do Google.')); out.append(cat);
+      if (d.services.length) { const s = el('div', 'gads-blk'); s.append(head('Serviços (descrição até 300 caracteres)')); const l = el('ul', 'gbp-cards'); d.services.forEach((x) => { const li = el('li', x.over || x.risks.length ? 'warn' : ''); const t = el('div', 'gads-blk-h'); t.append(el('b', '', x.name), copyBtn(x.name, 'Copiar nome')); li.append(t, el('p', 'gbp-text', x.text), note(x, 300), copyBtn(x.text, 'Copiar descrição')); l.append(li); }); s.append(l); out.append(s); }
+      if (d.posts.length) { const s = el('div', 'gads-blk'); s.append(head('Publicações (Adicionar atualização)')); const l = el('ul', 'gbp-cards'); d.posts.forEach((x) => { const li = el('li', x.over || x.risks.length ? 'warn' : ''); li.append(el('p', 'gbp-text', x.text), note(x, 1500), el('small', 'muted', `Botão sugerido: ${x.button}`), copyBtn(x.text)); l.append(li); }); s.append(l); out.append(s); }
+      if (d.faq.length) { const s = el('div', 'gads-blk'); s.append(head('Perguntas frequentes', d.faq.map((x) => `${x.q}\n${x.text}`).join('\n\n'))); const l = el('ul', 'gbp-cards'); d.faq.forEach((x) => { const li = el('li', x.risks.length ? 'warn' : ''); li.append(el('b', '', x.q), el('p', 'gbp-text', x.text)); if (x.risks.length) li.append(note(x, 300)); l.append(li); }); s.append(l, el('small', 'muted', 'Use no site (seção Dúvidas) e nas publicações do perfil.')); out.append(s); }
+      if (d.tips?.length) { const t = el('div', 'gads-blk'); t.append(el('h3', '', 'Dicas')); const l = el('ul', 'gads-tips'); d.tips.forEach((x) => l.append(el('li', '', x))); t.append(l); out.append(t); }
+    } catch (e) { out.textContent = `Não foi possível gerar: ${e.message}`; }
+    go.disabled = false;
+  });
+});

@@ -105,6 +105,12 @@ const ERR = {
   OAUTH_TOKEN_INVALID: 'O acesso ao Google Ads expirou. Conecte novamente.',
 };
 function adsError(data, status) {
+  // API desligada no projeto do Google Cloud da Mentez (configuração da plataforma, não da clínica)
+  const info = (data?.error?.details || []).find((d) => d?.reason === 'SERVICE_DISABLED' || d?.reason === 'API_DISABLED');
+  if (info || /has not been used in project|it is disabled/i.test(data?.error?.message || '')) {
+    console.error('Google Ads API desligada no projeto do Google Cloud:', data?.error?.message || info?.reason);
+    const x = new Error('A Mentez ainda está concluindo a ativação da integração com o Google Ads. Tente de novo mais tarde; se continuar, fale com o suporte.'); x.code = 'SERVICE_DISABLED'; return x;
+  }
   const errs = (data?.error?.details || []).flatMap((d) => d.errors || []);
   for (const e of errs) for (const v of Object.values(e.errorCode || {})) if (ERR[v]) { const x = new Error(ERR[v]); x.code = v; return x; }
   const pol = errs.find((e) => e.details?.policyViolationDetails || e.details?.policyFindingDetails || e.errorCode?.policyFindingError);

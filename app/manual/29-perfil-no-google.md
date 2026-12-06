@@ -1,0 +1,34 @@
+---
+titulo: Perfil no Google
+resumo: Montar o Perfil da Empresa no Google (antigo Google Meu Negócio) com os dados do Mentez, textos gerados com IA dentro das normas do CFP e publicações a partir do blog.
+icone: megaphone
+ordem: 29
+publico: equipe
+atualizado: 2026-12-06
+palavras: google meu negócio, google meu negocio, perfil da empresa, google maps, maps, aparecer no google, ficha do google, google business, descrição do perfil, categoria, publicações, fotos do consultório
+---
+# Perfil no Google
+
+## Onde fica
+[Marketing → Perfil no Google](/marketing/perfil-google). Só quem administra a clínica vê esta aba. O perfil é gratuito e é o cartão do consultório no Google Maps e na pesquisa. A Mentez não publica no Google: você copia os textos daqui e cola no perfil, em **business.google.com** (botão **Abrir o Perfil da Empresa**).
+
+## Dados do perfil
+A seção **Dados do perfil** mostra o que o Mentez já sabe da clínica no formato dos campos do Google: nome, categoria principal (Psicólogo), telefone, site, link de agendamento, WhatsApp, endereço, e-mail, Instagram e CRP. Cada linha tem **Copiar**. Para mudar um dado, ajuste em [Identidade da clínica](/configuracoes/identidade).
+- Use o nome real do consultório ou do(a) profissional, sem palavras-chave nem cidade no nome: o Google suspende perfis assim.
+- O link de agendamento aparece quando a agenda on-line está ligada; o site, quando o site está publicado em Marketing → Site.
+
+## Gerar os textos com IA
+1. Em **Gerar os textos com IA**, informe os serviços ou temas, a abordagem, a modalidade, a cidade e os bairros e os públicos.
+2. Clique em **Gerar textos**.
+3. Copie cada bloco: **descrição** (até 750 caracteres, sem links nem telefone), **categorias** (a principal e até 4 adicionais, escolhidas de uma lista de categorias de psicologia), **serviços** (nome e descrição de até 300 caracteres), **publicações** (com o botão sugerido) e **perguntas frequentes** (para usar no site e nas publicações).
+
+Os textos seguem o Código de Ética e a Resolução CFP nº 3/2007: sem promessa de cura, preço, depoimento ou superlativo. Se algum trecho escapar, ele aparece marcado com **Atenção** e o motivo. Revise sempre antes de colar: a responsabilidade é do profissional.
+
+## Publicações a partir do blog
+Cada artigo publicado no blog do site vira uma publicação pronta: **Copiar** traz o título e o resumo, e **Copiar link** traz o endereço do artigo. No perfil, use **Adicionar atualização**, cole o texto, escolha uma imagem e o botão **Saiba mais** com o link. Publicar com frequência ajuda o perfil a aparecer.
+
+## Fotos
+Logo (quadrado), capa (horizontal), fachada, recepção e sala (sem pacientes e sem documentos à vista) e uma foto profissional de cada psicólogo(a). Fotos reais passam mais confiança que imagens de banco.
+
+## Passo a passo
+A seção **Passo a passo** lista o que fazer (criar ou reivindicar, categoria, endereço, verificação, contato e agendamento, horários e serviços, fotos, descrição, avaliações e publicações). Marque o que já fez e clique em **Salvar progresso**. Não peça avaliações a pacientes: o Código de Ética veda pedir depoimentos.

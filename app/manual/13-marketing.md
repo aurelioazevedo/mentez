@@ -4,7 +4,7 @@ resumo: Reativação de pacientes, aniversários, pesquisa de satisfação, cart
 icone: megaphone
 ordem: 13
 publico: equipe
-atualizado: 2026-12-05
+atualizado: 2026-12-06
 palavras: marketing, google ads, anúncio, reativação, pacientes inativos, aniversário, parabéns, pesquisa de satisfação, nps, cartão digital, link na bio, instagram, qr code, indique e ganhe, indicação
 ---
 # Marketing e relacionamento
@@ -30,4 +30,7 @@ Todas as mensagens seguem as normas de publicidade da psicologia (sem promessas 
 [Configurações → Indique e ganhe](/configuracoes/indicacao): compartilhe seu link com colegas; quando assinam, você ganha desconto.
 
 ## Google Ads
-Para anunciar na pesquisa do Google, medir os contatos que vieram do anúncio e montar o Perfil da Empresa, veja o artigo **Google Ads e Perfil da Empresa** (Marketing → Google Ads).
+Para anunciar na pesquisa do Google e medir os contatos que vieram do anúncio, veja o artigo **Google Ads e Perfil da Empresa** (Marketing → Google Ads).
+
+## Perfil no Google (Google Meu Negócio)
+O cartão do consultório no Google Maps: dados prontos para copiar, textos gerados com IA e publicações a partir do blog, em [Marketing → Perfil no Google](/marketing/perfil-google). Veja o artigo **Perfil no Google**.

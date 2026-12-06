@@ -4,7 +4,7 @@ resumo: Anunciar o consultório na pesquisa do Google com a própria conta, cria
 icone: megaphone
 ordem: 28
 publico: equipe
-atualizado: 2026-12-05
+atualizado: 2026-12-06
 palavras: google ads, criar campanha, conectar google ads, orçamento, custo por paciente, pausar campanha, anúncio, anunciar no google, adwords, campanha, palavra-chave, conversão, tag do google, gtag, AW-, gclid, sufixo do url final, utm, cookies, aviso de cookies, perfil da empresa, google meu negócio, google maps, avaliações, remarketing, anúncio de psicólogo, cfp publicidade
 ---
 # Google Ads e Perfil da Empresa
@@ -49,12 +49,14 @@ Informe os serviços ou temas, a cidade e a modalidade e clique em **Gerar anún
 Use **Copiar** em cada bloco e cole no Google Ads. Revise sempre: a responsabilidade pelo anúncio é do profissional (Código de Ética e Resolução CFP nº 3/2007).
 
 ## Perfil da Empresa no Google (gratuito)
-É o cartão do consultório no Google Maps e na pesquisa. A tela traz o passo a passo (criar, categoria, endereço, verificação, contato e link de agendamento, horários, fotos, descrição, avaliações e publicações) para marcar o que já foi feito. Não peça avaliações a pacientes: o Código de Ética veda pedir depoimentos.
+O cartão do consultório no Google Maps ficou numa aba própria: [Marketing → Perfil no Google](/marketing/perfil-google), com os dados prontos para copiar, os textos gerados com IA e o passo a passo. Veja o artigo **Perfil no Google**.
 
 ## Resultados
 A seção **Resultados** mostra, em 30, 90, 180 ou 365 dias, os contatos vindos de anúncio por campanha e por palavra-chave e quantos **viraram pacientes** (com pelo menos uma sessão realizada). Custo, cliques e impressões ficam no próprio Google Ads.
 
 ## Campanhas pelo Mentez (conta conectada)
+Se aparecer “A Mentez ainda está concluindo a ativação da integração com o Google Ads”, o problema está na configuração da Mentez (não na sua conta): tente mais tarde ou fale com o suporte.
+
 Quando a Mentez libera a integração, aparece no topo da tela o bloco **Campanhas no Google Ads**:
 1. Clique em **Conectar Google Ads**, entre com a conta Google que acessa o Google Ads da clínica e autorize.
 2. Escolha a **conta do Google Ads** (contas de administrador não aparecem, porque não veiculam anúncios).

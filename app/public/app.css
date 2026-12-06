@@ -166,7 +166,7 @@ code { background: var(--bg2); padding: 1px 5px; border-radius: 5px; font-size: 
 .kpis.small .kpi b { font-size: 19px; }
 .kpi small { color: var(--muted); }
 
-.flash { padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-line); font-weight: 500; }
+.flash { overflow-wrap: anywhere; padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-line); font-weight: 500; }
 .flash.err { background: var(--err-bg); color: var(--err); border-color: var(--err-line); }
 .flash.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
 .flash.info { background: var(--info-bg); color: var(--info-ink); border-color: var(--info-line); }
@@ -3958,3 +3958,17 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .site-wa__btn--pilula { padding: 0 14px 0 10px; border-radius: 999px; } .site-wa__btn--pilula i { font: 700 13px var(--sans); font-style: normal; }
 .site-wa__btn--circulo { width: 44px; border-radius: 50%; } .site-wa__btn--quadrado { width: 44px; border-radius: 4px; } .site-wa__btn--arredondado { width: 44px; border-radius: 13px; }
 .site-wa__sw { width: 44px; border-radius: 50%; } .site-wa__sw--oficial { background: #25D366; }
+/* Marketing → Perfil no Google */
+.gbp-facts th { width: 190px; font-weight: 600; vertical-align: top; }
+.gbp-facts td { vertical-align: top; } .gbp-facts td small { display: block; margin-top: 2px; }
+.gbp-val { overflow-wrap: anywhere; }
+.gbp-pubs { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.gbp-posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gbp-posts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.gbp-posts li > div:first-child { display: grid; min-width: 0; } .gbp-acts { display: flex; gap: 6px; flex: none; }
+.gbp-text { margin: 6px 0; white-space: pre-line; line-height: 1.5; }
+.gbp-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+.gbp-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gbp-cards li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.gbp-cards li.warn { border-color: var(--err); }
+@media (max-width: 640px) { .gbp-facts tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .gbp-facts th, .gbp-facts td { display: block; width: auto; padding: 0; border: 0; } .gbp-facts th { grid-column: 1 / -1; font-size: 12px; } .gbp-facts td.num { align-self: start; } .gbp-posts li { flex-direction: column; align-items: flex-start; } }

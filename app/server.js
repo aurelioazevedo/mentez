@@ -75,6 +75,7 @@ import psyDocRoutes, { publicDoc, publicDocPdf, verifyPage, cloudReturn, setting
 import { settings as icpCloudSettings } from './routes/icpcloud.js';
 import marketingRoutes, { publicOptOut } from './routes/marketing.js';
 import gadsAdmin from './routes/gadsadmin.js';
+import gbpAdmin from './routes/gbpadmin.js';
 import { pub as cardsPublic, admin as cardsAdmin } from './routes/cards.js';
 import { settings as insSettings, patients as insPatients, sheets as insSheets, billing as insBilling } from './routes/insurance.js';
 import * as Reactivation from './lib/reactivation.js';
@@ -371,6 +372,7 @@ app.use('/agenda/lista-espera', requirePerm('agenda'), waitlistRoutes);
 app.use('/agenda/grupos', requirePerm('agenda'), groupRoutes); // atendimento em grupo
 app.use('/agenda', requirePerm('agenda'), agendaRoutes);
 app.use('/marketing/google-ads', requirePerm('usuarios'), gadsAdmin); // Google Ads: tag, conversões, assistente de anúncios
+app.use('/marketing/perfil-google', requirePerm('usuarios'), gbpAdmin); // Perfil da Empresa no Google (antigo Google Meu Negócio)
 app.use('/marketing/site', requirePerm('usuarios'), siteAdmin); // site da clínica (Marketing → Site)
 app.use('/marketing/bem-estar', requirePerm('agenda'), bemAdmin); // perfil no Bem-Estar Mental
 app.use('/marketing', requirePerm('agenda'), cardsAdmin, marketingRoutes);
