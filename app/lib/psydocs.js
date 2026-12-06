@@ -383,7 +383,12 @@ async function aiWriteOne(k, system, user0, { effort = 'medium' } = {}) {
     return text ? { ...out, ok: true, text } : { ...out, ok: false, error: 'A IA não devolveu texto. Tente de novo.' };
   }
   try {
-    const data = await AP.chat(k.provider, k.key, k.baseUrl, { model: k.model, temperature: 0.3, messages: [{ role: 'system', content: system }, { role: 'user', content: user0 }] });
+    // modelos que “pensam” (gpt-oss, o-series, deepseek-reasoner) gastam o limite padrão da resposta raciocinando:
+    // limite maior e, quando o provedor aceita, raciocínio no nível pedido
+    const thinks = /gpt-oss|^o\d|reasoner|qwen3|deepseek-r1/i.test(k.model || '');
+    const extra = thinks && (k.provider === 'groq' || k.provider === 'openai') ? { max_completion_tokens: 16000, reasoning_effort: effort === 'low' ? 'low' : 'medium' } : {};
+    const data = await AP.chat(k.provider, k.key, k.baseUrl, { model: k.model, ...(k.provider === 'openai' && thinks ? {} : { temperature: 0.3 }), ...extra, messages: [{ role: 'system', content: system }, { role: 'user', content: user0 }] });
+    if (data.choices?.[0]?.finish_reason === 'length') console.error(`IA ${k.provider}/${k.model}: resposta cortada pelo limite de tamanho`);
     const text = String(data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     const out = { model: k.model, cost: 0, inTok: data.usage?.prompt_tokens || 0, outTok: data.usage?.completion_tokens || 0 };
     return text ? { ...out, ok: true, text } : { ...out, ok: false, error: 'A IA não devolveu texto. Tente de novo.' };
