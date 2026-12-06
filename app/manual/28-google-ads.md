@@ -59,7 +59,7 @@ Se aparecer “A Mentez ainda está concluindo a ativação da integração com 
 
 Quando a Mentez libera a integração, aparece no topo da tela o bloco **Campanhas no Google Ads**:
 1. Clique em **Conectar Google Ads**, entre com a conta Google que acessa o Google Ads da clínica e autorize.
-2. Escolha a **conta do Google Ads** (contas de administrador não aparecem, porque não veiculam anúncios).
+2. Escolha a **conta do Google Ads**. Aparecem as contas comuns e ativas que a conta Google acessa, inclusive as que ficam dentro de uma conta de administrador (marcadas “pela conta de administrador…”). Contas de administrador e contas encerradas não podem ser escolhidas; elas ficam listadas em **Contas encontradas que não podem ser usadas**, com o motivo.
 3. Clique em **Configurar conversões automaticamente**: o Mentez cria as três conversões no Google Ads e liga a tag no site, sem copiar código.
 
 **Criar uma campanha:** gere o anúncio no **Assistente de anúncios** e clique em **Usar na nova campanha** (títulos e descrições com aviso ficam de fora). Depois:

@@ -25,12 +25,16 @@ async function adsSection(req) {
   if (!a.customerId) {
     let accs = []; let err = '';
     try { accs = await GAA.listAccounts(); } catch (e) { err = e.message; }
-    const usable = accs.filter((x) => !x.manager && !x.error);
+    const closed = (x) => x.status === 'CLOSED' || x.status === 'CANCELED';
+    const usable = accs.filter((x) => !x.manager && !x.error && !closed(x));
+    const other = accs.filter((x) => !usable.includes(x));
+    const why = (x) => (x.error ? x.error : closed(x) ? 'conta encerrada' : x.manager ? 'conta de administrador (não veicula anúncios)' : '');
     return html`<section class="card gads-acc" id="campanhas"><h2>Escolha a conta do Google Ads</h2>
       <p class="muted small">Conectado como ${a.email || 'conta Google'}.</p>
       ${err ? html`<p class="flash err">${err}</p>` : ''}
-      ${usable.length ? html`<form method="post" action="/marketing/google-ads/conta" class="gads-accs">${usable.map((x) => html`<label class="gbp-item"><input type="radio" name="id" value="${x.id}" required><span><b>${x.name}</b><small>${GAA.fmtId(x.id)} · ${x.currency || ''}${x.test ? ' · conta de teste' : ''}</small></span></label>`)}
-        <div class="actions"><button class="btn">Usar esta conta</button></div></form>` : !err ? html`<p>Nenhuma conta comum do Google Ads nesta conta Google. Crie em ads.google.com e conecte de novo.</p>` : ''}
+      ${usable.length ? html`<form method="post" action="/marketing/google-ads/conta" class="gads-accs">${usable.map((x) => html`<label class="gbp-item"><input type="radio" name="id" value="${x.id}" required><span><b>${x.name}</b><small>${GAA.fmtId(x.id)} · ${x.currency || ''}${x.test ? ' · conta de teste' : ''}${x.via ? ` · pela conta de administrador ${GAA.fmtId(x.via)}` : ''}</small></span></label>`)}
+        <div class="actions"><button class="btn">Usar esta conta</button></div></form>` : !err ? html`<p>Nenhuma conta comum e ativa do Google Ads nesta conta Google. Crie em ads.google.com (ou peça acesso à conta da clínica) e conecte de novo.</p>` : ''}
+      ${other.length ? html`<details class="small"><summary>Contas encontradas que não podem ser usadas (${other.length})</summary><ul>${other.map((x) => html`<li><b>${x.name}</b> ${GAA.fmtId(x.id)}${x.test ? ' · teste' : ''}: ${why(x)}</li>`)}</ul></details>` : ''}
       <form method="post" action="/marketing/google-ads/desconectar"><button class="btn ghost btn-sm">Desconectar</button></form></section>`;
   }
   const days = [7, 30, 90].includes(int(req.query.periodo)) ? int(req.query.periodo) : 30;

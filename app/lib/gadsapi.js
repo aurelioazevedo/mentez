@@ -123,7 +123,8 @@ async function call(method, path, body, { login } = {}) {
   const p = await platConfig();
   if (!p?.devToken) throw new Error('A integração com a API do Google Ads ainda não foi ativada pela Mentez.');
   const c = await config();
-  const lid = clean(login || c.customerId);
+  // login-customer-id: a conta pela qual se chega à conta escolhida (a própria, ou a de administrador acima dela)
+  const lid = clean(login !== undefined ? login : (c.loginId || c.customerId));
   for (let i = 0; i < 2; i++) {
     const res = await fetch(`${ADS}/${p.version}/${path}`, {
       method, signal: AbortSignal.timeout(30000),
@@ -137,11 +138,11 @@ async function call(method, path, body, { login } = {}) {
   }
 }
 const cidOf = async () => { const c = await config(); if (!c.customerId) throw new Error('Escolha a conta do Google Ads.'); return clean(c.customerId); };
-export async function search(query, cid) {
+export async function search(query, cid, login) {
   const id = cid || (await cidOf());
   const out = []; let pageToken;
   for (let i = 0; i < 10; i++) {
-    const d = await call('POST', `customers/${id}/googleAds:search`, { query, ...(pageToken ? { pageToken } : {}) }, { login: id });
+    const d = await call('POST', `customers/${id}/googleAds:search`, { query, ...(pageToken ? { pageToken } : {}) }, { login: cid ? (login || cid) : undefined });
     out.push(...(d.results || [])); pageToken = d.nextPageToken; if (!pageToken) break;
   }
   return out;
@@ -156,15 +157,24 @@ export async function listAccounts() {
     try {
       const [r] = await search('SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager, customer.test_account, customer.status FROM customer LIMIT 1', id);
       if (r?.customer) out.push({ id, name: r.customer.descriptiveName || `Conta ${fmtId(id)}`, currency: r.customer.currencyCode, manager: !!r.customer.manager, test: !!r.customer.testAccount, status: r.customer.status });
+      // conta de administrador: as contas comuns abaixo dela também servem (acessadas por ela)
+      if (r?.customer?.manager && r.customer.status !== 'CLOSED') {
+        const kids = await search('SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code, customer_client.manager, customer_client.test_account, customer_client.status FROM customer_client WHERE customer_client.level >= 1 AND customer_client.manager = FALSE', id, id).catch(() => []);
+        for (const k of kids.slice(0, 50)) {
+          const cc = k.customerClient || {}; const kid = clean(cc.id || String(cc.resourceName || '').split('/').pop());
+          if (kid && kid !== id) out.push({ id: kid, name: cc.descriptiveName || `Conta ${fmtId(kid)}`, currency: cc.currencyCode, manager: false, test: !!cc.testAccount, status: cc.status, via: id });
+        }
+      }
     } catch (e) { out.push({ id, name: `Conta ${fmtId(id)}`, error: e.message }); }
   }
-  return out;
+  // a mesma conta pode aparecer direto e por um administrador: fica a de acesso direto
+  const seen = new Set(); return out.filter((a) => (a.via ? 1 : 0) === 0).concat(out.filter((a) => a.via)).filter((a) => !seen.has(a.id) && seen.add(a.id));
 }
 export const fmtId = (id) => clean(id).replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3');
 export async function chooseAccount(id) {
   const acc = (await listAccounts()).find((a) => a.id === clean(id));
-  if (!acc || acc.manager || acc.error) throw new Error('Escolha uma conta comum do Google Ads (não de administrador).');
-  await saveConfig({ customerId: acc.id, customerName: acc.name, currency: acc.currency || 'BRL', test: acc.test });
+  if (!acc || acc.manager || acc.error || acc.status === 'CLOSED' || acc.status === 'CANCELED') throw new Error('Escolha uma conta comum do Google Ads (não de administrador).');
+  await saveConfig({ customerId: acc.id, loginId: acc.via || '', customerName: acc.name, currency: acc.currency || 'BRL', test: acc.test });
   return acc;
 }
 
