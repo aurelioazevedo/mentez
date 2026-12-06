@@ -298,16 +298,116 @@ function exempt(ops, errs) {
     const v = e.details.policyViolationDetails;
     if (v) {
       if (!v.isExemptible || !v.key) return false;
-      const o = op.adGroupCriterionOperation; if (!o) return false;
+      const o = op.adGroupCriterionOperation; if (!o) {
+        const a = op.adGroupAdOperation || op.adOperation; if (!a) return false;
+        a.policyValidationParameter = { ...(a.policyValidationParameter || {}), exemptPolicyViolationKeys: [...(a.policyValidationParameter?.exemptPolicyViolationKeys || []), v.key] };
+        continue;
+      }
       o.exemptPolicyViolationKeys = [...(o.exemptPolicyViolationKeys || []), v.key];
     } else {
-      const o = op.adGroupAdOperation; if (!o) return false;
+      const o = op.adGroupAdOperation || op.adOperation; if (!o) return false;
       const topics = (e.details.policyFindingDetails.policyTopicEntries || []).filter((t) => t.type !== 'PROHIBITED').map((t) => t.topic);
       if (!topics.length) return false;
       o.policyValidationParameter = { ignorablePolicyTopics: [...new Set([...(o.policyValidationParameter?.ignorablePolicyTopics || []), ...topics])] };
     }
   }
   return true;
+}
+
+// ---------- editar campanha: lê tudo e grava as diferenças numa operação só (se algo falhar, nada muda) ----------
+export async function campaignDetail(id) {
+  const cmp = clean(id); if (!cmp) throw new Error('Campanha inválida.');
+  const [c] = await search(`SELECT campaign.id, campaign.name, campaign.status, campaign.bidding_strategy_type, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ${cmp}`);
+  if (!c) throw new Error('Campanha não encontrada.');
+  const crit = await search(`SELECT campaign_criterion.resource_name, campaign_criterion.type, campaign_criterion.negative, campaign_criterion.location.geo_target_constant, campaign_criterion.keyword.text FROM campaign_criterion WHERE campaign.id = ${cmp} AND campaign_criterion.status != 'REMOVED'`);
+  const groups = await search(`SELECT ad_group.id, ad_group.resource_name, ad_group.status FROM ad_group WHERE campaign.id = ${cmp} AND ad_group.status != 'REMOVED'`);
+  const kws = await search(`SELECT ad_group.id, ad_group_criterion.resource_name, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status FROM ad_group_criterion WHERE campaign.id = ${cmp} AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED'`);
+  const ads = await search(`SELECT ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.ad.responsive_search_ad.path1, ad_group_ad.ad.responsive_search_ad.path2, ad_group_ad.status, ad_group_ad.policy_summary.approval_status FROM ad_group_ad WHERE campaign.id = ${cmp} AND ad_group_ad.status != 'REMOVED' AND ad_group_ad.ad.type = 'RESPONSIVE_SEARCH_AD'`);
+  const locs = crit.filter((x) => x.campaignCriterion?.type === 'LOCATION' && !x.campaignCriterion.negative).map((x) => ({ res: x.campaignCriterion.resourceName, geo: String(x.campaignCriterion.location?.geoTargetConstant || '').split('/').pop() })).filter((x) => x.geo);
+  let names = new Map();
+  if (locs.length) {
+    const g = await search(`SELECT geo_target_constant.id, geo_target_constant.canonical_name FROM geo_target_constant WHERE geo_target_constant.resource_name IN (${locs.map((x) => `'geoTargetConstants/${x.geo}'`).join(', ')})`).catch(() => []);
+    names = new Map(g.map((r) => [String(r.geoTargetConstant?.id), String(r.geoTargetConstant?.canonicalName || '').split(',').slice(0, 2).join(',')]));
+  }
+  const ad = ads[0]?.adGroupAd; const rsa = ad?.ad?.responsiveSearchAd || {};
+  const kwOk = (k) => k.adGroupCriterion?.keyword?.text;
+  return {
+    id: cmp, name: c.campaign.name, status: c.campaign.status, bidding: c.campaign.biddingStrategyType, daily: micros(c.campaignBudget?.amountMicros),
+    // só dá para editar aqui a campanha com 1 grupo de anúncios e 1 anúncio responsivo (o formato que o Mentez cria)
+    editable: groups.length === 1 && ads.length <= 1, groups: groups.length, ads: ads.length,
+    group: groups[0]?.adGroup?.resourceName || '', adRes: ad?.ad?.id ? `customers/${await cidOf()}/ads/${ad.ad.id}` : '', approval: ad?.policySummary?.approvalStatus || '',
+    finalUrl: ad?.ad?.finalUrls?.[0] || '', path1: rsa.path1 || '', path2: rsa.path2 || '',
+    headlines: (rsa.headlines || []).map((h) => h.text), descriptions: (rsa.descriptions || []).map((h) => h.text),
+    keywords: kws.filter(kwOk).map((k) => ({ res: k.adGroupCriterion.resourceName, text: k.adGroupCriterion.keyword.text, match: k.adGroupCriterion.keyword.matchType, status: k.adGroupCriterion.status })),
+    negatives: crit.filter((x) => x.campaignCriterion?.type === 'KEYWORD' && x.campaignCriterion.negative).map((x) => ({ res: x.campaignCriterion.resourceName, text: x.campaignCriterion.keyword?.text || '' })),
+    geo: locs.map((x) => ({ ...x, name: names.get(x.geo) || `Local ${x.geo}` })),
+  };
+}
+export async function updateCampaign(id, b) {
+  const cur = await campaignDetail(id);
+  if (!cur.editable) throw new Error('Esta campanha tem mais de um grupo de anúncios ou anúncio: edite no Google Ads.');
+  const v = validateCampaign(b);
+  const cid = await cidOf(); const camp = `customers/${cid}/campaigns/${cur.id}`;
+  const low = (t) => t.toLowerCase().trim();
+  const ops = [];
+  if (v.name !== cur.name) ops.push({ campaignOperation: { update: { resourceName: camp, name: v.name }, updateMask: 'name' } });
+  // anúncio: atualiza no lugar (mantém o histórico); sem anúncio, cria
+  const rsa = { headlines: v.headlines.map((text) => ({ text })), descriptions: v.descriptions.map((text) => ({ text })), path1: v.path1 || '', path2: v.path2 || '' };
+  const sameAd = cur.adRes && JSON.stringify([cur.headlines, cur.descriptions, cur.finalUrl, cur.path1, cur.path2]) === JSON.stringify([v.headlines, v.descriptions, v.finalUrl, v.path1, v.path2]);
+  if (cur.adRes && !sameAd) ops.push({ adOperation: { update: { resourceName: cur.adRes, finalUrls: [v.finalUrl], responsiveSearchAd: rsa }, updateMask: 'final_urls,responsive_search_ad.headlines,responsive_search_ad.descriptions,responsive_search_ad.path1,responsive_search_ad.path2' } });
+  if (!cur.adRes) ops.push({ adGroupAdOperation: { create: { adGroup: cur.group, status: 'ENABLED', ad: { finalUrls: [v.finalUrl], responsiveSearchAd: rsa } } } });
+  // palavras-chave, negativas e locais: só as diferenças
+  const kwNew = new Set(v.keywords.map(low)); const kwOld = new Map(cur.keywords.map((k) => [low(k.text), k]));
+  for (const [t, k] of kwOld) if (!kwNew.has(t)) ops.push({ adGroupCriterionOperation: { remove: k.res } });
+  for (const t of kwNew) if (!kwOld.has(t)) ops.push({ adGroupCriterionOperation: { create: { adGroup: cur.group, status: 'ENABLED', keyword: { text: t, matchType: 'PHRASE' } } } });
+  const ngNew = new Set(v.negatives.map(low)); const ngOld = new Map(cur.negatives.map((k) => [low(k.text), k]));
+  for (const [t, k] of ngOld) if (!ngNew.has(t)) ops.push({ campaignCriterionOperation: { remove: k.res } });
+  for (const t of ngNew) if (!ngOld.has(t)) ops.push({ campaignCriterionOperation: { create: { campaign: camp, negative: true, keyword: { text: t, matchType: 'PHRASE' } } } });
+  const geoNew = new Set(v.geo); const geoOld = new Map(cur.geo.map((g) => [g.geo, g]));
+  for (const [g, x] of geoOld) if (!geoNew.has(g)) ops.push({ campaignCriterionOperation: { remove: x.res } });
+  for (const g of geoNew) if (!geoOld.has(g)) ops.push({ campaignCriterionOperation: { create: { campaign: camp, location: { geoTargetConstant: `geoTargetConstants/${g}` } } } });
+  if (!cur.group && ops.some((o) => o.adGroupCriterionOperation?.create || o.adGroupAdOperation)) throw new Error('A campanha não tem grupo de anúncios: edite no Google Ads.');
+  for (let i = 0; ops.length; i++) {
+    try { await call('POST', `customers/${cid}/googleAds:mutate`, { mutateOperations: ops }); break; }
+    catch (e) { if (i >= 5 || !exempt(ops, e.errs)) throw e; }
+  }
+  if (Math.round(v.daily / 1e4) !== Math.round(cur.daily * 100)) await setBudget(cur.id, v.daily / 1e6);
+  if (v.name !== cur.name) await Gads.nameCampaign(cur.id, v.name).catch(() => {});
+  return { id: cur.id, name: v.name, changes: ops.length + (Math.round(v.daily / 1e4) !== Math.round(cur.daily * 100) ? 1 : 0) };
+}
+
+// ---------- desempenho: métricas por campanha, palavra-chave, termo pesquisado e texto do anúncio ----------
+const dateOf = (days) => { const d = [7, 30, 90].includes(Number(days)) ? Number(days) : 30; return d === 7 ? 'segments.date DURING LAST_7_DAYS' : d === 30 ? 'segments.date DURING LAST_30_DAYS' : `segments.date BETWEEN '${ymd(-89)}' AND '${ymd(0)}'`; };
+const num = (v) => Number(v || 0);
+export async function performance(days = 30) {
+  const date = dateOf(days);
+  const safe = (p) => p.catch((e) => { console.error('Google Ads desempenho:', e.message); return null; });
+  const [camps, is, kws, terms, assets] = await Promise.all([
+    campaigns(days),
+    safe(search(`SELECT campaign.id, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE campaign.status != 'REMOVED' AND campaign.advertising_channel_type = 'SEARCH' AND ${date}`)),
+    safe(search(`SELECT campaign.id, campaign.name, ad_group_criterion.resource_name, ad_group_criterion.keyword.text, ad_group_criterion.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM keyword_view WHERE campaign.status != 'REMOVED' AND ad_group_criterion.status != 'REMOVED' AND ${date}`)),
+    safe(search(`SELECT campaign.id, campaign.name, search_term_view.search_term, search_term_view.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE ${date} ORDER BY metrics.cost_micros DESC LIMIT 60`)),
+    safe(search(`SELECT campaign.id, ad_group_ad_asset_view.field_type, ad_group_ad_asset_view.performance_label, asset.text_asset.text FROM ad_group_ad_asset_view WHERE ad_group_ad_asset_view.field_type IN ('HEADLINE', 'DESCRIPTION') AND campaign.status != 'REMOVED' AND ad_group_ad_asset_view.enabled = TRUE`)),
+  ]);
+  const share = new Map((is || []).map((r) => [String(r.campaign.id), { is: num(r.metrics?.searchImpressionShare), lostBudget: num(r.metrics?.searchBudgetLostImpressionShare), lostRank: num(r.metrics?.searchRankLostImpressionShare) }]));
+  return {
+    campaigns: camps.map((c) => ({ ...c, ...(share.get(c.id) || {}) })),
+    keywords: (kws || []).map((r) => ({ campaign: String(r.campaign.id), campaignName: r.campaign.name, res: r.adGroupCriterion.resourceName, text: r.adGroupCriterion.keyword?.text || '', status: r.adGroupCriterion.status, impressions: num(r.metrics?.impressions), clicks: num(r.metrics?.clicks), cost: micros(r.metrics?.costMicros), conversions: num(r.metrics?.conversions) })),
+    terms: (terms || []).map((r) => ({ campaign: String(r.campaign.id), campaignName: r.campaign.name, term: r.searchTermView?.searchTerm || '', status: r.searchTermView?.status || '', impressions: num(r.metrics?.impressions), clicks: num(r.metrics?.clicks), cost: micros(r.metrics?.costMicros), conversions: num(r.metrics?.conversions) })),
+    assets: (assets || []).map((r) => ({ campaign: String(r.campaign.id), field: r.adGroupAdAssetView?.fieldType, label: r.adGroupAdAssetView?.performanceLabel || '', text: r.asset?.textAsset?.text || '' })).filter((a) => a.text),
+    partial: [is, kws, terms].some((x) => x === null),
+  };
+}
+export async function pauseKeyword(res) {
+  const cid = await cidOf();
+  if (!new RegExp(`^customers/${cid}/adGroupCriteria/\\d+~\\d+$`).test(String(res))) throw new Error('Palavra-chave inválida.');
+  await call('POST', `customers/${cid}/adGroupCriteria:mutate`, { operations: [{ update: { resourceName: res, status: 'PAUSED' }, updateMask: 'status' }] });
+}
+export async function addNegative(campaignId, text) {
+  const cid = await cidOf(); const t = String(text || '').replace(/[[\]"+-]/g, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 80);
+  if (!t || !clean(campaignId)) throw new Error('Termo inválido.');
+  await call('POST', `customers/${cid}/campaignCriteria:mutate`, { operations: [{ create: { campaign: `customers/${cid}/campaigns/${clean(campaignId)}`, negative: true, keyword: { text: t, matchType: 'PHRASE' } } }] });
+  return t;
 }
 
 // ---------- conversões automáticas: cria as 3 ações no Google Ads e preenche a Etapa 1 ----------

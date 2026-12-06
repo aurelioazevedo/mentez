@@ -8,6 +8,7 @@ import * as Gads from '../lib/gads.js';
 import * as Sites from '../lib/sites.js';
 import * as GAA from '../lib/gadsapi.js';
 import * as Auto from '../lib/gadsauto.js';
+import * as Perf from '../lib/gadsperf.js';
 import { q } from '../lib/db.js';
 import { int } from '../lib/router.js';
 
@@ -52,7 +53,7 @@ async function adsSection(req) {
   const g = await Gads.config();
   return html`<section class="card gads-acc" id="campanhas">
     <div class="gads-acc-h"><div><h2>Campanhas no Google Ads</h2><p class="muted small">${a.customerName} · ${GAA.fmtId(a.customerId)}${a.test ? ' · conta de teste' : ''} · conectado como ${a.email || '—'}</p></div>
-      <div class="gads-acc-act">${Gads.on(g) && Object.keys(g.conv).length === 3 ? '' : html`<form method="post" action="/marketing/google-ads/conversoes"><button class="btn ghost btn-sm" title="Cria as 3 conversões no Google Ads e liga a tag no site">Configurar conversões automaticamente</button></form>`}
+      <div class="gads-acc-act"><a class="btn btn-sm" href="/marketing/google-ads/desempenho">Desempenho e recomendações</a>${Gads.on(g) && Object.keys(g.conv).length === 3 ? '' : html`<form method="post" action="/marketing/google-ads/conversoes"><button class="btn ghost btn-sm" title="Cria as 3 conversões no Google Ads e liga a tag no site">Configurar conversões automaticamente</button></form>`}
         <form method="post" action="/marketing/google-ads/desconectar" data-confirm="Desconectar a conta do Google Ads? As campanhas continuam no Google; só deixam de aparecer aqui."><button class="btn ghost btn-sm">Desconectar</button></form></div></div>
     ${err ? html`<p class="flash err">${err}</p>` : ''}
     <div class="filters">${[7, 30, 90].map((d) => html`<a class="chip ${d === days ? 'on' : ''}" href="?periodo=${d}#campanhas">${d} dias</a>`)}</div>
@@ -67,7 +68,7 @@ async function adsSection(req) {
         <td><span class="badge ${x.status === 'ENABLED' ? 'b-realizada' : 'b-falta'}">${GAA.STATUS[x.status] || x.status}</span></td>
         <td class="num"><form method="post" action="/marketing/google-ads/campanhas/${x.id}/orcamento" class="gads-budget"><input name="daily" value="${String(x.budget.toFixed(2)).replace('.', ',')}" inputmode="decimal" aria-label="Orçamento diário" size="6"><button class="btn ghost btn-sm" title="Salvar orçamento">OK</button></form></td>
         <td class="num">${fmtN(x.clicks)}</td><td class="num">${BRL(x.cost)}</td><td class="num">${k.leads}</td><td class="num">${k.pats}</td><td class="num">${k.pats ? BRL(x.cost / k.pats) : '—'}</td>
-        <td>${x.status === 'ENABLED' ? html`<form method="post" action="/marketing/google-ads/campanhas/${x.id}/status"><input type="hidden" name="s" value="PAUSED"><button class="btn ghost btn-sm">Pausar</button></form>`
+        <td class="gads-row-act"><a class="btn ghost btn-sm" href="/marketing/google-ads/campanhas/${x.id}/editar">Editar</a>${x.status === 'ENABLED' ? html`<form method="post" action="/marketing/google-ads/campanhas/${x.id}/status"><input type="hidden" name="s" value="PAUSED"><button class="btn ghost btn-sm">Pausar</button></form>`
           : html`<form method="post" action="/marketing/google-ads/campanhas/${x.id}/status" data-confirm="Ativar a campanha “${x.name}”? O Google começa a veicular e a cobrar até ${BRL(x.budget)} por dia (em média) no pagamento cadastrado na conta do Google Ads."><input type="hidden" name="s" value="ENABLED"><button class="btn btn-sm">Ativar</button></form>`}</td></tr>`; })}</tbody></table></div>` : !err ? html`<p class="muted small">Nenhuma campanha ainda. Crie a primeira abaixo.</p>` : ''}
 
     <details class="gads-new" ${camps.length ? '' : raw('open')} data-gads-new><summary class="btn ghost">+ Nova campanha de pesquisa</summary>
@@ -240,5 +241,116 @@ r.post('/auto/pagina', express.json({ limit: '8kb' }), async (req, res) => {
   try { const o = await Auto.forPage({ path: b.path, daily: b.daily, geo: b.geo, extra: b.extra, userId: req.user.id }); await audit(req, 'gads-auto-campanha', `${o.id} ${o.name}`); res.json({ ok: true, ...o }); }
   catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
+// ---------- editar campanha ----------
+const lines = (a) => a.join('\n');
+r.get('/campanhas/:id/editar', guard(async (req, res) => editPage(req, res, await GAA.campaignDetail(req.params.id))));
+// com “over” (o que foi enviado e recusado), o formulário volta preenchido com o texto da pessoa
+async function editPage(req, res, c, over = null, err = '') {
+  const split = (v) => String(v || '').split(/\n/).map((x) => x.trim()).filter(Boolean);
+  if (over) c = { ...c, name: over.name ?? c.name, daily: Number(String(over.daily || c.daily).replace(',', '.')) || c.daily, finalUrl: over.finalUrl || c.finalUrl, path1: over.path1 ?? c.path1, path2: over.path2 ?? c.path2,
+    keywords: split(over.keywords).map((text) => ({ text })), negatives: split(over.negatives).map((text) => ({ text })), headlines: split(over.headlines), descriptions: split(over.descriptions) };
+  const pgs = await Auto.pages().catch(() => []);
+  const urls = pgs.map((p) => [p.url, `${p.url}${p.kind === 'landing' ? ' (landing page)' : ' (site)'}`]);
+  if (c.finalUrl && !urls.some(([u]) => u === c.finalUrl)) urls.unshift([c.finalUrl, `${c.finalUrl} (atual)`]);
+  send(res, page(req, { title: 'Google Ads · Editar campanha', active: 'marketing', body: html`<header class="ph"><div><p class="eyebrow"><a href="/marketing/google-ads#campanhas">Google Ads</a></p><h1>Editar campanha</h1>
+      <p class="muted">${c.name} · ${GAA.STATUS[c.status] || c.status}${c.approval ? ` · anúncio: ${({ APPROVED: 'aprovado', APPROVED_LIMITED: 'aprovado com limitações', DISAPPROVED: 'reprovado', AREA_OF_INTEREST_ONLY: 'aprovado só para área de interesse', UNKNOWN: 'em análise' })[c.approval] || c.approval.toLowerCase()}` : ''}</p></div></header>
+    ${err ? html`<p class="flash err">${err}</p>` : ''}
+    ${c.editable ? html`<form method="post" class="card form-grid" action="/marketing/google-ads/campanhas/${c.id}/editar">
+      <p class="muted small span2">Ao salvar, o Mentez confere os limites de caracteres e as normas do CFP e do Google e envia só o que mudou, de uma vez (se algo for recusado, nada muda). Anúncio alterado volta para a revisão do Google, que costuma levar até 1 dia útil.</p>
+      <label class="fld span2"><span>Nome da campanha</span><input name="name" required maxlength="120" value="${c.name}"></label>
+      <label class="fld"><span>Orçamento diário (R$)</span><input name="daily" required inputmode="decimal" value="${String(c.daily.toFixed(2)).replace('.', ',')}"></label>
+      <label class="fld"><span>Página de destino</span><select name="finalUrl">${urls.map(([u, l]) => html`<option value="${u}" ${u === c.finalUrl ? raw('selected') : ''}>${l}</option>`)}</select></label>
+      <div class="fld span2 gads-geo" data-gads-geo data-geo-init="${JSON.stringify(c.geo.map((x) => ({ id: x.geo, name: x.name })))}"><span>Cidades ou regiões</span><input type="search" placeholder="Digite a cidade e escolha" data-geo-q autocomplete="off" aria-label="Buscar cidade ou região"><ul class="gads-geo-list" data-geo-list></ul><div class="gads-geo-sel" data-geo-sel></div><textarea name="geo" hidden data-geo-val></textarea></div>
+      <label class="fld"><span>Caminho exibido 1 <small class="muted">(opcional)</small></span><input name="path1" maxlength="15" value="${c.path1}"></label>
+      <label class="fld"><span>Caminho exibido 2 <small class="muted">(opcional)</small></span><input name="path2" maxlength="15" value="${c.path2}"></label>
+      <label class="fld"><span>Palavras-chave <small class="muted">(uma por linha)</small></span><textarea name="keywords" rows="10" required>${lines(c.keywords.map((k) => k.text))}</textarea></label>
+      <label class="fld"><span>Palavras negativas <small class="muted">(uma por linha)</small></span><textarea name="negatives" rows="10">${lines(c.negatives.map((k) => k.text))}</textarea></label>
+      <label class="fld"><span>Títulos <small class="muted">(3 a 15, até 30 caracteres)</small></span><textarea name="headlines" rows="10" required data-max="30">${lines(c.headlines)}</textarea></label>
+      <label class="fld"><span>Descrições <small class="muted">(2 a 4, até 90 caracteres)</small></span><textarea name="descriptions" rows="10" required data-max="90">${lines(c.descriptions)}</textarea></label>
+      <div class="actions span2"><button class="btn">Salvar no Google Ads</button><a class="btn ghost" href="/marketing/google-ads#campanhas">Cancelar</a></div>
+    </form>` : html`<section class="card"><p>Esta campanha tem ${c.groups} grupos de anúncios e ${c.ads} anúncios responsivos. O editor do Mentez cuida de campanhas com 1 grupo e 1 anúncio (o formato que o Mentez cria). Edite esta pelo Google Ads.</p><a class="btn ghost" href="/marketing/google-ads#campanhas">Voltar</a></section>`}` }));
+}
+r.post('/campanhas/:id/editar', async (req, res) => {
+  try {
+    const o = await GAA.updateCampaign(req.params.id, req.body || {});
+    await audit(req, 'gads-campanha-editar', `${o.id} ${o.name}`);
+    back(res, o.changes ? `Campanha “${o.name}” atualizada no Google Ads.` : 'Nada mudou na campanha.');
+  } catch (e) {
+    try { await editPage(req, res, await GAA.campaignDetail(req.params.id), req.body || {}, e.message); } catch (e2) { back(res, e2.message, 'err'); }
+  }
+});
+
+// ---------- painel de desempenho ----------
+const pctf = (v) => `${(Number(v || 0) * 100).toFixed(1).replace('.', ',')}%`;
+const LEVEL = { alta: 'Importante', media: 'Sugestão', baixa: 'Ajuste fino', info: 'Para saber' };
+function recAction(x) {
+  const a = x.action; if (!a) return '';
+  if (a.kind === 'link') return html`<a class="btn btn-sm" href="${a.href}">${a.label}</a>`;
+  if (a.kind === 'edit') return html`<a class="btn ghost btn-sm" href="/marketing/google-ads/campanhas/${a.id}/editar">${a.label}</a>`;
+  const hid = Object.entries({ kind: a.kind, id: a.id, res: a.res, term: a.term, daily: a.daily }).filter(([, v]) => v != null).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`);
+  return html`<form method="post" action="/marketing/google-ads/desempenho/acao" data-confirm="${a.confirm || 'Confirmar?'}">${hid}<button class="btn btn-sm">${a.label}</button></form>`;
+}
+r.get('/desempenho', guard(async (req, res) => {
+  const a = await GAA.config();
+  if (!a.customerId) return back(res, 'Conecte e escolha a conta do Google Ads para ver o desempenho.', 'warn');
+  const days = [7, 30, 90].includes(int(req.query.periodo)) ? int(req.query.periodo) : 30;
+  let d; let err = '';
+  try { d = await Perf.dashboard(days); } catch (e) { err = e.message; }
+  const t = d?.totals || {};
+  const max = Math.max(1, ...(d?.campaigns || []).map((c) => c.cost));
+  send(res, page(req, { title: 'Google Ads · Desempenho', active: 'marketing', body: html`<header class="ph"><div><p class="eyebrow"><a href="/marketing/google-ads#campanhas">Google Ads</a></p><h1>Desempenho e recomendações</h1>
+      <p class="muted">${a.customerName} · ${GAA.fmtId(a.customerId)}${a.test ? ' · conta de teste' : ''}. Custo e cliques vêm do Google Ads; contatos e pacientes, do CRM do Mentez.</p></div></header>
+    <div class="filters">${[7, 30, 90].map((n) => html`<a class="chip ${n === days ? 'on' : ''}" href="?periodo=${n}">${n} dias</a>`)}</div>
+    ${err ? html`<p class="flash err">${err}</p>` : html`
+    <section class="kpis gads-dash-kpis">
+      <div class="kpi"><span>Investido</span><b>${BRL(t.cost)}</b><small>${fmtN(t.impressions)} exibições</small></div>
+      <div class="kpi"><span>Cliques</span><b>${fmtN(t.clicks)}</b><small>${t.impressions ? `${pctf(t.clicks / t.impressions)} de quem viu` : '—'} · ${t.clicks ? `${BRL(t.cost / t.clicks)} por clique` : ''}</small></div>
+      <div class="kpi"><span>Contatos</span><b>${t.leads}</b><small>${t.leads ? `${BRL(t.cost / t.leads)} por contato` : `${fmtN(Math.round(t.conversions))} conversões no Google`}</small></div>
+      <div class="kpi"><span>Pacientes</span><b>${t.pats}</b><small>${t.pats ? `${BRL(t.cost / t.pats)} por paciente` : 'com sessão realizada'}</small></div>
+    </section>
+    ${d.partial ? html`<p class="muted small">Parte dos detalhes não veio do Google agora; os números principais estão completos.</p>` : ''}
+
+    <section class="card"><h2>Recomendações</h2>
+      <p class="muted small">Regras simples e explicadas, com limites conservadores. Nada é pausado sozinho: você decide em cada uma.</p>
+      ${d.recs.length ? html`<ul class="gads-recs">${d.recs.map((x) => html`<li class="rec-${x.level}"><div><span class="rec-lv">${LEVEL[x.level]}</span><b>${x.title}</b><p class="small">${x.text}</p></div><div class="rec-act">${recAction(x)}</div></li>`)}</ul>`
+        : html`<p class="muted">Nenhuma recomendação agora: as campanhas estão dentro do esperado para o período.</p>`}
+    </section>
+
+    <section class="card"><h2>Campanhas (da melhor para a pior)</h2>
+      <p class="muted small">Ordem: pacientes, depois contatos, depois custo por contato.</p>
+      ${d.campaigns.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Investido</th><th class="num">Cliques</th><th class="num">Taxa de clique</th><th class="num">Custo/clique</th><th class="num">Contatos</th><th class="num">Pacientes</th><th class="num">Custo/contato</th><th class="num">Aparece em</th><th></th></tr></thead><tbody>
+        ${d.campaigns.map((c, i) => html`<tr><td>${i === 0 && (c.leads || c.pats) ? html`<span class="ktag pac">melhor</span> ` : ''}${c.name}<div class="gads-bar"><i style="width:${Math.round((c.cost / max) * 100)}%"></i></div></td>
+          <td><span class="badge ${c.status === 'ENABLED' ? 'b-realizada' : 'b-falta'}">${GAA.STATUS[c.status] || c.status}</span></td>
+          <td class="num">${BRL(c.cost)}</td><td class="num">${fmtN(c.clicks)}</td><td class="num">${pctf(c.ctr)}</td><td class="num">${c.clicks ? BRL(c.cpc) : '—'}</td>
+          <td class="num">${c.leads}</td><td class="num">${c.pats}</td><td class="num">${c.leads ? BRL(c.cost / c.leads) : '—'}</td><td class="num">${c.is ? pctf(c.is) : '—'}</td>
+          <td><a class="btn ghost btn-sm" href="/marketing/google-ads/campanhas/${c.id}/editar">Editar</a></td></tr>`)}</tbody></table></div>` : html`<p class="muted">Nenhuma campanha.</p>`}
+      <p class="muted small">“Aparece em” é a parcela das buscas elegíveis em que o anúncio apareceu.</p>
+    </section>
+
+    <section class="card"><h2>Palavras-chave</h2>
+      ${d.keywords.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Palavra-chave</th><th>Campanha</th><th class="num">Cliques</th><th class="num">Taxa de clique</th><th class="num">Investido</th><th class="num">Conversões</th><th class="num">Contatos</th><th></th></tr></thead><tbody>
+        ${d.keywords.slice(0, 40).map((k) => html`<tr><td>${k.text}${k.status === 'PAUSED' ? html` <small class="muted">(pausada)</small>` : ''}</td><td>${k.campaignName}</td><td class="num">${fmtN(k.clicks)}</td><td class="num">${pctf(k.ctr)}</td><td class="num">${BRL(k.cost)}</td><td class="num">${fmtN(Math.round(k.conversions))}</td><td class="num">${k.leads}</td>
+          <td>${k.status === 'ENABLED' ? html`<form method="post" action="/marketing/google-ads/desempenho/acao" data-confirm="Pausar a palavra-chave “${k.text}”?"><input type="hidden" name="kind" value="pause-kw"><input type="hidden" name="res" value="${k.res}"><button class="btn ghost btn-sm">Pausar</button></form>` : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">Sem dados de palavras-chave no período.</p>`}
+    </section>
+
+    <section class="card"><h2>O que as pessoas pesquisaram</h2>
+      <p class="muted small">Buscas reais que mostraram o anúncio. Buscas sem relação com o atendimento (vagas, curso, grátis…) devem virar palavra negativa.</p>
+      ${d.terms.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Busca</th><th>Campanha</th><th class="num">Cliques</th><th class="num">Investido</th><th class="num">Conversões</th><th></th></tr></thead><tbody>
+        ${d.terms.slice(0, 40).map((x) => html`<tr><td>${x.term}</td><td>${x.campaignName}</td><td class="num">${fmtN(x.clicks)}</td><td class="num">${BRL(x.cost)}</td><td class="num">${fmtN(Math.round(x.conversions))}</td>
+          <td>${x.status === 'EXCLUDED' ? html`<small class="muted">negativada</small>` : html`<form method="post" action="/marketing/google-ads/desempenho/acao" data-confirm="Adicionar “${x.term}” como palavra negativa em “${x.campaignName}”?"><input type="hidden" name="kind" value="neg"><input type="hidden" name="id" value="${x.campaign}"><input type="hidden" name="term" value="${x.term}"><button class="btn ghost btn-sm">Negativar</button></form>`}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">Sem buscas registradas no período.</p>`}
+    </section>
+
+    ${d.assets.length ? html`<section class="card"><h2>Títulos e descrições</h2><p class="muted small">Avaliação do próprio Google para cada texto do anúncio responsivo (aparece depois de algumas centenas de exibições).</p>
+      <ul class="gads-assets">${d.assets.map((x) => html`<li><span class="badge ${x.label === 'BEST' ? 'b-realizada' : x.label === 'LOW' ? 'b-falta' : ''}">${({ BEST: 'Ótimo', GOOD: 'Bom', LOW: 'Baixo', LEARNING: 'Aprendendo', PENDING: 'Aguardando', UNKNOWN: 'Sem dados' })[x.label] || 'Sem dados'}</span> ${x.text} <small class="muted">${x.field === 'HEADLINE' ? 'título' : 'descrição'}</small></li>`)}</ul></section>` : ''}
+    `}` }));
+}));
+r.post('/desempenho/acao', guard(async (req, res) => {
+  const b = req.body || {}; const go = (m) => res.flash(m).redirect('/marketing/google-ads/desempenho');
+  if (b.kind === 'pause-kw') { await GAA.pauseKeyword(b.res); await audit(req, 'gads-palavra-pausar', String(b.res).slice(0, 120)); return go('Palavra-chave pausada.'); }
+  if (b.kind === 'neg') { const t = await GAA.addNegative(b.id, b.term); await audit(req, 'gads-negativa', `${b.id} ${t}`); return go(`“${t}” virou palavra negativa.`); }
+  if (b.kind === 'pause-camp') { await GAA.setStatus(b.id, 'PAUSED'); await audit(req, 'gads-campanha-pausar', String(b.id)); return go('Campanha pausada.'); }
+  if (b.kind === 'budget') { await GAA.setBudget(b.id, b.daily); await audit(req, 'gads-orcamento', `${b.id} ${b.daily}`); return go('Orçamento atualizado.'); }
+  go('Ação desconhecida.');
+}));
 r.get('/locais', async (req, res) => { try { res.json({ ok: true, items: await GAA.geoSuggest(req.query.q) }); } catch (e) { res.json({ ok: false, error: e.message }); } });
 export default r;

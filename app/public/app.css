@@ -3989,3 +3989,18 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .gads-auto-made { display: grid; gap: 10px; padding-left: 1.1rem; margin-top: 8px; }
 .gads-auto-made li small { display: block; overflow-wrap: anywhere; }
 .gads-auto-log li.gads-auto-done { list-style: none; margin-left: -1.2rem; margin-top: 4px; }
+/* Google Ads: ações na linha, painel de desempenho */
+.gads-row-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.gads-recs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gads-recs li { display: flex; gap: 12px; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-left-width: 4px; border-radius: 12px; padding: 12px 14px; }
+.gads-recs li p { margin: 4px 0 0; color: var(--muted); }
+.gads-recs .rec-lv { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
+.gads-recs .rec-alta { border-left-color: var(--danger, #c0392b); }
+.gads-recs .rec-media { border-left-color: var(--warn, #d98e04); }
+.gads-recs .rec-baixa { border-left-color: var(--brand, #2a9d8f); }
+.gads-recs .rec-info { border-left-color: var(--line); }
+.gads-recs .rec-act { flex: none; }
+@media (max-width: 640px) { .gads-recs li { flex-direction: column; align-items: stretch; } }
+.gads-bar { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--line) 60%, transparent); margin-top: 4px; max-width: 220px; }
+.gads-bar i { display: block; height: 100%; border-radius: 4px; background: var(--brand, #2a9d8f); }
+.gads-assets { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }

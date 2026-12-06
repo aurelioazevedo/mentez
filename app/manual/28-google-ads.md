@@ -79,6 +79,16 @@ Antes de enviar, o Mentez confere os limites de caracteres e as normas do CFP e 
 
 **Acompanhar:** a tabela mostra, por campanha, situação, orçamento diário (editável), cliques, custo, contatos, pacientes e **custo por paciente**, em 7, 30 ou 90 dias. **Ativar** começa a veicular e a cobrar no pagamento cadastrado no Google Ads; **Pausar** interrompe. O Google pode levar até 1 dia útil para revisar anúncios novos.
 
+**Editar uma campanha:** na tabela, clique em **Editar**. Dá para mudar nome, orçamento diário, página de destino, cidades ou regiões, caminhos exibidos, palavras-chave, palavras negativas, títulos e descrições. Ao clicar em **Salvar no Google Ads**, o Mentez confere os limites de caracteres e as normas do CFP e do Google e envia só o que mudou, de uma vez (se algo for recusado, nada muda e o formulário volta com o seu texto e o motivo). O anúncio alterado volta para a revisão do Google (até 1 dia útil). Campanhas com mais de um grupo de anúncios ou anúncio, criadas fora do Mentez, são editadas pelo Google Ads.
+
+**Desempenho e recomendações:** o botão **Desempenho e recomendações** (no bloco de campanhas) abre um painel com 7, 30 ou 90 dias:
+- totais: investido, exibições, cliques, taxa de clique, custo por clique, contatos (CRM), pacientes e custo por contato e por paciente;
+- **Recomendações** com um botão para cada uma: pausar palavra-chave que gastou mais do que um contato costuma custar sem trazer nenhum; negativar buscas que geram cliques sem contato (vagas, curso, grátis…); aumentar o orçamento de campanha que traz resultado mas perde exibições por falta de orçamento; pausar campanha que gastou bastante sem nenhum contato; revisar títulos quando poucos clicam ou o anúncio aparece pouco por classificação; trocar textos que o Google marcou como “baixo”. Com poucos dados, o painel recomenda esperar (cerca de 2 semanas ou 30 cliques) antes de pausar;
+- **Campanhas da melhor para a pior** (pacientes, depois contatos, depois custo por contato), com a parcela das buscas em que o anúncio apareceu;
+- **Palavras-chave** (com botão **Pausar**), **O que as pessoas pesquisaram** (com botão **Negativar**) e a avaliação do Google para cada título e descrição.
+
+Nada é pausado ou alterado sozinho: cada ação pede confirmação.
+
 **Desconectar** tira a conta do Mentez, mas as campanhas continuam no Google Ads.
 
 Contas de teste do Google Ads aparecem para o Google como “encerradas”, mas funcionam normalmente e podem ser escolhidas.
