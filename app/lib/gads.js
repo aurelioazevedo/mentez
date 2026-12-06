@@ -160,6 +160,17 @@ Responda SOMENTE com JSON válido, sem comentários, neste formato:
 - descriptions: exatamente 4 descrições com NO MÁXIMO 90 caracteres cada.
 - tips: 3 dicas curtas de configuração (orçamento inicial, segmentação por local, horários), lembrando que não é permitido remarketing nem público por condição de saúde.`;
 
+// Primeiro objeto JSON válido dentro do texto (ignora cercas ```json e comentários em volta)
+export function jsonOf(text) {
+  const t = String(text || '').replace(/```(?:json)?/gi, '');
+  for (let a = t.indexOf('{'); a >= 0; a = t.indexOf('{', a + 1)) {
+    for (let b = t.lastIndexOf('}'); b > a; b = t.lastIndexOf('}', b - 1)) {
+      try { const o = JSON.parse(t.slice(a, b + 1)); if (o && typeof o === 'object' && !Array.isArray(o)) return o; } catch { /* tenta o próximo */ }
+    }
+    if (a > 2000) break;
+  }
+  return null;
+}
 export async function generateAds({ city, services, modality, extra, page, userId }) {
   const svc = String(services || '').trim().slice(0, 300);
   const cty = String(city || '').trim().slice(0, 80);
@@ -168,10 +179,16 @@ export async function generateAds({ city, services, modality, extra, page, userI
   const key = await D.aiKeyFor(await D.aiConfig(), userId);
   if (key.error) return { ok: false, error: key.error };
   const user = `${pg ? `Conteúdo da página de destino (anuncie o que ela oferece, com as palavras dela):\n${pg}\n\n` : ''}Serviços/temas: ${svc || 'os da página de destino'}\nCidade/região: ${cty || 'não informada (atendimento on-line)'}\nModalidade: ${MODALITIES[modality] || MODALITIES.ambos}${extra ? `\nObservações: ${String(extra).slice(0, 300)}` : ''}`;
-  const r = await D.aiWrite(key, AD_SYSTEM, user, { effort: 'low' });
-  if (!r.ok) return r;
-  await D.logUse(userId, key, 'mkt-gads', r.model, r.inTok, r.outTok, r.cost).catch(() => {});
-  let j; try { j = JSON.parse(String(r.text).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); } catch { return { ok: false, error: 'A IA não devolveu o formato esperado. Tente de novo.' }; }
+  // a resposta às vezes vem com texto antes/depois do JSON: tenta extrair e, se não der, pede de novo (1 vez)
+  let j;
+  for (let i = 0; i < 2 && !j; i++) {
+    const r = await D.aiWrite(key, AD_SYSTEM, user + (i ? '\n\nResponda apenas com o objeto JSON, sem nenhum texto antes ou depois.' : ''), { effort: 'low' });
+    if (!r.ok) return r;
+    await D.logUse(userId, key, 'mkt-gads', r.model, r.inTok, r.outTok, r.cost).catch(() => {});
+    j = jsonOf(r.text);
+    if (!j) console.error('Google Ads IA: resposta fora do formato:', String(r.text).slice(0, 300).replace(/\s+/g, ' '));
+  }
+  if (!j) return { ok: false, error: 'A IA não devolveu o formato esperado. Tente de novo.' };
   const list = (a, max, n) => (Array.isArray(a) ? a : []).map((x) => String(x).replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, n)
     .map((text) => ({ text, len: [...text].length, over: [...text].length > max, risks: adRisks(text) }));
   const out = {
