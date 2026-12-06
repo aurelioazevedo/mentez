@@ -2424,29 +2424,73 @@ document.addEventListener('input', (e) => {
 });
 document.querySelectorAll('input[name=crp]').forEach((i) => { i.setAttribute('inputmode', 'numeric'); if (!i.placeholder) i.placeholder = '09/12345'; if (/^\d{3,9}$/.test(i.value)) i.value = crpFmt(i.value); });
 
-// Marketing → Perfil no Google: textos gerados com IA (descrição, categorias, serviços, publicações, perguntas)
+// Marketing → Perfil no Google: textos gerados com IA, editáveis e salvos na clínica
 document.querySelectorAll('[data-gbp-ai]').forEach((box) => {
   const out = box.querySelector('[data-g-out]'); const go = box.querySelector('[data-g-go]');
   const val = (k) => box.querySelector(`[data-g="${k}"]`).value;
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const copyBtn = (text, label = 'Copiar') => { const b = el('button', 'btn ghost btn-sm', label); b.type = 'button'; b.dataset.copyText = text; return b; };
-  const head = (title, text) => { const h = el('div', 'gads-blk-h'); h.append(el('h3', '', title)); if (text) h.append(copyBtn(text)); return h; };
-  const note = (x, max) => { const w = el('div', 'gbp-meta'); w.append(el('small', x.over ? 'err-txt' : 'muted', `${x.len}/${max} caracteres`)); if (x.risks?.length) w.append(el('small', 'err-txt', `Atenção: ${x.risks.join(', ')}`)); return w; };
+  const copyOf = (get, label = 'Copiar') => { const b = el('button', 'btn ghost btn-sm', label); b.type = 'button'; b.addEventListener('click', () => { navigator.clipboard?.writeText(get()).then(() => { b.textContent = 'Copiado ✓'; setTimeout(() => { b.textContent = label; }, 1500); }).catch(() => {}); }); return b; };
+  const head = (title, get) => { const h = el('div', 'gads-blk-h'); h.append(el('h3', '', title)); if (get) h.append(copyOf(get)); return h; };
+  const st = el('small', 'muted', ''); let dirty = false;
+  const markDirty = () => { dirty = true; st.textContent = 'Alterações não salvas'; st.className = 'err-txt'; };
+  // campo editável com contador e avisos
+  const field = (x, max, { rows = 3, input = false } = {}) => {
+    const w = el('div', 'gbp-field'); const t = el(input ? 'input' : 'textarea', 'gbp-edit'); t.value = x?.text ?? x ?? ''; if (!input) t.rows = rows;
+    const meta = el('div', 'gbp-meta'); const cnt = el('small', 'muted', ''); const risk = el('small', 'err-txt', x?.risks?.length ? `Atenção: ${x.risks.join(', ')}` : '');
+    const upd = () => { if (!max) return; const n = [...t.value].length; cnt.textContent = `${n}/${max} caracteres`; cnt.className = n > max ? 'err-txt' : 'muted'; };
+    t.addEventListener('input', () => { upd(); risk.textContent = ''; markDirty(); }); upd();
+    if (max) meta.append(cnt); meta.append(risk); w.append(t, meta); w.get = () => t.value; return w;
+  };
+  let model = null; const gst = el('small', 'muted', ''); go.after(gst);
+  const render = (d) => {
+    out.textContent = ''; dirty = false; model = { desc: null, cats: d.categories || [], services: [], posts: [], faq: [], tips: d.tips || [] };
+    const bar = el('div', 'gbp-savebar'); const save = el('button', 'btn btn-sm', 'Salvar textos'); save.type = 'button';
+    st.className = 'muted'; st.textContent = d.at ? `Salvo em ${d.at}${d.edited ? ' (editado)' : ''}` : 'Salvo';
+    bar.append(save, st); out.append(bar);
+    const desc = el('div', 'gads-blk'); model.desc = field(d.description, 750, { rows: 6 }); desc.append(head('Descrição (até 750 caracteres)', () => model.desc.get()), model.desc); out.append(desc);
+    const cat = el('div', 'gads-blk'); cat.append(head('Categorias', () => model.cats.join('\n'))); const ul = el('ul', 'gads-chips'); model.cats.forEach((c, i) => ul.append(el('li', '', i ? c : `${c} (principal)`))); cat.append(ul, el('small', 'muted', 'Digite cada uma no perfil e escolha o nome exato na lista do Google.')); out.append(cat);
+    if (d.services?.length) { const s = el('div', 'gads-blk'); s.append(head('Serviços (descrição até 300 caracteres)')); const l = el('ul', 'gbp-cards'); d.services.forEach((x) => { const li = el('li', x.over || x.risks?.length ? 'warn' : ''); const nm = field(x.name, 0, { input: true }); const ds = field(x, 300); model.services.push({ nm, ds }); const t = el('div', 'gads-blk-h'); t.append(el('b', '', 'Nome'), copyOf(() => nm.get(), 'Copiar nome')); li.append(t, nm, ds, copyOf(() => ds.get(), 'Copiar descrição')); l.append(li); }); s.append(l); out.append(s); }
+    if (d.posts?.length) { const s = el('div', 'gads-blk'); s.append(head('Publicações (Adicionar atualização)')); const l = el('ul', 'gbp-cards'); d.posts.forEach((x) => { const li = el('li', x.over || x.risks?.length ? 'warn' : ''); const tx = field(x, 1500, { rows: 5 }); model.posts.push({ tx, button: x.button }); li.append(tx, el('small', 'muted', `Botão sugerido: ${x.button} `), copyOf(() => tx.get())); l.append(li); }); s.append(l); out.append(s); }
+    if (d.faq?.length) { const s = el('div', 'gads-blk'); s.append(head('Perguntas frequentes', () => model.faq.map((x) => `${x.q.get()}\n${x.a.get()}`).join('\n\n'))); const l = el('ul', 'gbp-cards'); d.faq.forEach((x) => { const li = el('li', x.risks?.length ? 'warn' : ''); const q = field(x.q, 0, { input: true }); const a = field(x, 300); model.faq.push({ q, a }); li.append(q, a); l.append(li); }); s.append(l, el('small', 'muted', 'Use no site (seção Dúvidas) e nas publicações do perfil.')); out.append(s); }
+    if (model.tips.length) { const t = el('div', 'gads-blk'); t.append(el('h3', '', 'Dicas')); const l = el('ul', 'gads-tips'); model.tips.forEach((x) => l.append(el('li', '', x))); t.append(l); out.append(t); }
+    save.addEventListener('click', async () => {
+      save.disabled = true; st.className = 'muted'; st.textContent = 'Salvando…';
+      const result = { description: model.desc.get(), categories: model.cats, tips: model.tips,
+        services: model.services.map((x) => ({ name: x.nm.get(), text: x.ds.get() })), posts: model.posts.map((x) => ({ text: x.tx.get(), button: x.button })), faq: model.faq.map((x) => ({ q: x.q.get(), text: x.a.get() })) };
+      try {
+        const r = await fetch('/marketing/perfil-google/salvar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ result }) });
+        const dd = await r.json().catch(() => ({})); if (!r.ok || !dd.ok) throw new Error(dd.error || `erro ${r.status}`);
+        render({ ...dd, at: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), edited: true });
+      } catch (e) { st.className = 'err-txt'; st.textContent = `Não foi possível salvar: ${e.message}`; save.disabled = false; }
+    });
+  };
+  if (box.dataset.saved) { try { render(JSON.parse(box.dataset.saved)); } catch { /* ignora */ } }
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   go.addEventListener('click', async () => {
-    go.disabled = true; out.textContent = 'Gerando os textos…';
+    if (model && !confirm('Gerar de novo substitui os textos salvos. Continuar?')) return;
+    go.disabled = true; gst.className = 'muted'; gst.textContent = ' Gerando os textos…';
     try {
       const publics = [...box.querySelectorAll('[data-pub]:checked')].map((i) => i.value);
       const r = await fetch('/marketing/perfil-google/ia', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ services: val('services'), approach: val('approach'), modality: val('modality'), city: val('city'), extra: val('extra'), publics }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`);
-      out.textContent = '';
-      const desc = el('div', 'gads-blk'); desc.append(head('Descrição (até 750 caracteres)', d.description.text), el('p', 'gbp-text', d.description.text), note(d.description, 750)); out.append(desc);
-      const cat = el('div', 'gads-blk'); cat.append(head('Categorias', d.categories.join('\n'))); const ul = el('ul', 'gads-chips'); d.categories.forEach((c, i) => ul.append(el('li', '', i ? c : `${c} (principal)`))); cat.append(ul, el('small', 'muted', 'Digite cada uma no perfil e escolha o nome exato na lista do Google.')); out.append(cat);
-      if (d.services.length) { const s = el('div', 'gads-blk'); s.append(head('Serviços (descrição até 300 caracteres)')); const l = el('ul', 'gbp-cards'); d.services.forEach((x) => { const li = el('li', x.over || x.risks.length ? 'warn' : ''); const t = el('div', 'gads-blk-h'); t.append(el('b', '', x.name), copyBtn(x.name, 'Copiar nome')); li.append(t, el('p', 'gbp-text', x.text), note(x, 300), copyBtn(x.text, 'Copiar descrição')); l.append(li); }); s.append(l); out.append(s); }
-      if (d.posts.length) { const s = el('div', 'gads-blk'); s.append(head('Publicações (Adicionar atualização)')); const l = el('ul', 'gbp-cards'); d.posts.forEach((x) => { const li = el('li', x.over || x.risks.length ? 'warn' : ''); li.append(el('p', 'gbp-text', x.text), note(x, 1500), el('small', 'muted', `Botão sugerido: ${x.button}`), copyBtn(x.text)); l.append(li); }); s.append(l); out.append(s); }
-      if (d.faq.length) { const s = el('div', 'gads-blk'); s.append(head('Perguntas frequentes', d.faq.map((x) => `${x.q}\n${x.text}`).join('\n\n'))); const l = el('ul', 'gbp-cards'); d.faq.forEach((x) => { const li = el('li', x.risks.length ? 'warn' : ''); li.append(el('b', '', x.q), el('p', 'gbp-text', x.text)); if (x.risks.length) li.append(note(x, 300)); l.append(li); }); s.append(l, el('small', 'muted', 'Use no site (seção Dúvidas) e nas publicações do perfil.')); out.append(s); }
-      if (d.tips?.length) { const t = el('div', 'gads-blk'); t.append(el('h3', '', 'Dicas')); const l = el('ul', 'gads-tips'); d.tips.forEach((x) => l.append(el('li', '', x))); t.append(l); out.append(t); }
-    } catch (e) { out.textContent = `Não foi possível gerar: ${e.message}`; }
+      render({ ...d, at: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
+      go.textContent = 'Gerar de novo'; gst.textContent = '';
+    } catch (e) { gst.className = 'err-txt'; gst.textContent = ` Não foi possível gerar: ${e.message}`; }
     go.disabled = false;
+  });
+});
+// Perfil no Google: o passo a passo salva a cada marcação
+document.querySelectorAll('[data-gbp-steps]').forEach((f) => {
+  const st = f.querySelector('[data-steps-st]');
+  f.addEventListener('change', async () => {
+    const done = [...f.querySelectorAll('[name=done]:checked')].map((i) => i.value);
+    if (st) st.textContent = 'Salvando…';
+    try {
+      const r = await fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ done }) });
+      const d = await r.json(); if (!d.ok) throw new Error();
+      if (st) st.textContent = `Salvo ✓ (${d.done}/${d.total})`;
+      const k = document.querySelector('.kpi b'); if (k && /\d+\/\d+/.test(k.textContent)) k.textContent = `${d.done}/${d.total}`;
+    } catch { if (st) st.textContent = 'Não foi possível salvar. Use o botão Salvar progresso.'; }
   });
 });

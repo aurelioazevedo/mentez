@@ -24,6 +24,11 @@ A seção **Dados do perfil** mostra o que o Mentez já sabe da clínica no form
 
 Os textos seguem o Código de Ética e a Resolução CFP nº 3/2007: sem promessa de cura, preço, depoimento ou superlativo. Se algum trecho escapar, ele aparece marcado com **Atenção** e o motivo. Revise sempre antes de colar: a responsabilidade é do profissional.
 
+## Salvar e editar os textos
+- O resultado gerado fica **salvo** na clínica, junto com o que você informou no formulário. Ao voltar à aba, os textos aparecem de novo, com a data em que foram salvos.
+- Todos os textos (descrição, nomes e descrições dos serviços, publicações, perguntas e respostas) podem ser **editados** na própria tela. Clique em **Salvar textos**: o contador de caracteres e os avisos do CFP são conferidos de novo.
+- **Gerar de novo** substitui os textos salvos (o sistema pede confirmação). Se sair da página com alterações não salvas, o navegador avisa.
+
 ## Publicações a partir do blog
 Cada artigo publicado no blog do site vira uma publicação pronta: **Copiar** traz o título e o resumo, e **Copiar link** traz o endereço do artigo. No perfil, use **Adicionar atualização**, cole o texto, escolha uma imagem e o botão **Saiba mais** com o link. Publicar com frequência ajuda o perfil a aparecer.
 
@@ -31,4 +36,4 @@ Cada artigo publicado no blog do site vira uma publicação pronta: **Copiar** t
 Logo (quadrado), capa (horizontal), fachada, recepção e sala (sem pacientes e sem documentos à vista) e uma foto profissional de cada psicólogo(a). Fotos reais passam mais confiança que imagens de banco.
 
 ## Passo a passo
-A seção **Passo a passo** lista o que fazer (criar ou reivindicar, categoria, endereço, verificação, contato e agendamento, horários e serviços, fotos, descrição, avaliações e publicações). Marque o que já fez e clique em **Salvar progresso**. Não peça avaliações a pacientes: o Código de Ética veda pedir depoimentos.
+A seção **Passo a passo** lista o que fazer (criar ou reivindicar, categoria, endereço, verificação, contato e agendamento, horários e serviços, fotos, descrição, avaliações e publicações). Marque o que já fez: o progresso é **salvo na hora**, a cada marcação (o botão **Salvar progresso** continua lá, se precisar). Não peça avaliações a pacientes: o Código de Ética veda pedir depoimentos.

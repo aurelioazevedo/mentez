@@ -8,6 +8,7 @@ import * as Blog from './siteblog.js';
 import * as D from './psydocs.js';
 import * as Gads from './gads.js';
 import * as Tenancy from './tenancy.js';
+import { getSetting, setSetting } from './db.js';
 
 // Categorias do Google ligadas à psicologia (o nome exato aparece ao digitar no perfil)
 export const CATEGORIES = ['Psicólogo', 'Psicoterapeuta', 'Psicanalista', 'Psicólogo infantil', 'Neuropsicólogo', 'Clínica de saúde mental', 'Serviço de saúde mental', 'Conselheiro matrimonial', 'Terapeuta familiar', 'Serviço de aconselhamento'];
@@ -76,6 +77,37 @@ export function risks(t) {
   return out;
 }
 
+// Textos gerados (e editados) ficam salvos na clínica: o último resultado e o que foi informado no formulário
+export async function saved() {
+  try { const o = JSON.parse((await getSetting('gbp_ai')) || 'null'); return o && o.result ? o : null; } catch { return null; }
+}
+const INPUT_KEYS = ['services', 'approach', 'modality', 'city', 'extra'];
+function cleanInputs(b) {
+  const o = {}; for (const k of INPUT_KEYS) o[k] = String(b?.[k] || '').slice(0, k === 'services' ? 400 : 300);
+  o.publics = (Array.isArray(b?.publics) ? b.publics : []).filter((p) => PUBLICS[p]);
+  return o;
+}
+// Monta (ou revalida) o resultado: limites, avisos do CFP e categorias só da lista
+export function shape(j) {
+  const arr = (a) => (Array.isArray(a) ? a : []);
+  const description = item(j?.description?.text ?? j?.description, LIMITS.description);
+  if (/https?:\/\/|www\.|\.com\b|@\w|\(\d{2}\)\s?\d/i.test(description.text)) description.risks.push('link, telefone ou e-mail na descrição (o Google recusa)');
+  return {
+    description,
+    categories: ['Psicólogo', ...arr(j?.categories).map(String).filter((c) => CATEGORIES.includes(c) && c !== 'Psicólogo')].slice(0, 5),
+    services: arr(j?.services).slice(0, 10).map((x) => ({ name: clean(x?.name).slice(0, 80), ...item(x?.text ?? x?.desc, LIMITS.service) })).filter((x) => x.name || x.text),
+    posts: arr(j?.posts).slice(0, 6).map((x) => ({ ...item(x?.text, LIMITS.post), button: ['Agendar', 'Saiba mais', 'Ligar'].includes(x?.button) ? x.button : 'Saiba mais' })).filter((x) => x.text),
+    faq: arr(j?.faq).slice(0, 8).map((x) => ({ q: clean(x?.q).slice(0, 160), ...item(x?.text ?? x?.a, 300) })).filter((x) => x.q || x.text),
+    tips: arr(j?.tips).map((x) => String(x).slice(0, 300)).slice(0, 4),
+  };
+}
+export async function saveResult(result, inputs, userId, { edited = false } = {}) {
+  const cur = await saved();
+  const out = { inputs: inputs ? cleanInputs(inputs) : cur?.inputs || {}, result: shape(result), at: new Date().toISOString(), by: userId || null, edited };
+  await setSetting('gbp_ai', JSON.stringify(out));
+  return out;
+}
+
 export async function generate({ services, publics, approach, modality, city, extra, userId }) {
   const svc = String(services || '').trim().slice(0, 400);
   if (!svc) return { ok: false, error: 'Informe os serviços ou temas que você atende.' };
@@ -91,17 +123,8 @@ export async function generate({ services, publics, approach, modality, city, ex
   if (!r.ok) return r;
   await D.logUse(userId, key, 'mkt-gbp', r.model, r.inTok, r.outTok, r.cost).catch(() => {});
   let j; try { j = JSON.parse(String(r.text).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); } catch { return { ok: false, error: 'A IA não devolveu o formato esperado. Tente de novo.' }; }
-  const arr = (a) => (Array.isArray(a) ? a : []);
-  const description = item(j.description, LIMITS.description);
-  if (/https?:\/\/|www\.|\.com\b|@\w|\(\d{2}\)\s?\d/i.test(description.text)) description.risks.push('link, telefone ou e-mail na descrição (o Google recusa)');
-  const out = {
-    description,
-    categories: ['Psicólogo', ...arr(j.categories).map(String).filter((c) => CATEGORIES.includes(c) && c !== 'Psicólogo')].slice(0, 5),
-    services: arr(j.services).slice(0, 8).map((s) => ({ name: clean(s?.name).slice(0, 80), ...item(s?.desc, LIMITS.service) })).filter((s) => s.name),
-    posts: arr(j.posts).slice(0, 3).map((p) => ({ ...item(p?.text, LIMITS.post), button: ['Agendar', 'Saiba mais', 'Ligar'].includes(p?.button) ? p.button : 'Saiba mais' })).filter((p) => p.text),
-    faq: arr(j.faq).slice(0, 6).map((x) => ({ q: clean(x?.q).slice(0, 160), ...item(x?.a, 300) })).filter((x) => x.q && x.text),
-    tips: arr(j.tips).map(String).slice(0, 4),
-  };
+  const out = shape(j);
   if (!out.description.text) return { ok: false, error: 'A IA não devolveu a descrição. Tente de novo.' };
-  return { ok: true, ...out };
+  const sv = await saveResult(out, { services, publics, approach, modality, city, extra }, userId);
+  return { ok: true, ...sv.result, at: sv.at };
 }

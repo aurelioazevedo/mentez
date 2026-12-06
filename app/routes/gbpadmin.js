@@ -15,6 +15,8 @@ r.get('/', async (req, res) => {
   const f = await G.facts();
   const posts = await G.blogPosts();
   const done = Gads.GBP.filter((x) => c.gbp[x.key]).length;
+  const sv = await G.saved(); const inp = sv?.inputs || {};
+  const when = sv ? new Date(sv.at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const filled = f.rows.filter((x) => x.value).length;
   send(res, page(req, { title: 'Marketing · Perfil no Google', active: 'marketing', body: html`<header class="ph"><div><p class="eyebrow">Marketing</p><h1>Perfil no Google</h1>
       <p class="muted">O cartão do consultório no Google Maps e na pesquisa (Perfil da Empresa, antigo Google Meu Negócio). É gratuito e costuma trazer muitos contatos.</p></div>
@@ -32,18 +34,18 @@ r.get('/', async (req, res) => {
       <div class="tbl-wrap"><table class="tbl gbp-facts"><tbody>${f.rows.map((x) => html`<tr><th>${x.label}</th><td>${x.value ? html`<span class="gbp-val">${x.value}</span>` : html`<span class="muted">—</span>`}${x.hint ? html`<small class="muted">${x.hint}</small>` : ''}</td><td class="num">${copy(x.value)}</td></tr>`)}</tbody></table></div>
     </section>
 
-    <section class="card" data-gbp-ai>
+    <section class="card" data-gbp-ai data-saved="${sv ? JSON.stringify({ ...sv.result, at: when, edited: !!sv.edited }) : ''}">
       <h2>2. Gerar os textos com IA</h2>
-      <p class="muted small">Descrição, categorias, serviços, publicações e perguntas frequentes, dentro dos limites do Google e das normas do CFP (sem promessa de cura, preço, depoimento ou superlativo). Revise antes de colar.</p>
+      <p class="muted small">Descrição, categorias, serviços, publicações e perguntas frequentes, dentro dos limites do Google e das normas do CFP (sem promessa de cura, preço, depoimento ou superlativo). O resultado fica salvo; você pode editar os textos e salvar. Gerar de novo substitui o que está salvo.</p>
       <div class="form-grid">
-        <label class="fld span2"><span>Serviços ou temas que você atende</span><input data-g="services" maxlength="400" placeholder="Ex.: ansiedade, depressão, luto, terapia de casal, orientação de pais"></label>
-        <label class="fld"><span>Abordagem</span><input data-g="approach" maxlength="120" placeholder="Ex.: TCC, psicanálise, ACT"></label>
-        <label class="fld"><span>Modalidade</span><select data-g="modality">${Object.entries(G.MODALITIES).map(([k, v]) => html`<option value="${k}" ${k === 'ambos' ? raw('selected') : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`)}</select></label>
-        <label class="fld"><span>Cidade e bairros atendidos</span><input data-g="city" maxlength="120" value="${f.city}" placeholder="Ex.: Goiânia, Setor Bueno"></label>
-        <label class="fld"><span>Observações (opcional)</span><input data-g="extra" maxlength="300" placeholder="Ex.: atendimento em inglês, emite recibo para reembolso"></label>
-        <fieldset class="fld span2"><legend>Públicos</legend><div class="gbp-pubs">${Object.entries(G.PUBLICS).map(([k, v]) => html`<label class="check"><input type="checkbox" data-pub value="${k}" ${k === 'adultos' ? raw('checked') : ''}><span>${v}</span></label>`)}</div></fieldset>
+        <label class="fld span2"><span>Serviços ou temas que você atende</span><input data-g="services" maxlength="400" value="${inp.services || ''}" placeholder="Ex.: ansiedade, depressão, luto, terapia de casal, orientação de pais"></label>
+        <label class="fld"><span>Abordagem</span><input data-g="approach" maxlength="120" value="${inp.approach || ''}" placeholder="Ex.: TCC, psicanálise, ACT"></label>
+        <label class="fld"><span>Modalidade</span><select data-g="modality">${Object.entries(G.MODALITIES).map(([k, v]) => html`<option value="${k}" ${k === (inp.modality || 'ambos') ? raw('selected') : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`)}</select></label>
+        <label class="fld"><span>Cidade e bairros atendidos</span><input data-g="city" maxlength="120" value="${inp.city || f.city}" placeholder="Ex.: Goiânia, Setor Bueno"></label>
+        <label class="fld"><span>Observações (opcional)</span><input data-g="extra" maxlength="300" value="${inp.extra || ''}" placeholder="Ex.: atendimento em inglês, emite recibo para reembolso"></label>
+        <fieldset class="fld span2"><legend>Públicos</legend><div class="gbp-pubs">${Object.entries(G.PUBLICS).map(([k, v]) => html`<label class="check"><input type="checkbox" data-pub value="${k}" ${(inp.publics ? inp.publics.includes(k) : k === 'adultos') ? raw('checked') : ''}><span>${v}</span></label>`)}</div></fieldset>
       </div>
-      <div class="actions"><button type="button" class="btn" data-g-go>Gerar textos</button></div>
+      <div class="actions"><button type="button" class="btn" data-g-go>${sv ? 'Gerar de novo' : 'Gerar textos'}</button></div>
       <div class="gads-out" data-g-out aria-live="polite"></div>
     </section>
 
@@ -65,16 +67,17 @@ r.get('/', async (req, res) => {
       </ul>
     </section>
 
-    <form method="post" action="/marketing/perfil-google/passos" class="card" id="passos">
+    <form method="post" action="/marketing/perfil-google/passos" class="card" id="passos" data-gbp-steps>
       <h2>5. Passo a passo</h2>
-      <p class="muted small">Marque o que já fez:</p>
+      <p class="muted small">Marque o que já fez. O progresso é salvo na hora.</p>
       <ul class="gbp-list">${Gads.GBP.map((x) => html`<li><label class="gbp-item"><input type="checkbox" name="done" value="${x.key}" ${c.gbp[x.key] ? raw('checked') : ''}><span><b>${x.title}</b><small>${x.text}</small></span></label></li>`)}</ul>
-      <div class="actions"><button class="btn ghost">Salvar progresso</button></div>
+      <div class="actions"><button class="btn ghost">Salvar progresso</button><small class="muted" data-steps-st aria-live="polite"></small></div>
     </form>` }));
 });
 
-r.post('/passos', async (req, res) => {
-  const d = req.body?.done; await Gads.saveChecklist(Array.isArray(d) ? d : d ? [d] : []);
+r.post('/passos', express.json({ limit: '4kb' }), async (req, res) => {
+  const d = req.body?.done; await Gads.saveChecklist(Array.isArray(d) ? d.map(String) : d ? [String(d)] : []);
+  if (req.is('json')) return res.json({ ok: true, done: Gads.GBP.filter((x) => (Array.isArray(d) ? d : [d]).includes(x.key)).length, total: Gads.GBP.length });
   res.flash('Progresso salvo.').redirect('/marketing/perfil-google#passos');
 });
 r.post('/ia', express.json({ limit: '8kb' }), async (req, res) => {
@@ -83,4 +86,10 @@ r.post('/ia', express.json({ limit: '8kb' }), async (req, res) => {
   res.status(out.ok ? 200 : 400).json(out);
 });
 
+// Textos editados pela clínica (revalidados: limites, avisos e categorias)
+r.post('/salvar', express.json({ limit: '64kb' }), async (req, res) => {
+  const sv = await G.saveResult(req.body?.result || {}, null, req.user.id, { edited: true }).catch((e) => ({ error: e.message }));
+  if (sv.error) return res.status(400).json({ ok: false, error: sv.error });
+  res.json({ ok: true, ...sv.result });
+});
 export default r;

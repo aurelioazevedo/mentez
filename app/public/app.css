@@ -3972,3 +3972,6 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .gbp-cards li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
 .gbp-cards li.warn { border-color: var(--err); }
 @media (max-width: 640px) { .gbp-facts tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .gbp-facts th, .gbp-facts td { display: block; width: auto; padding: 0; border: 0; } .gbp-facts th { grid-column: 1 / -1; font-size: 12px; } .gbp-facts td.num { align-self: start; } .gbp-posts li { flex-direction: column; align-items: flex-start; } }
+.gbp-edit { width: 100%; font: inherit; line-height: 1.5; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); color: var(--ink); resize: vertical; margin: 6px 0 2px; }
+.gbp-edit:focus { outline: 2px solid color-mix(in srgb, var(--terracota) 40%, transparent); border-color: var(--terracota); }
+.gbp-savebar { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); }
