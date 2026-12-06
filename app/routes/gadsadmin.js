@@ -26,7 +26,7 @@ async function adsSection(req) {
   if (!a.customerId) {
     let accs = []; let err = '';
     try { accs = await GAA.listAccounts(); } catch (e) { err = e.message; }
-    const closed = (x) => x.status === 'CLOSED' || x.status === 'CANCELED';
+    const closed = (x) => !GAA.usable(x);
     const usable = accs.filter((x) => !x.manager && !x.error && !closed(x));
     const other = accs.filter((x) => !usable.includes(x));
     const why = (x) => (x.error ? x.error : closed(x) ? 'conta encerrada' : x.manager ? 'conta de administrador (não veicula anúncios)' : '');

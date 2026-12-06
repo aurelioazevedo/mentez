@@ -114,10 +114,12 @@ function adsError(data, status) {
   const errs = (data?.error?.details || []).flatMap((d) => d.errors || []);
   for (const e of errs) for (const v of Object.values(e.errorCode || {})) if (ERR[v]) { const x = new Error(ERR[v]); x.code = v; return x; }
   const pol = errs.find((e) => e.details?.policyViolationDetails || e.details?.policyFindingDetails || e.errorCode?.policyFindingError);
-  if (pol) { const t = pol.details?.policyViolationDetails?.externalPolicyName || pol.details?.policyFindingDetails?.policyTopicEntries?.map((p) => p.topic).join(', ') || ''; return new Error(`O Google recusou um texto pela política de anúncios${t ? ` (${t})` : ''}${pol.trigger?.stringValue ? `: “${pol.trigger.stringValue}”` : ''}. Ajuste o texto e tente de novo.`); }
+  if (pol) { const x = polErr(pol); x.errs = errs; return x; }
   const msg = errs[0]?.message || data?.error?.message || `Google Ads respondeu ${status}`;
   return new Error(`Google Ads: ${msg}`);
 }
+function polErr(pol) {
+  const t = pol.details?.policyViolationDetails?.externalPolicyName || pol.details?.policyFindingDetails?.policyTopicEntries?.map((p) => p.topic).join(', ') || ''; return new Error(`O Google recusou um texto pela política de anúncios${t ? ` (${t})` : ''}${pol.trigger?.stringValue ? `: “${pol.trigger.stringValue}”` : ''}. Ajuste o texto e tente de novo.`); }
 const clean = (id) => String(id || '').replace(/\D/g, '');
 async function call(method, path, body, { login } = {}) {
   const p = await platConfig();
@@ -158,7 +160,7 @@ export async function listAccounts() {
       const [r] = await search('SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager, customer.test_account, customer.status FROM customer LIMIT 1', id);
       if (r?.customer) out.push({ id, name: r.customer.descriptiveName || `Conta ${fmtId(id)}`, currency: r.customer.currencyCode, manager: !!r.customer.manager, test: !!r.customer.testAccount, status: r.customer.status });
       // conta de administrador: as contas comuns abaixo dela também servem (acessadas por ela)
-      if (r?.customer?.manager && r.customer.status !== 'CLOSED') {
+      if (r?.customer?.manager && (r.customer.status !== 'CLOSED' || r.customer.testAccount)) {
         const kids = await search('SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code, customer_client.manager, customer_client.test_account, customer_client.status FROM customer_client WHERE customer_client.level >= 1 AND customer_client.manager = FALSE', id, id).catch(() => []);
         for (const k of kids.slice(0, 50)) {
           const cc = k.customerClient || {}; const kid = clean(cc.id || String(cc.resourceName || '').split('/').pop());
@@ -170,10 +172,12 @@ export async function listAccounts() {
   // a mesma conta pode aparecer direto e por um administrador: fica a de acesso direto
   const seen = new Set(); return out.filter((a) => (a.via ? 1 : 0) === 0).concat(out.filter((a) => a.via)).filter((a) => !seen.has(a.id) && seen.add(a.id));
 }
+// Contas de teste aparecem como “encerradas” (CLOSED) para o Google, mas funcionam normalmente
+export const usable = (a) => !(a.status === 'CLOSED' || a.status === 'CANCELED') || (a.test && a.status === 'CLOSED');
 export const fmtId = (id) => clean(id).replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3');
 export async function chooseAccount(id) {
   const acc = (await listAccounts()).find((a) => a.id === clean(id));
-  if (!acc || acc.manager || acc.error || acc.status === 'CLOSED' || acc.status === 'CANCELED') throw new Error('Escolha uma conta comum do Google Ads (não de administrador).');
+  if (!acc || acc.manager || acc.error || !usable(acc)) throw new Error('Escolha uma conta comum do Google Ads (não de administrador).');
   await saveConfig({ customerId: acc.id, loginId: acc.via || '', customerName: acc.name, currency: acc.currency || 'BRL', test: acc.test });
   return acc;
 }
@@ -262,7 +266,11 @@ export async function createCampaign(b) {
     ...v.keywords.map((k) => ({ adGroupCriterionOperation: { create: { adGroup: group, status: 'ENABLED', keyword: { text: k, matchType: 'PHRASE' } } } })),
     { adGroupAdOperation: { create: { adGroup: group, status: 'ENABLED', ad: { finalUrls: [v.finalUrl], responsiveSearchAd: { headlines: v.headlines.map((text) => ({ text })), descriptions: v.descriptions.map((text) => ({ text })), ...(v.path1 ? { path1: v.path1 } : {}), ...(v.path2 ? { path2: v.path2 } : {}) } } } } },
   ];
-  const d = await call('POST', `customers/${cid}/googleAds:mutate`, { mutateOperations: ops });
+  let d;
+  for (let i = 0; ; i++) {
+    try { d = await call('POST', `customers/${cid}/googleAds:mutate`, { mutateOperations: ops }); break; }
+    catch (e) { if (i >= 5 || !exempt(ops, e.errs)) throw e; }
+  }
   const res = (d.mutateOperationResponses || []).find((x) => x.campaignResult)?.campaignResult?.resourceName || '';
   const id = res.split('/').pop();
   // o número da campanha ganha nome nos relatórios de origem (Etapa 1)
@@ -276,6 +284,29 @@ export async function ensureAutoTagging() {
   const [r] = await search('SELECT customer.auto_tagging_enabled FROM customer LIMIT 1');
   if (r?.customer?.autoTaggingEnabled) return false;
   await call('POST', `customers/${cid}:mutate`, { operation: { update: { resourceName: `customers/${cid}`, autoTaggingEnabled: true }, updateMask: 'auto_tagging_enabled' } });
+  return true;
+}
+
+// Políticas que o Google deixa “pedir exceção” (ex.: Saúde em publicidade personalizada, comum em psicologia):
+// marca a isenção na operação que gerou o aviso e reenvia. Se algum aviso não aceitar exceção, devolve false.
+function exempt(ops, errs) {
+  const pol = (errs || []).filter((e) => e.details?.policyViolationDetails || e.details?.policyFindingDetails);
+  if (!pol.length || pol.length !== (errs || []).length) return false;
+  for (const e of pol) {
+    const idx = (e.location?.fieldPathElements || []).find((f) => /mutate_operations/.test(f.fieldName))?.index;
+    const op = ops[Number(idx)]; if (!op) return false;
+    const v = e.details.policyViolationDetails;
+    if (v) {
+      if (!v.isExemptible || !v.key) return false;
+      const o = op.adGroupCriterionOperation; if (!o) return false;
+      o.exemptPolicyViolationKeys = [...(o.exemptPolicyViolationKeys || []), v.key];
+    } else {
+      const o = op.adGroupAdOperation; if (!o) return false;
+      const topics = (e.details.policyFindingDetails.policyTopicEntries || []).filter((t) => t.type !== 'PROHIBITED').map((t) => t.topic);
+      if (!topics.length) return false;
+      o.policyValidationParameter = { ignorablePolicyTopics: [...new Set([...(o.policyValidationParameter?.ignorablePolicyTopics || []), ...topics])] };
+    }
+  }
   return true;
 }
 

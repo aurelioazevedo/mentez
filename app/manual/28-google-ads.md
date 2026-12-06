@@ -75,10 +75,12 @@ O andamento aparece passo a passo na tela. Ao final, clique em **Ver as campanha
 - busque e escolha as **cidades ou regiões**;
 - escolha a **página de destino** (site ou landing page) e revise palavras-chave, negativas, títulos e descrições.
 
-Antes de enviar, o Mentez confere os limites de caracteres e as normas do CFP e do Google. A campanha é criada **pausada**, só na Rede de Pesquisa, em português, com o sufixo de rastreio já configurado. Se o Google recusar algum texto pela política de anúncios, a mensagem mostra qual foi.
+Antes de enviar, o Mentez confere os limites de caracteres e as normas do CFP e do Google. A campanha é criada **pausada**, só na Rede de Pesquisa, em português, com o sufixo de rastreio já configurado. Quando o Google aponta uma política que aceita pedido de exceção (comum em psicologia: “Saúde em publicidade personalizada” em palavras-chave como “psicoterapia presencial”), o Mentez pede a exceção e reenvia automaticamente; o Google revisa o anúncio. Se o Google recusar algum texto de forma definitiva, a mensagem mostra qual foi.
 
 **Acompanhar:** a tabela mostra, por campanha, situação, orçamento diário (editável), cliques, custo, contatos, pacientes e **custo por paciente**, em 7, 30 ou 90 dias. **Ativar** começa a veicular e a cobrar no pagamento cadastrado no Google Ads; **Pausar** interrompe. O Google pode levar até 1 dia útil para revisar anúncios novos.
 
 **Desconectar** tira a conta do Mentez, mas as campanhas continuam no Google Ads.
+
+Contas de teste do Google Ads aparecem para o Google como “encerradas”, mas funcionam normalmente e podem ser escolhidas.
 
 Se aparecer “acesso … em modo de teste”, a integração da Mentez ainda aguarda aprovação do Google e só funciona com contas de teste.
