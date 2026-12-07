@@ -4057,7 +4057,6 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .tele[data-playing="on"] .tele-play > .bq-cat { overflow: auto; }
 /* criança: só o jogo (sem a barra de informações da sala) */
 .tele-pac[data-playing="on"] .tele-top { display: none; }
-.tele-stage:fullscreen .tele-play { height: auto; }
 /* link da criança (Meet/Zoom): jogo na altura da tela */
 .bq-kid { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; box-sizing: border-box; }
 .bq-kid:has(.bq-page:not([hidden])) { height: 100vh; height: 100dvh; max-width: none; }
@@ -4066,3 +4065,22 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .bq-page:fullscreen.bq-fitmode, .bq-page.bq-fitmode:-webkit-full-screen { display: flex; flex-direction: column; overflow: hidden; }
 @media (max-width: 760px) { .tele[data-playing="on"] .tele-stage { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; } .tele[data-playing="on"] .tele-remote, .tele[data-playing="on"] .tele-local { aspect-ratio: 16 / 9; } }
 .bq-fitmode .bq-toast { top: auto; bottom: 18px; }
+.bq-fitmode .bq-fit { max-width: none; }
+.bq-fitmode .bq-body.bq-scroll { overflow-y: auto; }
+/* celular: cabeçalho do jogo numa linha só (rola de lado) e faixa da vez compacta */
+@media (max-width: 640px), (max-height: 560px) {
+  .tele-play { padding: 8px; }
+  .tele-play .bq-h { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 6px; scrollbar-width: none; }
+  .tele-play .bq-h::-webkit-scrollbar { display: none; }
+  .tele-play .bq-h > * { flex: none; }
+  .tele-play .bq-title { font-size: 15px; } .tele-play .bq-title span { font-size: 20px; }
+  .tele-play .bq-hb { padding: 5px 10px; font-size: 12.5px; }
+  .tele-play .bq-turnbar { padding: 6px 12px; margin-bottom: 6px; border-width: 2px; flex-wrap: nowrap; }
+  .tele-play .bq-turnbar > span { font-size: 18px; } .tele-play .bq-turnbar b { font-size: 16px; } .tele-play .bq-turnbar small { font-size: 12px; }
+}
+.bq-fitmode .bq-body.bq-scroll::after { content: ""; display: block; height: var(--fit-h, 0); }
+/* celular com jogo aberto: vídeos menores e sem a linha do link, para sobrar espaço para o jogo */
+@media (max-width: 760px) {
+  .tele[data-playing="on"] .tele-remote, .tele[data-playing="on"] .tele-local { aspect-ratio: auto; height: min(18vh, 130px); }
+  .tele[data-playing="on"] .tele-share { display: none; }
+}

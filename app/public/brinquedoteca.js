@@ -612,20 +612,22 @@
         const body = root.querySelector('[data-bq-body]'); const w = body?.querySelector('[data-bq-fit]'); if (!w) return;
         const on = fitOn(); root.classList.toggle('bq-fitmode', on);
         const fluid = on && S && G[S.id]?.fluid; body.classList.toggle('bq-fluid', !!fluid);
-        if (!on || fluid) { w.style.transform = ''; w.style.width = ''; w.style.top = ''; return; }
+        if (!on || fluid) { w.style.transform = ''; w.style.width = ''; w.style.top = ''; w.style.left = ''; body.classList.remove('bq-scroll'); return; }
         const bw = body.clientWidth; const bh = body.clientHeight; if (bw < 50 || bh < 50) return;
         // mede no tamanho de layout (offset*, sem a escala) e amplia com transform: igual em todos os navegadores
-        let z = 1; let h = 1;
-        for (let i = 0; i < 5; i++) {
-          w.style.width = `${Math.floor(bw / z)}px`;
-          h = w.offsetHeight || 1;
-          let cw = 1; for (const c of w.children) if (c.offsetParent !== null || c.offsetWidth) cw = Math.max(cw, c.offsetWidth);
-          const nz = Math.min(2.2, Math.max(0.45, Math.min(bw / cw, bh / h) * 0.97));
-          if (Math.abs(nz - z) < 0.01) { z = nz; break; } z = nz;
-        }
-        w.style.width = `${Math.floor(bw / z)}px`; h = w.offsetHeight || 1;
+        // testa larguras de layout diferentes (o jogo pode reorganizar, ex.: tabuleiros lado a lado) e fica com a maior escala
+        const measure = (W) => { w.style.width = `${Math.floor(W)}px`; const h = w.offsetHeight || 1; let cw = 1; for (const c of w.children) cw = Math.max(cw, c.offsetWidth); return { W, cw, z: Math.min(2.2, Math.min(bw / Math.max(cw, 1), bh / h) * 0.97) }; };
+        const cands = [2.2, 1.8, 1.5, 1.25, 1, 0.85, 0.72, 0.62].map((k) => measure(bw / k)).filter((c) => c.cw <= c.W + 1);
+        const MIN = 0.62; // abaixo disso fica ilegível: aí o jogo rola na vertical (nunca de lado)
+        let best = cands.reduce((m, c) => (c.z > m.z + 0.005 ? c : m), { z: 0, W: bw });
+        let z = best.z; let W = best.W;
+        if (z < MIN) { const ok = cands.filter((c) => c.W * MIN <= bw + 1); best = ok.reduce((m, c) => (c.z > m.z ? c : m), ok[0] || { W: bw / MIN }); W = best.W; z = Math.min(MIN, bw / W); }
+        w.style.width = `${Math.floor(W)}px`; const h = w.offsetHeight || 1;
         w.style.transform = `scale(${z.toFixed(3)})`;
+        w.style.left = `${Math.round((bw - Math.floor(W) * z) / 2)}px`;
         w.style.top = `${Math.max(0, Math.round((bh - h * z) / 2))}px`;
+        body.classList.toggle('bq-scroll', h * z > bh + 2);
+        if (h * z > bh + 2) { body.style.setProperty('--fit-h', `${Math.ceil(h * z)}px`); } else body.style.removeProperty('--fit-h');
         w.querySelectorAll('img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
       });
     }

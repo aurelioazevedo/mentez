@@ -57,7 +57,7 @@ O que a criança vê: **só o jogo escolhido**, com os vídeos ao lado. A lista 
 - nos jogos sem turno (desenho, termômetro, respiração…): **Vocês dois podem jogar**; com a trava ligada, **Agora quem mexe é a terapeuta**;
 - no fim da partida: **Fim de jogo!**
 
-O jogo fica **centralizado e ampliado** para ocupar todo o espaço livre, no computador, no tablet e no celular. Com **Tela cheia** (barra de baixo da sala), ele cresce junto com a tela.
+O jogo fica **centralizado e ampliado** para ocupar todo o espaço livre, no computador, no tablet e no celular, e se reorganiza quando cabe melhor (ex.: tabuleiros lado a lado). Se mesmo assim não couber na altura (celular deitado ou tela muito baixa), dá para rolar o jogo para cima e para baixo; ele nunca sai pelos lados. No celular, os botões do jogo ficam numa linha só (deslize para o lado para ver todos) e os vídeos ficam menores. Com **Tela cheia** (barra de baixo da sala), o jogo cresce junto com a tela.
 
 ## Jogar com Meet ou Zoom
 Quando a sessão on-line é pelo Google Meet, Zoom ou outro link, o vídeo fica na chamada e o jogo abre numa página da Mentez ao lado.
