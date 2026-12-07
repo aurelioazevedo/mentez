@@ -16,6 +16,7 @@ Programa para pessoas que falam com psicólogos — professores, supervisores, m
 
 ## Como participar
 1. Faça a inscrição em **app.mentez.com.br/seja-afiliado** (nome, e-mail, WhatsApp, CPF ou CNPJ, chave Pix e onde vai divulgar).
+   A página explica o programa (como funciona, para quem é, regras e dúvidas) e tem um **simulador de ganhos**: escolha o plano e quantas clínicas indica por mês para ver uma estimativa do 1º mês, do 12º mês e do total em 12 meses. A estimativa usa o preço cheio do plano; a comissão real é calculada sobre o valor efetivamente pago.
 2. A Mentez analisa e responde por e-mail e WhatsApp.
 3. Aprovado, você recebe o seu link (app.mentez.com.br/a/seu-código) e o acesso à área do afiliado.
 

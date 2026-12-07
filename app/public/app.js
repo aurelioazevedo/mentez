@@ -2545,3 +2545,21 @@ document.querySelectorAll('[data-rev]').forEach((li) => {
     b.disabled = false; b.textContent = t0;
   });
 });
+
+// Simulador de ganhos da página de afiliados (/seja-afiliado)
+(() => {
+  const box = document.querySelector('[data-af-calc]'); if (!box) return;
+  const first = Number(box.dataset.first) / 100; const rec = Number(box.dataset.rec) / 100; const months = Number(box.dataset.months) || 12;
+  const range = box.querySelector('[data-af-range]');
+  const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const set = (sel, v) => { box.querySelector(sel).textContent = v; };
+  const calc = () => {
+    const price = Number((box.querySelector('input[name=afp]:checked') || {}).value || 0); const n = Number(range.value);
+    set('[data-af-n]', n);
+    // mês m (1..12): n vendas novas + residual das clínicas que vieram nos meses anteriores (até "months" meses depois da venda)
+    let total = 0; let m12 = 0;
+    for (let m = 1; m <= 12; m++) { const resid = n * Math.min(m - 1, months); const v = n * price * first + resid * price * rec; total += v; if (m === 12) m12 = v; }
+    set('[data-af-m1]', fmt(n * price * first)); set('[data-af-m12]', fmt(m12)); set('[data-af-y]', fmt(total));
+  };
+  box.addEventListener('input', calc); box.addEventListener('change', calc); calc();
+})();

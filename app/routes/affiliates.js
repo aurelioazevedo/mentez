@@ -1,7 +1,7 @@
 // Programa de afiliados: páginas do Painel (Painel → Afiliados) e páginas públicas em app.mentez.com.br
 // (/seja-afiliado: inscrição; /afiliado: área do afiliado com acesso por código enviado ao e-mail/WhatsApp).
 import crypto from 'node:crypto';
-import { html, raw, money, brDate, brDateTime } from '../lib/html.js';
+import { html, raw, money, brDate, brDateTime, bare, VERSION } from '../lib/html.js';
 import { send, str } from '../lib/router.js';
 import { parseCookies } from '../lib/auth.js';
 import * as T from '../lib/tenancy.js';
@@ -202,35 +202,15 @@ async function me(req) {
 }
 
 export function mountPublic(handle, { layout }) {
-  handle.get('/seja-afiliado', async (req, res) => {
-    const c = await A.config();
-    if (!c.enabled) return send(res, layout(req, 'Programa de afiliados', html`<section class="card center-card"><h1>Programa de afiliados</h1><p>As inscrições estão fechadas no momento.</p></section>`));
-    send(res, layout(req, 'Seja afiliado da Mentez', html`<section class="af-pub">
-      <div class="af-intro"><p class="eyebrow">Programa de afiliados</p><h1>Indique a Mentez e ganhe em dinheiro</h1>
-        <p>Para quem fala com psicólogos: professores, supervisores, mentores, criadores de conteúdo, contadores. Você divulga o seu link e ganha a cada clínica que assina.</p>
-        <ul class="af-points"><li><b>${pctTxt(c.pctFirst)}</b> da primeira mensalidade paga</li><li><b>${pctTxt(c.pctRec)}</b> das mensalidades dos <b>${c.months} meses</b> seguintes</li><li>Pagamento por <b>Pix</b> (ou split automático, se você tiver conta Asaas)</li><li>Área própria com cliques, clínicas e comissões</li></ul>
-        <p class="muted small">Comissões ficam ${c.holdDays} dias em carência (estornos) e são pagas a partir de ${money(c.minPayout)}. Não vale indicar a própria clínica. É proibido anunciar no Google ou em outras plataformas usando a marca “Mentez”. As inscrições passam por aprovação.</p></div>
-      <form method="post" action="/seja-afiliado" class="card form-grid af-form"><h2 class="span2">Quero ser afiliado</h2>
-        <label class="fld span2"><span>Nome completo</span><input name="name" required maxlength="120" autocomplete="name"></label>
-        <label class="fld"><span>E-mail</span><input type="email" name="email" required maxlength="190" autocomplete="email"></label>
-        <label class="fld"><span>WhatsApp</span><input name="phone" required inputmode="tel" maxlength="40" autocomplete="tel"></label>
-        <label class="fld"><span>CPF ou CNPJ</span><input name="doc" required inputmode="numeric" maxlength="18"></label>
-        <label class="fld"><span>Tipo da chave Pix</span><select name="pix_type"><option value="">—</option>${pixOpts('')}</select></label>
-        <label class="fld span2"><span>Chave Pix</span><input name="pix_key" maxlength="140"></label>
-        <label class="fld span2"><span>Onde você vai divulgar?</span><textarea name="channel" rows="3" maxlength="500" required placeholder="Ex.: perfil no Instagram (@…), curso para psicólogos, grupo de supervisão…"></textarea></label>
-        <label class="fld check span2"><input type="checkbox" name="terms" value="1" required><span>Li e aceito as regras do programa (acima) e os <a href="/termos-de-uso" target="_blank" class="link">Termos de Uso</a>.</span></label>
-        ${RL.botFields()}
-        <div class="span2 actions"><button class="btn">Enviar inscrição</button></div>
-        <p class="span2 muted small">Já é afiliado? <a class="link" href="/afiliado">Entrar na área do afiliado</a>.</p></form></section>`));
-  });
+  handle.get('/seja-afiliado', async (req, res) => send(res, await landing(req)));
   handle.post('/seja-afiliado', RL.limit({ name: 'afiliado-inscricao', windowMs: 3600e3, max: 5 }), RL.botGuard, async (req, res) => {
-    if (!req.body.terms) return res.flash('É preciso aceitar as regras do programa.', 'err').redirect('/seja-afiliado');
-    if (!String(req.body.doc || '').replace(/\D/g, '')) return res.flash('Informe o CPF ou CNPJ.', 'err').redirect('/seja-afiliado');
+    if (!req.body.terms) return res.flash('É preciso aceitar as regras do programa.', 'err').redirect('/seja-afiliado#inscricao');
+    if (!String(req.body.doc || '').replace(/\D/g, '')) return res.flash('Informe o CPF ou CNPJ.', 'err').redirect('/seja-afiliado#inscricao');
     const r = await A.create(req.body, { status: 'pendente' });
-    if (r.error) return res.flash(r.error, 'err').redirect(r.dup ? '/afiliado' : '/seja-afiliado');
+    if (r.error) return res.flash(r.error, 'err').redirect(r.dup && r.dup.status === 'aprovado' ? '/afiliado' : '/seja-afiliado#inscricao');
     await T.pq('INSERT INTO platform_audit (actor, action, tenant_id, detail) VALUES (?,?,?,?)', [str(req.body.email, 190), 'afiliado-inscricao', null, r.code]).catch(() => {});
     PlatPush.notify('cadastros', { title: 'Nova inscrição de afiliado', body: str(req.body.name, 120), url: `/afiliados/${r.id}` });
-    send(res, layout(req, 'Inscrição recebida', html`<section class="card center-card"><h1>Inscrição recebida! 🙌</h1><p>Vamos analisar e responder por e-mail e WhatsApp. Quando aprovada, você recebe o seu link e o acesso à área do afiliado.</p><p><a class="btn ghost" href="https://${T.baseDomain()}">Voltar ao site</a></p></section>`));
+    send(res, await landing(req, { done: str(req.body.name, 120).split(' ')[0] || 'tudo certo' }));
   });
 
   // área do afiliado: entra com o e-mail + código enviado por e-mail/WhatsApp
@@ -304,4 +284,125 @@ export function mountPublic(handle, { layout }) {
     await T.pq('INSERT INTO platform_audit (actor, action, tenant_id, detail) VALUES (?,?,?,?)', [a.email, 'afiliado-dados', null, a.code]).catch(() => {});
     res.flash('Dados salvos.').redirect('/afiliado#dados');
   });
+}
+
+// ---------- landing page do programa (app.mentez.com.br/seja-afiliado), no estilo do site mentez.com.br ----------
+const SV = (d, w = 1.9) => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
+const CK = SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.6);
+const ARROW = SV('<path d="M5 12h14M13 6l6 6-6 6"/>', 2.2);
+const brl = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+async function landing(req, { done = null } = {}) {
+  const c = await A.config();
+  const info = await Billing.publicInfo().catch(() => ({ plans: [], trialDays: 14 }));
+  const plans = info.plans.filter((p) => Number(p.price) > 0);
+  const hot = plans.find((p) => p.highlight) || plans[Math.floor(plans.length / 2)] || { name: 'Profissional', price: 0 };
+  const sale = (Number(hot.price) * c.pctFirst) / 100; const rec = (Number(hot.price) * c.pctRec) / 100;
+  const flash = req.flash ? html`<div class="lp-flash ${req.flash.type || 'ok'}" role="alert">${req.flash.text}</div>` : '';
+  const steps = [
+    ['Inscreva-se', 'Preencha o formulário com seus dados, chave Pix e onde você fala com psicólogos.'],
+    ['Aprovação', 'A Mentez analisa cada inscrição e responde por e-mail e WhatsApp.'],
+    ['Divulgue seu link', 'Compartilhe nas redes, em aulas, grupos e supervisões. O link vale por ' + c.cookieDays + ' dias.'],
+    ['Receba por Pix', 'A cada mensalidade paga, sua comissão entra no extrato. Pix a partir de ' + money(c.minPayout) + '.'],
+  ];
+  const who = [
+    [SV('<path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M7 10v5c0 1.5 2.5 3 5 3s5-1.5 5-3v-5"/>'), 'Professores e cursos', 'Quem forma e atualiza psicólogos e indica ferramentas para a rotina do consultório.'],
+    [SV('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c2.4.2 4.2 1.9 5 4.8"/>'), 'Supervisores e mentores', 'Quem acompanha a carreira de colegas e ajuda a organizar o consultório.'],
+    [SV('<rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="12" cy="12" r="3.6"/><path d="M17 7.5v.01"/>'), 'Criadores de conteúdo', 'Perfis, podcasts e canais sobre psicologia, carreira e gestão de consultório.'],
+    [SV('<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7h8M8 11h2M12 11h2M16 11v.01M8 15h2M12 15h2M16 15v2"/>'), 'Contadores e consultores', 'Quem atende psicólogos e sabe o quanto uma gestão organizada faz diferença.'],
+  ];
+  const why = [
+    ['Teste grátis de ' + (info.trialDays || 14) + ' dias', 'Sem cartão de crédito. Quem clica no seu link experimenta tudo antes de pagar.'],
+    ['Zelo, atendente de IA no WhatsApp', 'Marca, remarca e confirma sessões enquanto o psicólogo atende. É o que mais encanta.'],
+    ['Feito para psicologia', 'Prontuário no padrão do CFP, documentos, escalas, teleconsulta e app do paciente.'],
+    ['Gestão completa', 'Agenda, cobrança por Pix, NFS-e, convênios, site e marketing num só lugar.'],
+  ];
+  const faq = [
+    ['Preciso ser cliente da Mentez?', 'Não. O programa é para quem fala com psicólogos. Clientes que querem indicar colegas também podem usar o “Indique e ganhe”, que dá desconto na mensalidade.'],
+    ['Quanto eu ganho?', `${pctTxt(c.pctFirst)} da primeira mensalidade paga por cada clínica que vier pelo seu link e ${pctTxt(c.pctRec)} das mensalidades dos ${c.months} meses seguintes, enquanto ela pagar. A comissão é calculada sobre o valor efetivamente pago, já com descontos e sem as taxas do meio de pagamento.`],
+    ['Quando e como recebo?', `Cada comissão fica ${c.holdDays} dias em carência (prazo de estornos) e depois é liberada. Quando o saldo liberado chega a ${money(c.minPayout)}, a Mentez paga por Pix e avisa você. Se você tiver conta no Asaas, dá para receber pelo split automático, direto a cada mensalidade.`],
+    ['Como sei quem veio pelo meu link?', 'Na área do afiliado você vê os cliques, as clínicas cadastradas, quem já assinou e o extrato de cada comissão — em carência, liberada ou paga.'],
+    ['E se a pessoa clicar no link e assinar dias depois?', `O link fica guardado por ${c.cookieDays} dias no navegador de quem clicou. Vale o primeiro link usado.`],
+    ['O que não é permitido?', 'Indicar a própria clínica, anunciar usando a marca “Mentez” (Google, Meta e outras plataformas) ou prometer o que o sistema não faz. Nesses casos a Mentez pode suspender o afiliado.'],
+  ];
+  const form = done ? html`<div class="lp-form af-done" id="inscricao" role="status"><span class="af-done-ic">${CK}</span><b>Inscrição recebida, ${done}!</b>
+      <p>Vamos analisar e responder por e-mail e WhatsApp. Quando aprovada, você recebe o seu link e o acesso à área do afiliado.</p>
+      <a class="lp-btn" href="https://${T.baseDomain()}">Conhecer a Mentez ${ARROW}</a></div>`
+    : !c.enabled ? html`<div class="lp-form af-done" id="inscricao"><b>Inscrições fechadas no momento</b><p>Volte em breve ou fale com a gente: <a href="mailto:${info.contact || 'contato@mentez.com.br'}">${info.contact || 'contato@mentez.com.br'}</a>.</p></div>`
+      : html`<form method="post" action="/seja-afiliado" class="lp-form" id="inscricao">
+      <div class="lp-form-h"><b>Quero ser afiliado</b><small>Gratuito · leva 2 minutos · sujeito a aprovação</small></div>
+      ${flash}${RL.botFields()}
+      <label class="lp-fld"><span>Nome completo</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Ana Souza"></label>
+      <div class="lp-row"><label class="lp-fld"><span>E-mail</span><input type="email" name="email" required maxlength="190" autocomplete="email" placeholder="voce@email.com"></label>
+        <label class="lp-fld"><span>WhatsApp</span><input name="phone" required maxlength="40" inputmode="tel" autocomplete="tel" placeholder="(62) 99999-9999"></label></div>
+      <div class="lp-row"><label class="lp-fld"><span>CPF ou CNPJ</span><input name="doc" required maxlength="18" inputmode="numeric" placeholder="000.000.000-00"></label>
+        <label class="lp-fld"><span>Tipo da chave Pix</span><select name="pix_type"><option value="">—</option>${pixOpts('')}</select></label></div>
+      <label class="lp-fld"><span>Chave Pix <small>(para receber as comissões)</small></span><input name="pix_key" maxlength="140"></label>
+      <label class="lp-fld"><span>Onde você vai divulgar?</span><textarea name="channel" rows="2" maxlength="500" required placeholder="Ex.: Instagram @…, curso para psicólogos, grupo de supervisão"></textarea></label>
+      <label class="lp-terms"><input type="checkbox" name="terms" value="1" required> <span>Li e aceito as <a href="#regras">regras do programa</a> e os <a href="/termos-de-uso" target="_blank">Termos de Uso</a>.</span></label>
+      <button class="lp-btn lp-btn-big">Enviar minha inscrição ${ARROW}</button>
+      <p class="lp-secure">Já é afiliado? <a href="/afiliado">Entrar na área do afiliado</a></p>
+    </form>`;
+  return bare('Programa de afiliados', html`<div class="lp af-lp">
+    <header class="lp-top"><div class="lp-wrap"><a class="lp-brand" href="https://${T.baseDomain()}" aria-label="Mentez — site"><img src="/static/img/site/simbolo-claro.png" alt="" width="32" height="32">mentez</a>
+      <nav><span class="lp-hide-s">Já é afiliado?</span> <a href="/afiliado">Entrar</a></nav></div></header>
+
+    <section class="lp-hero">
+      <div class="lp-bg" aria-hidden="true"><span class="lp-orb o1"></span><span class="lp-orb o2"></span><span class="lp-orb o3"></span><span class="lp-grid"></span></div>
+      <div class="lp-wrap lp-hero-in">
+        <div class="lp-pitch">
+          <span class="lp-kick">Programa de afiliados</span>
+          <h1>Indique a Mentez. <em>Ganhe em dinheiro.</em></h1>
+          <p class="lp-lede">Você fala com psicólogos? Divulgue o seu link e ganhe comissão a cada clínica que assina o sistema mais completo para a psicologia — com o Zelo, atendente de IA no WhatsApp.</p>
+          <div class="af-nums"><div><b>${pctTxt(c.pctFirst)}</b><span>da 1ª mensalidade paga</span></div><div><b>+${pctTxt(c.pctRec)}</b><span>por ${c.months} meses, enquanto ela pagar</span></div><div><b>Pix</b><span>ou split automático no Asaas</span></div></div>
+          <ul class="lp-checks"><li>${CK}<span><b>Sem custo</b> para participar</span></li><li>${CK}<span><b>Área própria</b> com cliques e extrato</span></li><li>${CK}<span><b>Teste grátis</b> para quem você indicar</span></li><li>${CK}<span><b>Material</b> e mensagem prontos</span></li></ul>
+          <div class="af-mock lp-hide-m" aria-hidden="true">
+            <div class="af-mock-card"><small>Liberado para receber</small><b>R$ ${brl(sale * 3 + rec * 5)}</b><div class="af-bars">${[38, 52, 46, 64, 58, 76, 70, 88].map((h) => html`<i style="--h:${h}%"></i>`)}</div><span>3 vendas · 5 mensalidades residuais</span></div>
+            <div class="lp-float f1">${CK}<div><b>Nova clínica pelo seu link</b><small>começou o teste grátis</small></div></div>
+            <div class="lp-float f2">${CK}<div><b>Comissão de venda · R$ ${brl(sale)}</b><small>1ª mensalidade do plano ${hot.name}</small></div></div>
+          </div>
+        </div>
+        ${form}
+      </div>
+    </section>
+
+    <section class="lp-strip"><div class="lp-wrap"><span>Professores e cursos</span><span>Supervisores e mentores</span><span>Criadores de conteúdo</span><span>Contadores de psicólogos</span></div></section>
+
+    <section class="lp-sec"><div class="lp-wrap">
+      <span class="lp-kick dark">Como funciona</span><h2>Do link ao Pix em <em>quatro passos.</em></h2>
+      <ol class="lp-steps af-steps">${steps.map(([t, d], i) => html`<li><b>${i + 1}</b><h3>${t}</h3><p>${d}</p></li>`)}</ol>
+    </div></section>
+
+    ${plans.length ? html`<section class="lp-sec lp-alt"><div class="lp-wrap af-calc-w">
+      <div class="af-calc-t"><span class="lp-kick dark">Simulador</span><h2>Quanto você pode <em>ganhar?</em></h2>
+        <p class="lp-muted">Escolha o plano e quantas clínicas você indica por mês. A conta usa os preços atuais da Mentez e as regras do programa.</p>
+        <p class="af-note">Estimativa sobre o preço cheio do plano, considerando que todas continuam assinando. A comissão real é calculada sobre o valor efetivamente pago.</p></div>
+      <div class="af-calc" data-af-calc data-first="${c.pctFirst}" data-rec="${c.pctRec}" data-months="${c.months}">
+        <div class="af-plans" role="radiogroup" aria-label="Plano">${plans.map((p) => html`<label><input type="radio" name="afp" value="${p.price}" ${p === hot ? raw('checked') : ''}><span><b>${p.name}</b><small>R$ ${brl(p.price)}/mês</small></span></label>`)}</div>
+        <label class="af-range"><span>Clínicas indicadas por mês <b data-af-n>3</b></span><input type="range" min="1" max="20" value="3" data-af-range aria-label="Clínicas indicadas por mês"></label>
+        <div class="af-res"><div><small>No primeiro mês</small><b data-af-m1>—</b></div><div><small>Por mês, depois de 1 ano</small><b data-af-m12>—</b></div><div class="hi"><small>Total em 12 meses</small><b data-af-y>—</b></div></div>
+      </div>
+    </div></section>` : ''}
+
+    <section class="lp-sec"><div class="lp-wrap">
+      <span class="lp-kick dark">Para quem é</span><h2>Para quem já fala com <em>psicólogos.</em></h2>
+      <div class="lp-cards af-who">${who.map(([ic, t, d]) => html`<article class="lp-card"><span class="lp-ic">${ic}</span><h3>${t}</h3><p>${d}</p></article>`)}</div>
+    </div></section>
+
+    <section class="lp-sec lp-alt"><div class="lp-wrap lp-split">
+      <figure class="lp-photo"><img src="/static/img/site/profissional-sorrindo.webp" alt="Psicóloga sorrindo no consultório" width="900" height="1100" loading="lazy"></figure>
+      <div><span class="lp-kick dark">Fácil de indicar</span><h2>Um produto que <em>se vende</em> no teste.</h2>
+        <ul class="lp-guar">${why.map(([t, d]) => html`<li><b>${t}.</b> ${d}</li>`)}</ul>
+        <a class="lp-btn" href="#inscricao">Quero ser afiliado ${ARROW}</a></div>
+    </div></section>
+
+    <section class="lp-sec" id="regras"><div class="lp-wrap lp-faq-w">
+      <div><span class="lp-kick dark">Regras e dúvidas</span><h2>Tudo às claras.</h2><p class="lp-muted">Ficou alguma dúvida? Escreva para <a href="mailto:${info.contact || 'contato@mentez.com.br'}">${info.contact || 'contato@mentez.com.br'}</a>.</p></div>
+      <div class="lp-faq">${faq.map(([q, a2], i) => html`<details ${i < 2 ? raw('open') : ''}><summary>${q}</summary><p>${a2}</p></details>`)}</div>
+    </div></section>
+
+    <section class="lp-final"><div class="lp-bg" aria-hidden="true"><span class="lp-orb o1"></span><span class="lp-orb o2"></span></div><div class="lp-wrap">
+      <h2>Seu link pode virar <em>renda.</em></h2><p>Inscrição gratuita, aprovação pela Mentez e pagamento por Pix.</p><a class="lp-btn lp-btn-big" href="#inscricao">Fazer minha inscrição ${ARROW}</a></div></section>
+
+    <footer class="lp-foot"><div class="lp-wrap"><span>© Mentez · Inteligência para cuidar de quem cuida</span><nav><a href="https://${T.baseDomain()}">Site</a><a href="/afiliado">Área do afiliado</a><a href="/termos-de-uso">Termos de Uso</a><a href="/privacidade">Privacidade</a></nav></div></footer>
+  </div>`, 'lp-body', req, { suffix: 'Mentez', css: ['https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&display=swap', `/static/signup.css?v=${VERSION}`], desc: `Programa de afiliados da Mentez: ${pctTxt(c.pctFirst)} da primeira mensalidade e ${pctTxt(c.pctRec)} por ${c.months} meses a cada clínica que assinar pelo seu link.` });
 }
