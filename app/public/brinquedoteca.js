@@ -497,6 +497,9 @@
   };
 
   // Zelo nos jogos da primeira leva
+  G.desenho.fluid = true;
+  G.memoria.over = (st) => Object.keys(st.done || {}).length >= st.cards.length;
+  G.perguntas.over = (st) => !!st.cur && st.pos >= st.order.length;
   G.perguntas.mascot = (st, ctx) => (!st.cur ? { t: 'Cada um vira uma carta na sua vez. Não existe resposta errada!', mood: 'hi' } : st.pos >= st.order.length ? { t: 'Acabaram as cartas! Qual pergunta foi a mais legal?', mood: 'yay' } : { t: `Sua vez de responder, ${st.cur.by === 'C' ? ctx.names.C : ctx.names.T}! Pode pensar com calma.`, mood: 'think' });
   G.preocupacoes.mascot = (st) => (st.boxed ? { t: 'Pronto, guardadas! Elas ficam aqui e a gente abre quando precisar. 💛', mood: 'care' } : !st.items.length ? { t: 'O que anda ocupando a sua cabeça? Pode escrever aqui.', mood: 'hi' } : st.items.some((x) => !x.cat) ? { t: 'Essa preocupação depende de você ou não? Vamos separar.', mood: 'think' } : { t: 'Muito bem! Quer guardar tudo na caixa?', mood: 'yay' });
   G.balao.mascot = (st) => (st.run ? null : st.done ? { t: 'Muito bem! Como está o seu corpo agora? 🌿', mood: 'yay' } : { t: 'Vamos respirar junto com o balão? Devagarinho.', mood: 'care' });
@@ -536,7 +539,11 @@
     function closeGame() { clearTimers(); S = null; panel = ''; if (role === 'pro') send({ op: 'close' }); render(); }
     function act(a, fromTimer = false) {
       if (!S) return;
-      if (role === 'pac') { if (S.lock) { toast('Espere um pouquinho: agora quem mexe é a terapeuta', 'lock'); return; } send({ op: 'act', a }); return; }
+      if (role === 'pac') {
+        if (S.lock) { toast('Espere um pouquinho: agora quem mexe é a terapeuta', 'lock'); return; }
+        if (G[S.id].turn && S.st.turn === 'T' && !over(S.st)) { toast(`Espere: agora é a vez de ${names.T}.`, 'turn'); return; }
+        send({ op: 'act', a }); return;
+      }
       apply(a, fromTimer ? 'T' : me());
     }
     function apply(a, by) {
@@ -568,9 +575,8 @@
 
     // ---------- desenho da tela ----------
     function header() {
-      const g = meta[S.id] || {}; const turnG = G[S.id].turn;
-      const turn = turnG ? (role === 'pac' ? (S.st.turn === 'C' ? '<span class="bq-turn me">Sua vez! 🎉</span>' : '<span class="bq-turn">Vez da terapeuta</span>') : `<span class="bq-turn${S.st.turn === 'C' ? ' me' : ''}">Vez de ${who(S.st.turn)}</span>`) : '';
-      const tools = role === 'pac' ? (S.lock ? '<span class="bq-lockmsg">🔒 Agora a terapeuta mexe</span>' : '')
+      const g = meta[S.id] || {}; const turn = '';
+      const tools = role === 'pac' ? ''
         : `${role === 'pro' ? `<button type="button" class="bq-hb${S.lock ? ' on' : ''}" data-cmd="lock" title="${S.lock ? 'A criança só olha. Clique para deixar a criança jogar.' : 'A criança pode jogar. Clique para só você mexer.'}">${S.lock ? '🔒 Só eu mexo' : '🔓 Criança joga'}</button>` : ''}
           ${G[S.id].options ? '<button type="button" class="bq-hb" data-cmd="opts">⚙️ Opções</button>' : ''}
           <button type="button" class="bq-hb" data-cmd="restart">↺ Recomeçar</button>
@@ -579,6 +585,51 @@
           <button type="button" class="bq-hb" data-cmd="back">← Jogos</button>`;
       return `<header class="bq-h"><b class="bq-title"><span>${esc(g.emoji || '🎲')}</span>${esc(g.title || S.id)}</b>${turn}<span class="bq-sp"></span>${tools}${fullBtn()}</header>`;
     }
+    // faixa grande com a vez de quem joga (em todos os jogos: por turno, juntos ou só a terapeuta)
+    const over = (st) => !!(G[S.id].over ? G[S.id].over(st) : (st.win || st.end || st.over));
+    function turnbar() {
+      const st = S.st; const turnG = !!G[S.id].turn && (st.turn === 'C' || st.turn === 'T');
+      if (over(st)) return '<div class="bq-turnbar end" data-bq-turn><span>🏁</span><b>Fim de jogo!</b></div>';
+      if (S.lock && role !== 'local') return role === 'pac' ? '<div class="bq-turnbar who-T wait" data-bq-turn><span>🔒</span><b>Agora quem mexe é a terapeuta.</b><small>Espere um pouquinho e olhe a tela.</small></div>'
+        : '<div class="bq-turnbar who-T" data-bq-turn><span>🔒</span><b>Só você mexe agora</b><small>A criança está só olhando.</small></div>';
+      if (!turnG) return role === 'pac' ? '<div class="bq-turnbar both me" data-bq-turn><span>🤝</span><b>Pode jogar!</b><small>Vocês dois podem mexer.</small></div>'
+        : '<div class="bq-turnbar both" data-bq-turn><span>🤝</span><b>Vocês dois podem jogar</b></div>';
+      const t = st.turn; const mine = role === 'local' ? true : t === me();
+      const nm = esc(names[t]); const ico = t === 'C' ? '🧒' : '🧑‍⚕️';
+      if (role === 'pac') return mine ? `<div class="bq-turnbar who-C me" data-bq-turn><span>👉</span><b>Sua vez, ${nm}!</b><small>Pode jogar.</small></div>`
+        : `<div class="bq-turnbar who-T wait" data-bq-turn><span>⏳</span><b>Vez de ${nm}</b><small>Espere a sua vez.</small></div>`;
+      if (role === 'pro') return mine ? `<div class="bq-turnbar who-T me" data-bq-turn><span>👉</span><b>Sua vez</b><small>${ico} ${nm}</small></div>`
+        : `<div class="bq-turnbar who-C wait" data-bq-turn><span>⏳</span><b>Vez de ${ico} ${nm}</b><small>Aguardando a jogada.</small></div>`;
+      return `<div class="bq-turnbar who-${t} me" data-bq-turn><span>${ico}</span><b>Vez de ${nm}</b></div>`;
+    }
+    function refreshTurn() { const el = root.querySelector('[data-bq-turn]'); const h = turnbar(); if (el && el.outerHTML !== h) el.outerHTML = h; }
+    // centraliza e amplia o jogo para ocupar a área disponível (sala de vídeo, link da criança e tela cheia)
+    const fitOn = () => root.matches('.tele-play, [data-bq-online="pac"]') || (isFull() && root.matches(':fullscreen, .bq-page'));
+    let fitRaf = 0;
+    function fit() {
+      cancelAnimationFrame(fitRaf);
+      fitRaf = requestAnimationFrame(() => {
+        const body = root.querySelector('[data-bq-body]'); const w = body?.querySelector('[data-bq-fit]'); if (!w) return;
+        const on = fitOn(); root.classList.toggle('bq-fitmode', on);
+        const fluid = on && S && G[S.id]?.fluid; body.classList.toggle('bq-fluid', !!fluid);
+        if (!on || fluid) { w.style.transform = ''; w.style.width = ''; w.style.top = ''; return; }
+        const bw = body.clientWidth; const bh = body.clientHeight; if (bw < 50 || bh < 50) return;
+        // mede no tamanho de layout (offset*, sem a escala) e amplia com transform: igual em todos os navegadores
+        let z = 1; let h = 1;
+        for (let i = 0; i < 5; i++) {
+          w.style.width = `${Math.floor(bw / z)}px`;
+          h = w.offsetHeight || 1;
+          let cw = 1; for (const c of w.children) if (c.offsetParent !== null || c.offsetWidth) cw = Math.max(cw, c.offsetWidth);
+          const nz = Math.min(2.2, Math.max(0.45, Math.min(bw / cw, bh / h) * 0.97));
+          if (Math.abs(nz - z) < 0.01) { z = nz; break; } z = nz;
+        }
+        w.style.width = `${Math.floor(bw / z)}px`; h = w.offsetHeight || 1;
+        w.style.transform = `scale(${z.toFixed(3)})`;
+        w.style.top = `${Math.max(0, Math.round((bh - h * z) / 2))}px`;
+        w.querySelectorAll('img').forEach((im) => { if (!im.complete) im.addEventListener('load', fit, { once: true }); });
+      });
+    }
+    if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(root);
     function panelHtml() {
       if (!S || role === 'pac') return '';
       const g = meta[S.id] || {};
@@ -636,22 +687,24 @@
     const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     const fullBtn = () => (canFull() ? `<button type="button" class="bq-hb" data-cmd="full" title="Tela cheia">${isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'}</button>` : '');
     const toggleFull = () => { const el = fsEl(); if (!el) return; if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {}); };
-    document.addEventListener('fullscreenchange', () => root.querySelectorAll('[data-cmd="full"]').forEach((b) => { b.textContent = isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'; }));
+    document.addEventListener('fullscreenchange', () => { root.querySelectorAll('[data-cmd="full"]').forEach((b) => { b.textContent = isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'; }); fit(); });
     function keepInputs() { const k = {}; root.querySelectorAll('[data-keep]').forEach((i) => { k[i.name] = { v: i.value, f: document.activeElement === i }; }); return k; }
     function restoreInputs(k) { root.querySelectorAll('[data-keep]').forEach((i) => { if (k[i.name]) { i.value = k[i.name].v; if (k[i.name].f) i.focus(); } }); }
     function render() {
       if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div>`; return; }
       const k = keepInputs();
-      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}<div class="bq-body" data-bq-body>${view()}</div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
+      root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}${turnbar()}<div class="bq-body" data-bq-body><div class="bq-fit" data-bq-fit>${view()}</div></div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
       restoreInputs(k);
       G[S.id].mount?.(root.querySelector('[data-bq-body]'), S.st, ctx());
+      fit();
     }
     function update(a) {
-      const body = root.querySelector('[data-bq-body]');
-      if (body && G[S.id].patch?.(body, S.st, a, ctx())) return;
+      const body = root.querySelector('[data-bq-body]'); const fw = body?.querySelector('[data-bq-fit]');
+      refreshTurn();
+      if (body && G[S.id].patch?.(body, S.st, a, ctx())) { fit(); return; }
       const k = keepInputs();
       const h = root.querySelector('.bq-h'); if (h) h.outerHTML = header();
-      if (body) { body.innerHTML = view(); restoreInputs(k); G[S.id].mount?.(body, S.st, ctx()); } else render();
+      if (fw) { fw.innerHTML = view(); restoreInputs(k); G[S.id].mount?.(body, S.st, ctx()); fit(); } else render();
     }
 
     // ---------- cliques ----------
@@ -670,7 +723,7 @@
       else if (c === 'back') closeGame();
       else if (c === 'hide') { closeGame(); cfg.onHide?.(); }
       else if (c === 'restart') { const id = S.id; const o = S.opts; if (await ask('A partida atual será perdida.', { title: 'Recomeçar o jogo?', ok: 'Recomeçar' })) openGame(id, o); }
-      else if (c === 'lock') { S.lock = !S.lock; send({ op: 'lock', lock: S.lock }); const h = root.querySelector('.bq-h'); if (h) h.outerHTML = header(); }
+      else if (c === 'lock') { S.lock = !S.lock; send({ op: 'lock', lock: S.lock }); const h = root.querySelector('.bq-h'); if (h) h.outerHTML = header(); refreshTurn(); }
       else if (['sheet', 'opts', 'log'].includes(c)) { panel = panel === c ? '' : c; render(); }
     });
     root.addEventListener('submit', async (e) => {

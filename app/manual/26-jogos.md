@@ -4,8 +4,8 @@ resumo: Jogos terapêuticos com emojis e formas simples, na teleconsulta (na tel
 icone: toy
 ordem: 26
 publico: equipe
-atualizado: 2026-12-05
-palavras: jogos, ficha clínica, funções executivas, intensidade, demanda, condições, brinquedoteca, tabuada, sílabas, rimas, autoestima, empatia, habilidades sociais, atenção, controle inibitório, tela cheia, fullscreen, prontuário, linha do tempo, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
+atualizado: 2026-12-07
+palavras: jogos, vez de quem joga, sua vez, centralizar jogo, ficha clínica, funções executivas, intensidade, demanda, condições, brinquedoteca, tabuada, sílabas, rimas, autoestima, empatia, habilidades sociais, atenção, controle inibitório, tela cheia, fullscreen, prontuário, linha do tempo, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
 ---
 # Jogos (jogos terapêuticos com crianças)
 
@@ -49,12 +49,22 @@ No catálogo, filtre por idade (3–5, 6–8, 9–12). O filtro por demanda (TDA
 
 A criança não precisa fazer nada além de entrar na sala pelo link de sempre. As jogadas vão direto entre os aparelhos, como o vídeo.
 
+O que a criança vê: **só o jogo escolhido**, com os vídeos ao lado. A lista de jogos, a ficha clínica (**i**), as opções, o registro e a barra de informações da sala aparecem só para a terapeuta. Enquanto nenhum jogo está aberto, a criança vê apenas a chamada de vídeo.
+
+**De quem é a vez:** em todos os jogos, uma faixa grande acima do jogo mostra quem joga agora, nas cores de cada um (vermelho para a criança, laranja para a terapeuta):
+- na tela da criança: **Sua vez, (nome)!** ou **Vez de (terapeuta) — espere a sua vez**; se ela tocar fora da vez, aparece o aviso para esperar;
+- na tela da terapeuta: **Sua vez** ou **Vez de (criança) — aguardando a jogada**;
+- nos jogos sem turno (desenho, termômetro, respiração…): **Vocês dois podem jogar**; com a trava ligada, **Agora quem mexe é a terapeuta**;
+- no fim da partida: **Fim de jogo!**
+
+O jogo fica **centralizado e ampliado** para ocupar todo o espaço livre, no computador, no tablet e no celular. Com **Tela cheia** (barra de baixo da sala), ele cresce junto com a tela.
+
 ## Jogar com Meet ou Zoom
 Quando a sessão on-line é pelo Google Meet, Zoom ou outro link, o vídeo fica na chamada e o jogo abre numa página da Mentez ao lado.
 1. Abra os jogos da sessão: na **Agenda** (botão **🎲 Jogos** na sessão), na tela da sessão (**🎲 Jogos pelo Meet/Zoom**) ou em [Jogos](/jogos), no quadro **Sessões de hoje pelo Meet ou Zoom**.
 2. Clique em **Copiar link** e cole no chat do Meet ou do Zoom (ou use **Enviar no WhatsApp**).
 3. A criança abre o link no navegador. Quando ela entrar, aparece **Criança conectada ✓**.
-4. Escolha o jogo: ele aparece na página da criança. Trava, opções, ficha e registro funcionam como na sala da Mentez.
+4. Escolha o jogo: ele aparece na página da criança, sozinho, centralizado e ocupando a tela, com a faixa de quem é a vez (como na sala da Mentez). Trava, opções, ficha e registro ficam só na sua tela.
 
 Dicas:
 - No computador, a criança deixa a chamada numa janela e o jogo em outra.
@@ -65,7 +75,7 @@ Dicas:
 1. Abra [Jogos](/jogos) → **Consultório**.
 2. Escolha o paciente no alto (as sessões de hoje aparecem primeiro).
 3. Escolha o jogo. Nos jogos em dupla, cada um joga na sua vez na mesma tela.
-4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
+4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet: ele fica centralizado e ampliado, com a faixa de quem é a vez. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
 
 Da tela da sessão do paciente, o link **Abrir os Jogos** já abre com o paciente e a sessão escolhidos.
 
