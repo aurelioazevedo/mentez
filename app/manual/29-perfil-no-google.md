@@ -4,13 +4,13 @@ resumo: Montar o Perfil da Empresa no Google (antigo Google Meu Negócio) com os
 icone: megaphone
 ordem: 29
 publico: equipe
-atualizado: 2026-12-06
-palavras: google meu negócio, google meu negocio, perfil da empresa, google maps, maps, aparecer no google, ficha do google, google business, descrição do perfil, categoria, publicações, fotos do consultório
+atualizado: 2026-12-07
+palavras: google meu negócio, conectar google, publicar no google, responder avaliações, avaliações do google, desempenho do perfil, google meu negocio, perfil da empresa, google maps, maps, aparecer no google, ficha do google, google business, descrição do perfil, categoria, publicações, fotos do consultório
 ---
 # Perfil no Google
 
 ## Onde fica
-[Marketing → Perfil no Google](/marketing/perfil-google). Só quem administra a clínica vê esta aba. O perfil é gratuito e é o cartão do consultório no Google Maps e na pesquisa. A Mentez não publica no Google: você copia os textos daqui e cola no perfil, em **business.google.com** (botão **Abrir o Perfil da Empresa**).
+[Marketing → Perfil no Google](/marketing/perfil-google). Só quem administra a clínica vê esta aba. O perfil é gratuito e é o cartão do consultório no Google Maps e na pesquisa. Há dois jeitos de usar: **copiar e colar** os textos no perfil, em **business.google.com** (botão **Abrir o Perfil da Empresa**), ou **conectar a conta Google** e o Mentez publica direto no perfil (veja [Publicar direto no Google](#publicar-direto-no-google)).
 
 ## Dados do perfil
 A seção **Dados do perfil** mostra o que o Mentez já sabe da clínica no formato dos campos do Google: nome, categoria principal (Psicólogo), telefone, site, link de agendamento, WhatsApp, endereço, e-mail, Instagram e CRP. Cada linha tem **Copiar**. Para mudar um dado, ajuste em [Identidade da clínica](/configuracoes/identidade).
@@ -31,6 +31,19 @@ Os textos seguem o Código de Ética e a Resolução CFP nº 3/2007: sem promess
 
 ## Publicações a partir do blog
 Cada artigo publicado no blog do site vira uma publicação pronta: **Copiar** traz o título e o resumo, e **Copiar link** traz o endereço do artigo. No perfil, use **Adicionar atualização**, cole o texto, escolha uma imagem e o botão **Saiba mais** com o link. Publicar com frequência ajuda o perfil a aparecer.
+
+## Publicar direto no Google
+Na seção **Publicar direto no Google**, clique em **Conectar o Perfil da Empresa** e entre com a conta que administra o perfil (ela precisa ser proprietária ou administradora do perfil). Depois:
+1. **Escolha o perfil**: aparecem os perfis (endereços) que essa conta administra. Escolha o do consultório e clique em **Usar este perfil**.
+2. **Dados no Google**: o Mentez compara a descrição, o telefone e o site que estão no Google com os do Mentez (no celular, um embaixo do outro). Clique em **Enviar ao Google** para atualizar os três de uma vez. A descrição enviada é a salva em **Gerar os textos com IA**.
+3. **Desempenho**: visualizações do perfil, cliques no site, ligações e pedidos de rota nos últimos 30 dias (o Google libera os números com cerca de 3 dias de atraso).
+4. **Publicar artigos do blog automaticamente**: ligado, cada artigo novo do blog vira uma publicação no perfil, com o botão **Saiba mais** para o artigo (o Mentez confere a cada 30 minutos, até 2 por vez). Os artigos que já existiam quando a opção foi ligada não são publicados. Se uma publicação falhar, o erro aparece na seção e o artigo é tentado de novo.
+5. **Publicar no perfil**: cada artigo da lista do blog e cada publicação gerada com IA ganham o botão **Publicar no perfil**. As publicações recentes aparecem na seção.
+6. **Avaliações**: lista as avaliações com estrelas e texto. Em cada uma, **Sugerir resposta (IA)** escreve uma resposta cordial que **nunca confirma que a pessoa é paciente** nem comenta atendimento (sigilo profissional, Código de Ética). Revise, edite se quiser e clique em **Publicar resposta**. Uma resposta já publicada pode ser trocada em **Atualizar resposta**.
+
+**Desconectar** apaga a ligação com a conta Google (o perfil no Google não muda). As fotos ainda são enviadas pelo próprio Google.
+
+Se aparecer aviso de **cota** ou de **acesso não aprovado**, a API do Perfil da Empresa ainda não foi liberada pelo Google para o projeto: enquanto isso, use o copiar e colar.
 
 ## Fotos
 Logo (quadrado), capa (horizontal), fachada, recepção e sala (sem pacientes e sem documentos à vista) e uma foto profissional de cada psicólogo(a). Fotos reais passam mais confiança que imagens de banco.

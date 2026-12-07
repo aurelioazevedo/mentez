@@ -2456,6 +2456,16 @@ document.querySelectorAll('[data-gbp-ai]').forEach((box) => {
   const out = box.querySelector('[data-g-out]'); const go = box.querySelector('[data-g-go]');
   const val = (k) => box.querySelector(`[data-g="${k}"]`).value;
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const pubBtn = (get, button) => {
+    const b = el('button', 'btn btn-sm', 'Publicar no perfil'); b.type = 'button';
+    b.addEventListener('click', async () => {
+      if (!(nativeConfirm() ? window.confirm('Publicar no perfil do Google?') : await mzAsk('Publicar este texto no seu perfil do Google?'))) return;
+      b.disabled = true; b.textContent = 'Publicando…';
+      try { const r = await fetch('/marketing/perfil-google/google/publicar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ text: get(), button }) }); const d = await r.json().catch(() => ({})); if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`); b.textContent = 'Publicado ✓'; }
+      catch (e) { b.disabled = false; b.textContent = 'Publicar no perfil'; mzAlert(`Não foi possível publicar: ${e.message}`); }
+    });
+    return b;
+  };
   const copyOf = (get, label = 'Copiar') => { const b = el('button', 'btn ghost btn-sm', label); b.type = 'button'; b.addEventListener('click', () => { navigator.clipboard?.writeText(get()).then(() => { b.textContent = 'Copiado ✓'; setTimeout(() => { b.textContent = label; }, 1500); }).catch(() => {}); }); return b; };
   const head = (title, get) => { const h = el('div', 'gads-blk-h'); h.append(el('h3', '', title)); if (get) h.append(copyOf(get)); return h; };
   const st = el('small', 'muted', ''); let dirty = false;
@@ -2477,7 +2487,7 @@ document.querySelectorAll('[data-gbp-ai]').forEach((box) => {
     const desc = el('div', 'gads-blk'); model.desc = field(d.description, 750, { rows: 6 }); desc.append(head('Descrição (até 750 caracteres)', () => model.desc.get()), model.desc); out.append(desc);
     const cat = el('div', 'gads-blk'); cat.append(head('Categorias', () => model.cats.join('\n'))); const ul = el('ul', 'gads-chips'); model.cats.forEach((c, i) => ul.append(el('li', '', i ? c : `${c} (principal)`))); cat.append(ul, el('small', 'muted', 'Digite cada uma no perfil e escolha o nome exato na lista do Google.')); out.append(cat);
     if (d.services?.length) { const s = el('div', 'gads-blk'); s.append(head('Serviços (descrição até 300 caracteres)')); const l = el('ul', 'gbp-cards'); d.services.forEach((x) => { const li = el('li', x.over || x.risks?.length ? 'warn' : ''); const nm = field(x.name, 0, { input: true }); const ds = field(x, 300); model.services.push({ nm, ds }); const t = el('div', 'gads-blk-h'); t.append(el('b', '', 'Nome'), copyOf(() => nm.get(), 'Copiar nome')); li.append(t, nm, ds, copyOf(() => ds.get(), 'Copiar descrição')); l.append(li); }); s.append(l); out.append(s); }
-    if (d.posts?.length) { const s = el('div', 'gads-blk'); s.append(head('Publicações (Adicionar atualização)')); const l = el('ul', 'gbp-cards'); d.posts.forEach((x) => { const li = el('li', x.over || x.risks?.length ? 'warn' : ''); const tx = field(x, 1500, { rows: 5 }); model.posts.push({ tx, button: x.button }); li.append(tx, el('small', 'muted', `Botão sugerido: ${x.button} `), copyOf(() => tx.get())); l.append(li); }); s.append(l); out.append(s); }
+    if (d.posts?.length) { const s = el('div', 'gads-blk'); s.append(head('Publicações (Adicionar atualização)')); const l = el('ul', 'gbp-cards'); d.posts.forEach((x) => { const li = el('li', x.over || x.risks?.length ? 'warn' : ''); const tx = field(x, 1500, { rows: 5 }); model.posts.push({ tx, button: x.button }); li.append(tx, el('small', 'muted', `Botão sugerido: ${x.button} `), copyOf(() => tx.get())); if (box.dataset.gconn) li.append(pubBtn(() => tx.get(), x.button)); l.append(li); }); s.append(l); out.append(s); }
     if (d.faq?.length) { const s = el('div', 'gads-blk'); s.append(head('Perguntas frequentes', () => model.faq.map((x) => `${x.q.get()}\n${x.a.get()}`).join('\n\n'))); const l = el('ul', 'gbp-cards'); d.faq.forEach((x) => { const li = el('li', x.risks?.length ? 'warn' : ''); const q = field(x.q, 0, { input: true }); const a = field(x, 300); model.faq.push({ q, a }); li.append(q, a); l.append(li); }); s.append(l, el('small', 'muted', 'Use no site (seção Dúvidas) e nas publicações do perfil.')); out.append(s); }
     if (model.tips.length) { const t = el('div', 'gads-blk'); t.append(el('h3', '', 'Dicas')); const l = el('ul', 'gads-tips'); model.tips.forEach((x) => l.append(el('li', '', x))); t.append(l); out.append(t); }
     save.addEventListener('click', async () => {
@@ -2519,5 +2529,19 @@ document.querySelectorAll('[data-gbp-steps]').forEach((f) => {
       if (st) st.textContent = `Salvo ✓ (${d.done}/${d.total})`;
       const k = document.querySelector('.kpi b'); if (k && /\d+\/\d+/.test(k.textContent)) k.textContent = `${d.done}/${d.total}`;
     } catch { if (st) st.textContent = 'Não foi possível salvar. Use o botão Salvar progresso.'; }
+  });
+});
+
+// Perfil no Google → avaliações: sugestão de resposta pela IA (sigilo: não confirma que é paciente)
+document.querySelectorAll('[data-rev]').forEach((li) => {
+  const b = li.querySelector('[data-rev-ai]'); const ta = li.querySelector('textarea'); const rk = li.querySelector('[data-rev-risk]');
+  b?.addEventListener('click', async () => {
+    b.disabled = true; const t0 = b.textContent; b.textContent = 'Escrevendo…';
+    try {
+      const r = await fetch('/marketing/perfil-google/google/avaliacoes/sugerir', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ stars: li.dataset.stars, text: li.dataset.text }) });
+      const d = await r.json().catch(() => ({})); if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`);
+      ta.value = d.text; rk.textContent = d.risks?.length ? `Atenção: ${d.risks.join(', ')}` : ''; ta.focus();
+    } catch (e) { mzAlert(`Não foi possível sugerir: ${e.message}`); }
+    b.disabled = false; b.textContent = t0;
   });
 });

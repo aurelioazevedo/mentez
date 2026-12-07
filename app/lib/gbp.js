@@ -9,6 +9,7 @@ import * as D from './psydocs.js';
 import * as Gads from './gads.js';
 import * as Tenancy from './tenancy.js';
 import { getSetting, setSetting } from './db.js';
+import * as GBA from './gbpapi.js';
 
 // Categorias do Google ligadas à psicologia (o nome exato aparece ao digitar no perfil)
 export const CATEGORIES = ['Psicólogo', 'Psicoterapeuta', 'Psicanalista', 'Psicólogo infantil', 'Neuropsicólogo', 'Clínica de saúde mental', 'Serviço de saúde mental', 'Conselheiro matrimonial', 'Terapeuta familiar', 'Serviço de aconselhamento'];
@@ -127,4 +128,50 @@ export async function generate({ services, publics, approach, modality, city, ex
   if (!out.description.text) return { ok: false, error: 'A IA não devolveu a descrição. Tente de novo.' };
   const sv = await saveResult(out, { services, publics, approach, modality, city, extra }, userId);
   return { ok: true, ...sv.result, at: sv.at };
+}
+
+// ---------- resposta a avaliações (IA), dentro do sigilo e das normas do CFP ----------
+const REPLY_SYSTEM = `Você escreve respostas a avaliações do Perfil da Empresa no Google de um consultório de psicologia no Brasil.
+Regras obrigatórias (sigilo profissional e Código de Ética do Psicólogo):
+- NUNCA confirme nem insinue que quem escreveu é ou foi paciente, nem cite atendimento, sessão, tratamento, diagnóstico ou qualquer detalhe pessoal.
+- Agradeça de forma geral, cordial e breve (até 350 caracteres), em português do Brasil.
+- Avaliação negativa: sem discutir, sem se defender com detalhes; convide a conversar pelos canais da clínica.
+- Sem promessas de resultado, sem pedir novas avaliações, sem preços.
+Responda só com o texto da resposta, sem aspas.`;
+export async function suggestReply({ stars, text }, userId) {
+  const key = await D.aiKeyFor(await D.aiConfig(), userId);
+  if (key.error) return { ok: false, error: key.error };
+  const f = await facts();
+  const r = await D.aiWrite(key, REPLY_SYSTEM, `Consultório: ${f.name || 'consultório de psicologia'}\nNota: ${Number(stars) || 0} de 5\nTexto da avaliação: ${String(text || '(sem texto)').slice(0, 1500)}`, { effort: 'low' });
+  if (!r.ok) return r;
+  await D.logUse(userId, key, 'mkt-gbp-resposta', r.model, r.inTok, r.outTok, r.cost).catch(() => {});
+  const t = clean(String(r.text).replace(/^["“]|["”]$/g, '')).slice(0, 600);
+  return { ok: true, text: t, risks: risks(t) };
+}
+
+// ---------- publicação automática dos artigos do blog (só os publicados depois de ligar) ----------
+export async function setAutoBlog(on) {
+  const c = await GBA.config();
+  if (on && !c.autoBlog) {
+    // o que já estava publicado não é enviado de uma vez: marca como visto
+    for (const p of await Blog.published(100).catch(() => [])) await GBA.markPosted(p.slug);
+  }
+  await GBA.setAutoBlog(on);
+}
+export async function postBlog(slug) {
+  const p = (await blogPosts(100)).find((x) => x.url.endsWith(`/blog/${slug}`));
+  if (!p) throw new Error('Artigo não encontrado ou site não publicado.');
+  const r = await GBA.publishPost({ text: p.text, button: 'Saiba mais', link: p.url });
+  await GBA.markPosted(slug);
+  return r;
+}
+export async function autoTick() {
+  const c = await GBA.config();
+  if (!GBA.connected(c) || !c.location || !c.autoBlog) return;
+  const seen = new Set(c.posted || []);
+  const fresh = (await Blog.published(10).catch(() => [])).filter((p) => !seen.has(p.slug)).reverse();
+  for (const p of fresh.slice(0, 2)) {
+    // em erro (ex.: cota do Google ainda não liberada) não marca: tenta de novo na próxima rodada
+    try { await postBlog(p.slug); await GBA.note({ autoError: null }); } catch (e) { console.error('Perfil no Google, publicação automática:', e.message); await GBA.note({ autoError: e.message.slice(0, 200) }); break; }
+  }
 }

@@ -68,6 +68,8 @@ const backupReturn = async (req, res) => (await import('./backup.js')).oauthRetu
 const adsReturn = async (req, res) => (await import('./gadsadmin.js')).oauthReturn(req, res);
 // retorno da conexão do Google Ads: quem conecta é o administrador (pode não atender), por isso passa antes da trava
 account.get('/google/retorno', (req, res, next) => { const st = G.readState(req.query.state); return st && st.uid === `ads:${req.user.id}` ? adsReturn(req, res) : next(); });
+const gbpReturn = async (req, res) => (await import('./gbpadmin.js')).oauthReturn(req, res);
+account.get('/google/retorno', (req, res, next) => { const st = G.readState(req.query.state); return st && st.uid === `gbp:${req.user.id}` ? gbpReturn(req, res) : next(); });
 account.all(['/google/*', '/ical/*'], (req, res, next) => (isClinician(req.user.role) ? next() : res.redirect('/conta')));
 
 account.get('/google/conectar', async (req, res) => {

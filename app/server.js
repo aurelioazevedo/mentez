@@ -456,6 +456,7 @@ boot()
     every(12 * 3600e3, () => Privacy.tick(), 'privacidade', 5 * 60e3);
     every(Number(process.env.WAITLIST_TICK_MS) || 60e3, () => Waitlist.tick(), 'lista de espera');
     every(10 * 60e3, () => SessionAI.tick(), 'IA na sessão');
+    every(Number(process.env.GBP_TICK_MS) || 30 * 60e3, () => import('./lib/gbp.js').then((G) => G.autoTick()), 'Perfil no Google: blog', 4 * 60e3);
     every(15 * 60e3, () => Agent.followUpTick(), 'Zelo: retomada', 7 * 60e3);
     every(30 * 60e3, () => Intake.remindTick(), 'pré-anamnese: lembrete', 9 * 60e3); // uma mensagem gentil a quem viu horários e não marcou
     every(5 * 60e3, () => Tenancy.forEachTenant(() => Briefing.tick(), 'seu dia'), 'seu dia', 3 * 60e3); // resumo da manhã de cada profissional

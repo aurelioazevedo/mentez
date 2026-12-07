@@ -4004,3 +4004,22 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .gads-bar { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--line) 60%, transparent); margin-top: 4px; max-width: 220px; }
 .gads-bar i { display: block; height: 100%; border-radius: 4px; background: var(--brand, #2a9d8f); }
 .gads-assets { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+/* Perfil no Google: conexão com a API */
+.gbp-g h3 { margin: 18px 0 8px; }
+.gbp-diff td small { display: block; }
+.gbp-diff td { overflow-wrap: anywhere; max-width: 420px; }
+.gbp-auto { margin: 6px 0; }
+.gbp-gposts { display: grid; gap: 6px; padding-left: 1.1rem; }
+.gbp-revs { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.gbp-revs > li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.gbp-rev-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.gbp-stars { color: #e0a100; letter-spacing: 1px; }
+.gbp-revs textarea { width: 100%; margin-top: 6px; }
+.gbp-reply { background: color-mix(in srgb, var(--brand, #2a9d8f) 8%, transparent); border-radius: 8px; padding: 6px 10px; }
+@media (max-width: 640px) {
+  .gbp-diff thead { display: none; }
+  .gbp-diff tr { display: grid; grid-template-columns: 1fr; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .gbp-diff th, .gbp-diff td { border: 0; padding: 2px 0; max-width: none; }
+  .gbp-diff td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 6px; }
+  .gbp-diff td.num { text-align: left; }
+}
