@@ -60,7 +60,12 @@ async function token() {
 // Erros do Google em português (a API do Perfil começa com cota zero até o Google aprovar o projeto)
 function gerr(d, status) {
   const m = String(d?.error?.message || ''); const st = d?.error?.status || '';
-  if (status === 429 || st === 'RESOURCE_EXHAUSTED' || /quota/i.test(m)) return new Error('O Google ainda não liberou (ou esgotou) a cota da API do Perfil da Empresa para a Mentez. Se a aprovação estiver pendente, é preciso aguardar.');
+  if (status === 429 || st === 'RESOURCE_EXHAUSTED' || /quota/i.test(m)) {
+    // limite 0 = acesso ainda não aprovado pelo Google; limite > 0 = cota usada até o fim (passa em instantes)
+    const lim = (d?.error?.details || []).map((x) => x?.metadata?.quota_limit_value).find((v) => v != null);
+    if (lim === '0') return new Error('O Google ainda não aprovou o acesso da Mentez à API do Perfil da Empresa (limite atual: 0 consultas por minuto). Assim que aprovar, esta seção passa a funcionar sozinha.');
+    return new Error(`Muitas consultas ao Google em pouco tempo${lim ? ` (limite de ${lim} por minuto)` : ''}. Aguarde um minuto e tente de novo.`);
+  }
   if (/has not been used in project|is disabled|SERVICE_DISABLED/i.test(m) || (d?.error?.details || []).some((x) => x.reason === 'SERVICE_DISABLED')) { console.error('API do Perfil da Empresa desligada:', m.slice(0, 200)); return new Error('A Mentez ainda está concluindo a ativação da API do Perfil da Empresa. Tente mais tarde.'); }
   if (status === 403 || st === 'PERMISSION_DENIED') return new Error('A conta Google conectada não tem permissão neste perfil (precisa ser proprietária ou administradora).');
   if (status === 404) return new Error('Perfil não encontrado. Escolha o perfil de novo.');

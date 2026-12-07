@@ -43,7 +43,9 @@ Na seção **Publicar direto no Google**, clique em **Conectar o Perfil da Empre
 
 **Desconectar** apaga a ligação com a conta Google (o perfil no Google não muda). As fotos ainda são enviadas pelo próprio Google.
 
-Se aparecer aviso de **cota** ou de **acesso não aprovado**, a API do Perfil da Empresa ainda não foi liberada pelo Google para o projeto: enquanto isso, use o copiar e colar.
+Avisos do Google na seção:
+- **“O Google ainda não aprovou o acesso”** (limite de 0 consultas por minuto): a API do Perfil da Empresa ainda não foi liberada para a Mentez. Não há o que fazer na clínica: quando o Google aprovar, a seção passa a funcionar sozinha. Enquanto isso, use o copiar e colar.
+- **“Muitas consultas ao Google em pouco tempo”**: a cota foi usada até o fim naquele minuto. Aguarde um minuto e recarregue a página.
 
 ## Fotos
 Logo (quadrado), capa (horizontal), fachada, recepção e sala (sem pacientes e sem documentos à vista) e uma foto profissional de cada psicólogo(a). Fotos reais passam mais confiança que imagens de banco.
