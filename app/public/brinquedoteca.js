@@ -769,6 +769,7 @@
       } });
     document.addEventListener('mz-game', (e) => eng.onMsg(e.detail));
     document.addEventListener('mz-game-ready', () => eng.hello());
+    document.addEventListener('mz-tele-end', () => show(false)); // sessão encerrada: o jogo sai da tela
     btn?.addEventListener('click', () => { if (box.hidden) show(true); else { eng.close(); show(false); } });
   }
 

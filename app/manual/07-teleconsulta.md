@@ -18,6 +18,8 @@ palavras: tela cheia, fullscreen, câmera bloqueada, microfone bloqueado, permis
 2. O paciente recebe o link no lembrete do WhatsApp (e no portal do paciente). Na sala própria, ele espera na sala de espera até você liberar.
 3. Ao encerrar, o sistema abre o registro da sessão.
 
+Quando a sessão termina, o paciente vê uma tela de despedida no lugar dos vídeos (e do jogo, se estava aberto): **Sessão encerrada**, com o seu nome, a **próxima sessão** marcada (se houver) e o botão **Abrir meu espaço do paciente** (quando o portal do paciente está ligado). A câmera e o microfone dele são desligados. Se foi o paciente quem tocou em **Sair**, a tela mostra **Você saiu da sessão** e o botão **Voltar para a sessão**.
+
 No topo da sala ficam, numa barra só: o **horário atual**, o **cronômetro** da sessão (começa quando o paciente entra; toque para pausar, continuar ou iniciar antes; ↺ zera) e o aviso de **término** (muda para a cor de destaque da clínica perto do fim e fica mais forte quando passa do horário). A sala usa só as cores da paleta da clínica. Ao lado, a situação da sala (por exemplo, **Pronta para entrar**) e o botão **Sair da sala**. No celular, o relógio desce para uma linha própria e o botão de sair mostra só o ícone.
 
 ## Tela cheia

@@ -9,6 +9,7 @@ import { canSeePatient, forbidden, isClinician } from '../lib/perm.js';
 import * as T from '../lib/tele.js';
 import { syncLater, futureIds } from '../lib/google.js';
 import * as Play from '../lib/play.js';
+import * as Portal from '../lib/portal.js';
 
 const chk = (v) => (v ? raw('checked') : '');
 const sel = (a, b) => (String(a) === String(b) ? raw('selected') : '');
@@ -144,8 +145,8 @@ const IC = {
 
 // Emojis de emoções para o chat (com nome, para leitores de tela)
 const EMOJIS = [['😊', 'Feliz'], ['🙂', 'Tranquilo(a)'], ['😌', 'Aliviado(a)'], ['😄', 'Animado(a)'], ['😂', 'Rindo'], ['🥰', 'Carinho'], ['😢', 'Triste'], ['😭', 'Chorando'], ['😔', 'Desanimado(a)'], ['😟', 'Preocupado(a)'], ['😰', 'Ansioso(a)'], ['😨', 'Com medo'], ['😠', 'Bravo(a)'], ['😤', 'Frustrado(a)'], ['😳', 'Envergonhado(a)'], ['😴', 'Cansado(a)'], ['🤔', 'Pensativo(a)'], ['😮', 'Surpreso(a)'], ['❤️', 'Coração'], ['🤗', 'Abraço'], ['🙏', 'Obrigado(a)'], ['👍', 'Ok'], ['👋', 'Olá / tchau'], ['💪', 'Força']];
-function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null }) {
-  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play };
+function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null }) {
+  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end };
   return bare(title, html`<main class="tele tele-${role}" data-tele data-role="${role}">
     <script type="application/json" id="tele-cfg">${raw(JSON.stringify(cfg).replace(/</g, '\\u003c'))}</script>
     <header class="tele-top"><span class="tele-brand">${appLogo('tele-logo')}</span><div class="tele-who"><b>${who}</b><small>${role === 'pac' ? (pro ? `com ${pro}` : 'Teleconsulta') : when}</small></div><span class="tele-recbadge" data-recbadge hidden><i></i>${role === 'pro' ? 'Transcrevendo' : 'Sessão sendo transcrita'}</span>${role === 'pro' && timer ? html`<div class="tele-clock" data-clock aria-label="Relógio e tempo de sessão"><span class="tc-seg tc-nowwrap" title="Horário atual">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')}<span class="tc-now" data-clock-now>--:--</span></span>
@@ -258,8 +259,15 @@ patient.get('/:tok', async (req, res) => {
     : now < w.opensAt ? `A sala abre ${c.openBefore} minutos antes da sessão (${whenOf(a)}). Volte um pouco antes do horário.` : null;
   const proU = await one('SELECT name, title FROM users WHERE id = ?', [a.owner_id]).catch(() => null);
   const pro = proU ? `${proU.title ? `${proU.title} ` : ''}${proU.name}`.trim() : (Brand.get().proName || '');
+  // tela de despedida: próxima sessão e o espaço do paciente (se o portal estiver ligado)
+  let end = { pro };
+  if (!closed) {
+    const [nx, pc] = await Promise.all([Portal.upcoming(a.patient_id).catch(() => []), Portal.config().catch(() => ({}))]);
+    const n = nx.find((x) => x.id !== a.id && String(x.starts_at) > String(a.starts_at));
+    end = { pro, next: n ? whenOf(n).replace(/ · \d+ min$/, '').replace(/^./, (x) => x.toUpperCase()) : null, portal: pc.enabled ? '/paciente' : null };
+  }
   // paciente: sem horários da sessão nem cronômetro na tela (só o nome do profissional)
-  send(res, roomPage(req, { role: 'pac', title: 'Teleconsulta', who: `Olá, ${firstName(a)}!`, when: '', sigUrl: `/tc/${req.params.tok}/sinal`, ice: closed ? [] : await T.iceServers(c), relay: T.relayReady(c), backHref: null, closed, pro, play: !closed && await Play.isOn() ? { catalog: Play.catalog().map(({ id, emoji, title }) => ({ id, emoji, title })) } : null }));
+  send(res, roomPage(req, { role: 'pac', title: 'Teleconsulta', who: `Olá, ${firstName(a)}!`, when: '', sigUrl: `/tc/${req.params.tok}/sinal`, ice: closed ? [] : await T.iceServers(c), relay: T.relayReady(c), backHref: null, closed, pro, end, play: !closed && await Play.isOn() ? { catalog: Play.catalog().map(({ id, emoji, title }) => ({ id, emoji, title })) } : null }));
 });
 async function patientOpen(req) {
   const a = await patientAppt(req);

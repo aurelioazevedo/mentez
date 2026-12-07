@@ -235,7 +235,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     onPeer();
     if (withAi && !aiRec) aiBegin(); // a voz do paciente entra na gravação assim que o vídeo dele chegar
   }
-  function finish(text) {
+  function finish(text, opts = {}) {
     hideAdmit();
     if (typeof aiRec !== 'undefined' && aiRec) aiStop();
     ended = true; clearInterval(statsTimer);
@@ -243,6 +243,28 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     es?.close(); stream?.getTracks().forEach((t) => t.stop()); screen?.getTracks().forEach((t) => t.stop());
     remote.srcObject = null; local.srcObject = null; bar.hidden = true;
     setStatus('Sessão encerrada'); showWait(text); joinBtn.hidden = true;
+    // fecha o jogo e a tela cheia; o paciente vê uma tela de despedida no lugar da última imagem
+    document.dispatchEvent(new CustomEvent('mz-tele-end'));
+    root.dataset.playing = ''; root.querySelector('[data-chat]')?.setAttribute('hidden', '');
+    if (root.classList.contains('tele-max')) pseudoFull(false);
+    if (fsEl()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* ok */ } }
+    root.classList.add('tele-ended');
+    if (cfg.role === 'pac') endCard(opts);
+  }
+  function endCard({ left = false } = {}) {
+    const E = cfg.end || {}; const box = wait.firstElementChild; box.replaceChildren();
+    const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt != null) x.textContent = txt; return x; };
+    const card = el('div', 'tele-endcard'); card.setAttribute('role', 'status');
+    const ic = el('span', 'tele-end-ic'); ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = left ? '<svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    card.append(ic, el('h2', 'tele-end-t', left ? 'Você saiu da sessão' : 'Sessão encerrada'));
+    card.append(el('p', 'tele-end-p', left ? 'Se saiu sem querer, dá para voltar enquanto a sessão estiver no horário.' : `${E.pro ? `A sessão com ${E.pro} terminou.` : 'A sessão terminou.'} Obrigado por participar — cuide-se até a próxima!`));
+    if (E.next) { const n = el('div', 'tele-end-next'); n.append(el('small', '', 'Próxima sessão'), el('b', '', E.next)); card.append(n); }
+    const acts = el('div', 'tele-end-acts');
+    if (left) { const b = el('button', 'btn', 'Voltar para a sessão'); b.type = 'button'; b.addEventListener('click', () => location.reload()); acts.append(b); }
+    if (E.portal) { const a = el('a', left ? 'btn ghost' : 'btn', 'Abrir meu espaço do paciente'); a.href = E.portal; acts.append(a); }
+    if (acts.childElementCount) card.append(acts);
+    card.append(el('p', 'tele-end-hint', 'Você já pode fechar esta página. A câmera e o microfone foram desligados.'));
+    box.append(card);
   }
   function startStats() {
     clearInterval(statsTimer);
@@ -286,7 +308,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
       await post({ type: 'bye' });
       // profissional: encerra a gravação (o áudio vai para a transcrição) e segue para a tela da sessão, que finaliza e pergunta o pagamento
       const stopping = cfg.role === 'pro' && typeof aiRec !== 'undefined' && aiRec ? aiStop() : null;
-      finish(cfg.role === 'pro' ? (cfg.after ? 'Sessão encerrada. Abrindo a tela da sessão…' : 'Sessão encerrada. Você pode voltar à agenda e registrar a evolução.') : 'Você saiu da sessão. Para voltar, abra o link de novo.');
+      finish(cfg.role === 'pro' ? (cfg.after ? 'Sessão encerrada. Abrindo a tela da sessão…' : 'Sessão encerrada. Você pode voltar à agenda e registrar a evolução.') : 'Você saiu da sessão. Para voltar, abra o link de novo.', { left: true });
       if (cfg.role === 'pro' && cfg.after) { if (stopping) await stopping.catch(() => {}); location.href = cfg.after; }
     }
   });
