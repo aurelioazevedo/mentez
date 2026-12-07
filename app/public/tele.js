@@ -25,6 +25,28 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/.test(UA);
   const isApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; // app instalado (PWA)
+  // Tela cheia da sala inteira (vídeos, jogo e botões). Usa a API padrão ou a do Safari (webkit); no iPhone, que não
+  // tem tela cheia para páginas, ocupa a janela toda ("tela cheia" da própria página) e esconde o resto.
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fullOn = () => !!fsEl() || root.classList.contains('tele-max');
+  function paintFull() {
+    const on = fullOn(); root.classList.toggle('tele-full', on);
+    root.querySelectorAll('[data-full]').forEach((x) => { x.classList.toggle('on', on); x.title = on ? 'Sair da tela cheia' : 'Tela cheia'; const sp = x.querySelector('span'); if (sp) sp.textContent = on ? 'Sair da tela cheia' : 'Tela cheia'; });
+  }
+  function pseudoFull(on) { root.classList.toggle('tele-max', on); document.documentElement.classList.toggle('tele-max-doc', on); if (on) window.scrollTo(0, 1); paintFull(); }
+  async function toggleFull() {
+    if (root.classList.contains('tele-max')) { pseudoFull(false); return; }
+    if (fsEl()) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* ok */ } return; }
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (req) {
+      try { await req.call(root, { navigationUI: 'hide' }); } catch { /* cai no modo da página */ }
+      for (let i = 0; i < 8 && !fsEl(); i++) await new Promise((r) => setTimeout(r, 50)); // o Safari entra depois do clique
+      if (fsEl()) return;
+    }
+    pseudoFull(true);
+  }
+  document.addEventListener('fullscreenchange', paintFull); document.addEventListener('webkitfullscreenchange', paintFull);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('tele-max')) pseudoFull(false); });
   const inApp = /Instagram|FBAN|FBAV|Line\/|; wv\)|WhatsApp/i.test(UA); // navegador de dentro de outro app
   let noMedia = false; let mediaErr = null;
   function howToAllow() {
@@ -251,7 +273,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     else if (b.matches('[data-emoji]')) { const i = $('[data-chat-form] input'); const st = i.selectionStart ?? i.value.length; const en = i.selectionEnd ?? st; const e2 = b.dataset.emoji; i.value = i.value.slice(0, st) + e2 + i.value.slice(en); i.focus(); i.setSelectionRange(st + e2.length, st + e2.length); }
     else if (b.matches('[data-mic]')) toggle(b, 'audio');
     else if (b.matches('[data-cam]')) toggle(b, 'video');
-    else if (b.matches('[data-full]')) { const el = root.querySelector('.tele-stage'); if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.().catch(() => {}); }
+    else if (b.matches('[data-full]')) toggleFull();
     else if (b.matches('[data-chat-toggle]')) { const c = $('[data-chat]'); c.hidden = !c.hidden; b.classList.remove('dot'); if (!c.hidden) c.querySelector('input').focus(); }
     else if (b.matches('[data-screen]')) {
       const sender = pc?.getSenders().find((s) => s.track?.kind === 'video'); if (!sender) return;

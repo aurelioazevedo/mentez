@@ -4,8 +4,8 @@ resumo: Sala de vídeo própria com sala de espera, Google Meet ou Zoom; como o 
 icone: video
 ordem: 7
 publico: equipe
-atualizado: 2026-12-05
-palavras: câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+atualizado: 2026-12-07
+palavras: tela cheia, fullscreen, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -19,6 +19,9 @@ palavras: câmera bloqueada, microfone bloqueado, permissão câmera, câmera em
 3. Ao encerrar, o sistema abre o registro da sessão.
 
 No topo da sala ficam, numa barra só: o **horário atual**, o **cronômetro** da sessão (começa quando o paciente entra; toque para pausar, continuar ou iniciar antes; ↺ zera) e o aviso de **término** (muda para a cor de destaque da clínica perto do fim e fica mais forte quando passa do horário). A sala usa só as cores da paleta da clínica. Ao lado, a situação da sala (por exemplo, **Pronta para entrar**) e o botão **Sair da sala**. No celular, o relógio desce para uma linha própria e o botão de sair mostra só o ícone.
+
+## Tela cheia
+O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, jogo e botões continuam à mão — para você e para o paciente. Ligado, ele vira **Sair da tela cheia** (a tecla Esc também sai). No iPhone, onde o navegador não permite tela cheia de verdade, a sala ocupa toda a área da página.
 
 ## Jogos com crianças
 Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).
