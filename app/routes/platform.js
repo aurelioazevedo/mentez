@@ -21,6 +21,7 @@ import * as PlatComm from '../lib/platcomm.js';
 import * as Referral from '../lib/referral.js';
 import * as AISlot from '../lib/aislot.js';
 import { mount as mountSignup } from './signup.js';
+import { mountAdmin as mountAffiliatesAdmin, mountPublic as mountAffiliatesPublic } from './affiliates.js';
 import { mount as mountTickets } from './platform-tickets.js';
 import { mount as mountBem } from './platform-bem.js';
 import { mount as mountCRM, clinicTabs, pinnedBox } from './platform-crm.js';
@@ -153,7 +154,7 @@ const MENU = [
     ['/diretorio/blog', 'Blog', 'cal', null, [['/diretorio/blog', 'Artigos'], ['/diretorio/publicidade', 'Publicidade'], ['/diretorio/blog/configuracoes', 'Configurações']]],
   ]],
   ['CONFIGURAÇÃO', [
-    ['/planos', 'Planos e cobrança', 'planos', null, [['/planos', 'Planos e preços'], ['/cobranca', 'Cobrança'], ['/indicacoes', 'Indicações']]],
+    ['/planos', 'Planos e cobrança', 'planos', null, [['/planos', 'Planos e preços'], ['/cobranca', 'Cobrança'], ['/indicacoes', 'Indicações'], ['/afiliados', 'Afiliados']]],
     ['/comunicacao', 'Integrações', 'sino', null, [['/comunicacao', 'WhatsApp e e-mail'], ['/assistente', 'Assistente de ajuda (Zelo)'], ['/google', 'Google']]],
     ['/equipe', 'Equipe e segurança', 'equipe', null, [['/equipe', 'Equipe e usuários'], ['/historico', 'Histórico']]],
   ]],
@@ -171,6 +172,7 @@ const RULES = [
   ['*', /^\/assistente(\/|$)/, ['admin']],
   ['*', /^\/comunicacao(\/|$)/, ['admin', 'financeiro']],
   ['*', /^\/indicacoes(\/|$)/, ['admin', 'financeiro']],
+  ['*', /^\/afiliados(\/|$|\.)/, ['admin', 'financeiro']],
   ['POST', /^\/clinicas\/\d+\/endereco$/, ['admin']],
   ['*', /^\/google(\/|$)/, ['admin']],
   ['POST', /^\/clinicas\/\d+\/assinatura$/, ['admin', 'financeiro']],
@@ -243,6 +245,7 @@ const need = (req, res, next) => {
   });
 };
 mountSignup(handle, layout);
+mountAffiliatesPublic(handle, { layout });
 mountTickets(handle, { need, layout, log });
 mountBem(handle, { need, layout, log });
 mountCRM(handle, { need, layout, log, tenantOf: (req) => tenantOf(req) });
@@ -871,6 +874,7 @@ handle.post('/indicacoes', need, async (req, res) => {
   await log(req, 'indicacao-regras'); Billing.refreshAllReferrers().catch(() => {});
   res.flash('Regras de indicação salvas.').redirect('/indicacoes');
 });
+mountAffiliatesAdmin(handle, { layout, need, log });
 handle.post('/indicacoes/recalcular', need, async (req, res) => {
   try { await Billing.refreshAllReferrers(); res.flash('Descontos recalculados.'); } catch (e) { res.flash(e.message, 'err'); }
   res.redirect('/indicacoes');

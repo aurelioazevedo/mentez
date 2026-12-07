@@ -4,7 +4,7 @@ resumo: Reativação de pacientes, aniversários, pesquisa de satisfação, cart
 icone: megaphone
 ordem: 13
 publico: equipe
-atualizado: 2026-12-06
+atualizado: 2026-12-07
 palavras: marketing, google ads, anúncio, reativação, pacientes inativos, aniversário, parabéns, pesquisa de satisfação, nps, cartão digital, link na bio, instagram, qr code, indique e ganhe, indicação
 ---
 # Marketing e relacionamento
@@ -27,7 +27,7 @@ Todas as mensagens seguem as normas de publicidade da psicologia (sem promessas 
 - [Link na bio](/marketing/links): página de links para o Instagram, com estatística de cliques.
 
 ## Indique e ganhe
-[Configurações → Indique e ganhe](/configuracoes/indicacao): compartilhe seu link com colegas; quando assinam, você ganha desconto.
+[Configurações → Indique e ganhe](/configuracoes/indicacao): compartilhe seu link com colegas; quando assinam, você ganha desconto. Para quem não é clínica e quer ganhar comissão em dinheiro divulgando a Mentez, veja **Programa de afiliados da Mentez**.
 
 ## Google Ads
 Para anunciar na pesquisa do Google e medir os contatos que vieram do anúncio, veja o artigo **Google Ads e Perfil da Empresa** (Marketing → Google Ads).

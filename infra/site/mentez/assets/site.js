@@ -113,16 +113,23 @@ document.querySelectorAll('[data-year]').forEach((el) => { el.textContent = new 
   if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }).observe(v);
 })();
 
-// Indicação: mentez.com.br/?ref=CODIGO — guarda o código (30 dias) e leva para o cadastro em todos os botões “Criar conta”
+// Indicação (mentez.com.br/?ref=CODIGO, 30 dias) e afiliado (mentez.com.br/?af=CODIGO, 60 dias): guarda o código
+// e o leva ao cadastro em todos os botões “Criar conta”. Vale o primeiro link usado: um não substitui o outro.
 (() => {
-  let ref = '';
-  try {
-    const q = new URLSearchParams(location.search).get('ref');
-    if (q && /^[a-z0-9]{4,16}$/i.test(q)) { ref = q.toLowerCase(); localStorage.setItem('mz_ref', JSON.stringify({ c: ref, t: Date.now() })); }
-    else { const s = JSON.parse(localStorage.getItem('mz_ref') || 'null'); if (s && Date.now() - s.t < 30 * 864e5) ref = s.c; }
-  } catch { /* sem armazenamento: vale só para esta visita */ }
-  if (!ref) return;
-  const add = (a) => { try { const u = new URL(a.href); if (u.pathname === '/criar-conta' && !u.searchParams.has('ref')) { u.searchParams.set('ref', ref); a.href = u.toString(); } } catch { /* link inválido */ } };
+  const ok = (v) => v && /^[a-z0-9]{4,16}$/i.test(v);
+  const read = (k, days) => { try { const s = JSON.parse(localStorage.getItem(k) || 'null'); return s && Date.now() - s.t < days * 864e5 ? s.c : ''; } catch { return ''; } };
+  const save = (k, c) => { try { localStorage.setItem(k, JSON.stringify({ c, t: Date.now() })); } catch { /* sem armazenamento */ } };
+  let ref = read('mz_ref', 30); let af = read('mz_af', 60);
+  const qs = new URLSearchParams(location.search); const qRef = qs.get('ref'); const qAf = qs.get('af');
+  if (ok(qRef) && !af) { ref = qRef.toLowerCase(); save('mz_ref', ref); }
+  if (ok(qAf) && !ref) {
+    af = qAf.toLowerCase(); save('mz_af', af);
+    // clique no link do afiliado (uma vez por dia neste navegador; o link curto app.mentez.com.br/a/… já contou)
+    if (!qs.get('c') && read(`mz_afc_${af}`, 1) !== af) { save(`mz_afc_${af}`, af); try { new Image().src = `https://app.mentez.com.br/a/${encodeURIComponent(af)}/clique?t=${Date.now()}`; } catch { /* ok */ } }
+  }
+  const [key, code] = ref ? ['ref', ref] : af ? ['af', af] : ['', ''];
+  if (!code) return;
+  const add = (a) => { try { const u = new URL(a.href); if (u.pathname === '/criar-conta' && !u.searchParams.has('ref') && !u.searchParams.has('af')) { u.searchParams.set(key, code); a.href = u.toString(); } } catch { /* link inválido */ } };
   const run = () => document.querySelectorAll('a[href*="/criar-conta"]').forEach(add);
   run(); document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href*="/criar-conta"]'); if (a) add(a); }, true);
 })();

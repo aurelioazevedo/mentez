@@ -7,6 +7,7 @@ import * as T from '../lib/tenancy.js';
 import * as Evolution from '../lib/evolution.js';
 import * as Billing from '../lib/billing.js';
 import * as Referral from '../lib/referral.js';
+import * as Affiliates from '../lib/affiliates.js';
 import * as PlatPush from '../lib/platpush.js';
 import { parseCookies } from '../lib/auth.js';
 import * as Brand from '../lib/brand.js';
@@ -47,6 +48,22 @@ export async function autoLogin(req, res) {
 export function mount(r, layout) {
   // link curto de indicação: app.mentez.com.br/i/CODIGO
   r.get('/i/:code', (req, res) => res.redirect(`/criar-conta?ref=${encodeURIComponent(Referral.cleanCode(req.params.code))}`));
+  // link do afiliado: app.mentez.com.br/a/CODIGO → conta o clique e leva ao site (o site guarda o código e o leva ao cadastro)
+  r.get('/a/:code', async (req, res) => {
+    const code = Affiliates.cleanCode(req.params.code);
+    const a = await Affiliates.byCode(code).catch(() => null);
+    if (a) {
+      const ck = parseCookies(req);
+      if (!ck.mz_ref && !ck.mz_af) { const ac = await Affiliates.config(); res.append('Set-Cookie', `mz_af=${a.code}; Path=/; Max-Age=${ac.cookieDays * 86400}; HttpOnly; Secure; SameSite=Lax`); }
+      if (!ck[`mz_afc_${a.code}`]) { await Affiliates.click(a.code).catch(() => {}); res.append('Set-Cookie', `mz_afc_${a.code}=1; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax`); }
+    }
+    res.redirect(a ? `https://${T.baseDomain()}/?af=${encodeURIComponent(a.code)}&c=1` : `https://${T.baseDomain()}/`);
+  });
+  // clique vindo direto do site (mentez.com.br/?af=CODIGO): o site avisa uma vez por dia neste navegador
+  r.get('/a/:code/clique', async (req, res) => {
+    await Affiliates.click(req.params.code).catch(() => null);
+    res.set('Cache-Control', 'no-store').status(204).end();
+  });
   r.get('/criar-conta', async (req, res) => {
     // indicação: ?ref= (vinda do site ou do link) fica guardada por 30 dias neste navegador
     let code = Referral.cleanCode(req.query.ref || parseCookies(req).mz_ref);
@@ -54,6 +71,16 @@ export function mount(r, layout) {
     const ref = code && rc.enabled ? await Referral.byCode(code) : null;
     if (!ref) code = '';
     else if (req.query.ref) res.append('Set-Cookie', `mz_ref=${code}; Path=/; Max-Age=${30 * 86400}; HttpOnly; Secure; SameSite=Lax`);
+    // afiliado: ?af= (do site ou do link curto), guardado pelos dias da regra. Vale o primeiro link usado: com indicação de clínica, não entra.
+    let afCode = ''; let aff = null;
+    if (!ref) {
+      const ck = parseCookies(req);
+      afCode = Affiliates.cleanCode(req.query.af || ck.mz_af);
+      const ac = await Affiliates.config();
+      aff = afCode && ac.enabled ? await Affiliates.byCode(afCode) : null;
+      if (!aff) afCode = '';
+      else if (req.query.af && !ck.mz_af) res.append('Set-Cookie', `mz_af=${afCode}; Path=/; Max-Age=${ac.cookieDays * 86400}; HttpOnly; Secure; SameSite=Lax`);
+    }
     const days = Billing.TRIAL_DAYS() + (ref ? rc.bonusDays : 0);
     const info = await Billing.publicInfo().catch(() => ({ plans: [] }));
     const from = info.plans.length ? Math.min(...info.plans.map((p) => Number(p.price))) : null;
@@ -105,6 +132,7 @@ export function mount(r, layout) {
             ${flash}
             ${RL.botFields()}
             ${code ? html`<input type="hidden" name="ref" value="${code}">` : ''}
+            ${afCode ? html`<input type="hidden" name="af" value="${afCode}">` : ''}
             ${pf.id ? html`<input type="hidden" name="bem" value="${bemTok}"><p class="lp-flash ok">Seu perfil do Bem-Estar Mental já preencheu os dados. Confira, crie a senha e pronto: o perfil passa a mostrar seus horários livres e ganha o destaque Bronze.</p>` : ''}
             ${origem ? html`<input type="hidden" name="origem" value="${origem}">` : ''}
             <label class="lp-fld"><span>Seu nome completo</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Ana Souza" value="${pf.name || ''}"></label>
@@ -179,10 +207,14 @@ export function mount(r, layout) {
     catch (e) { return res.flash(e.message, 'err').redirect(back); }
     await T.pq("UPDATE tenants SET billing_status = 'teste', trial_ends_at = DATE_ADD(NOW(), INTERVAL ? DAY), owner_phone = ?, owner_crp = ?, signup_ip = ? WHERE id = ?", [Billing.TRIAL_DAYS(), d.phone, d.crp, String(req.ip || '').slice(0, 64), t.id]);
     const bemId = b.bem ? BemF.readToken(b.bem) : null;
-    const origem = bemId ? 'bem' : b.ref ? 'indicacao' : (/^[a-z0-9_-]{2,20}$/.test(String(b.origem || '')) ? String(b.origem) : null);
+    const origem = bemId ? 'bem' : b.ref ? 'indicacao' : b.af ? 'afiliado' : (/^[a-z0-9_-]{2,20}$/.test(String(b.origem || '')) ? String(b.origem) : null);
     if (origem) await T.pq('UPDATE tenants SET signup_source = ? WHERE id = ?', [origem, t.id]).catch(() => {});
     T.clearCache();
     if (b.ref) await Referral.attach(t, b.ref, { email: d.email }).catch((e) => console.error('indicação:', e.message));
+    else if (b.af) {
+      const aff = await Affiliates.attach(t, b.af, { email: d.email, phone: d.phone }).catch((e) => { console.error('afiliado:', e.message); return null; });
+      if (aff) Billing.notifyAffiliate(aff, `Uma nova clínica (${d.clinic}) se cadastrou pelo seu link e começou o teste grátis. Quando ela pagar a primeira mensalidade, você ganha a comissão de venda.`).catch(() => {});
+    }
     t = await T.bySlug(d.slug);
     const uid = await T.run(t, async () => {
       await migrate();
@@ -195,7 +227,7 @@ export function mount(r, layout) {
     if (bemId && await BemF.convert(b.bem, t.id, uid).catch((e) => { console.error('bem → mentez:', e.message); return false; })) {
       await T.pq('INSERT INTO platform_audit (actor, action, tenant_id, detail) VALUES (?,?,?,?)', [d.email, 'bem-virou-mentez', t.id, `perfil ${bemId}`]).catch(() => {});
     }
-    PlatPush.notify('cadastros', { title: 'Nova clínica em teste grátis', body: `${d.clinic} · ${d.name}${bemId ? ' (veio do Bem-Estar Mental)' : b.ref ? ' (por indicação)' : ''}`, url: `/clinicas/${t.id}` });
+    PlatPush.notify('cadastros', { title: 'Nova clínica em teste grátis', body: `${d.clinic} · ${d.name}${bemId ? ' (veio do Bem-Estar Mental)' : b.ref ? ' (por indicação)' : b.af ? ' (por afiliado)' : ''}`, url: `/clinicas/${t.id}` });
     Evolution.provisionLater(t, `cadastro:${d.email}`); // instância do WhatsApp: a clínica lê o QR code no primeiro acesso
     const scheme = req.protocol === 'http' && process.env.NODE_ENV !== 'production' ? 'http' : 'https';
     const host = new URL(t.env.PUBLIC_URL).host + (scheme === 'http' && req.get('host')?.includes(':') ? `:${req.get('host').split(':')[1]}` : '');

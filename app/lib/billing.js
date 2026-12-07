@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 import * as T from './tenancy.js';
 import * as Referral from './referral.js';
+import * as Affiliates from './affiliates.js';
 import * as PlatComm from './platcomm.js';
 import * as PlatPush from './platpush.js';
 
@@ -78,6 +79,7 @@ export async function migrate() {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await T.pq('CREATE TABLE IF NOT EXISTS platform_settings (k VARCHAR(60) PRIMARY KEY, v TEXT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
   await Referral.migrate();
+  await Affiliates.migrate();
   // uma vez: “personalização” entra em todos os planos já cadastrados, menos o Essencial (o mais simples)
   if (!(await T.pone("SELECT 1 x FROM platform_settings WHERE k = 'feat_personalizacao_v1'"))) {
     for (const r of await T.pq('SELECT plan_key, features FROM plans')) {
@@ -279,8 +281,12 @@ async function subscribeAsaas(t, { planKey, payerName, payerDoc, email, phone },
   const trialEnd = String(row.trial_ends_at || '').slice(0, 10);
   const nextDue = trialEnd && trialEnd > today() ? trialEnd : today(); // no teste: a 1ª cobrança vence quando o teste acaba
   let sub = row.asaas_subscription;
-  if (sub) await api(c, 'POST', `/subscriptions/${sub}`, { value, description: `Mentez — plano ${plan.name}`, updatePendingPayments: true });
-  else sub = (await api(c, 'POST', '/subscriptions', { customer, billingType: 'UNDEFINED', value, nextDueDate: nextDue, cycle: 'MONTHLY', description: `Mentez — plano ${plan.name}`, externalReference: `mentez:${t.slug}` })).id;
+  // afiliado com split no Asaas: a parte dele sai direto de cada cobrança
+  const sp = await Affiliates.splitFor(t.id).catch(() => null);
+  const split = sp ? { split: [{ walletId: sp.walletId, percentualValue: sp.pct }] } : {};
+  if (sub) await api(c, 'POST', `/subscriptions/${sub}`, { value, description: `Mentez — plano ${plan.name}`, updatePendingPayments: true, ...split });
+  else sub = (await api(c, 'POST', '/subscriptions', { customer, billingType: 'UNDEFINED', value, nextDueDate: nextDue, cycle: 'MONTHLY', description: `Mentez — plano ${plan.name}`, externalReference: `mentez:${t.slug}`, ...split })).id;
+  await T.pq('UPDATE tenants SET affiliate_split = ? WHERE id = ?', [sp ? sp.pct : null, t.id]).catch(() => {});
   const status = row.billing_status === 'ativa' ? 'ativa' : (trialEnd && trialEnd > today() ? 'teste' : 'pendente');
   await T.pq('UPDATE tenants SET plan = ?, asaas_customer = ?, asaas_subscription = ?, billing_provider = \'asaas\', payer_doc_enc = ?, billing_status = ?, overdue_since = IF(? = \'pendente\', COALESCE(overdue_since, CURDATE()), overdue_since) WHERE id = ?',
     [plan.key, customer, sub, T.seal({ doc }), status, status, t.id]);
@@ -333,6 +339,10 @@ export async function handleEvent(ev) {
     if (!String(ev.dateCreated || '').startsWith('conferencia')) PlatPush.notify('pagamentos', { title: '💰 Mensalidade paga', body: `${t.name}${p.value ? ` · R$ ${Number(p.value).toFixed(2).replace('.', ',')}` : ''}`, url: `/clinicas/${t.id}` });
     const until = addMonth(p.dueDate || today());
     await T.pq("UPDATE tenants SET billing_status = 'ativa', overdue_since = NULL, paid_until = GREATEST(COALESCE(paid_until, '1970-01-01'), ?) WHERE id = ?", [until, t.id]);
+    await affiliatePaid(t, { provider: 'asaas', ref: p.id, value: p.netValue ?? p.value, date: p.paymentDate || p.clientPaymentDate || p.dueDate || today(), splitValue: await Affiliates.splitValueOf(t.id, p).catch(() => 0) });
+    syncSplit(t.id).catch((e) => console.error('afiliado (split):', e.message));
+  } else if (['PAYMENT_REFUNDED', 'PAYMENT_PARTIALLY_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE', 'PAYMENT_DELETED', 'PAYMENT_REFUND_IN_PROGRESS'].includes(ev.event)) {
+    if (p.id) await Affiliates.onReverse('asaas', p.id, ev.event.includes('CHARGEBACK') ? 'contestação' : ev.event === 'PAYMENT_DELETED' ? 'cobrança apagada' : 'estorno').catch((e) => console.error('afiliado (estorno):', e.message));
   } else if (ev.event === 'PAYMENT_OVERDUE') {
     if (t.billing_status !== 'atrasada') PlatPush.notify('pagamentos', { title: '⚠ Mensalidade em atraso', body: t.name, url: `/clinicas/${t.id}` });
     await T.pq("UPDATE tenants SET billing_status = IF(billing_status = 'cortesia', billing_status, 'atrasada'), overdue_since = COALESCE(overdue_since, ?) WHERE id = ?", [p.dueDate || today(), t.id]);
@@ -377,6 +387,8 @@ export async function handleMercadoPago(type, id) {
     if (!(await log(t, 'MP_AUTHORIZED_PAYMENT', st, ap.transaction_amount, due)) || !t) return { ignored: !t };
     if (st === 'approved') PlatPush.notify('pagamentos', { title: '💰 Mensalidade paga (Mercado Pago)', body: `${t.slug}${ap.transaction_amount ? ` · R$ ${Number(ap.transaction_amount).toFixed(2).replace('.', ',')}` : ''}`, url: `/clinicas/${t.id}` });
     if (st === 'approved') await T.pq("UPDATE tenants SET billing_status = 'ativa', overdue_since = NULL, paid_until = GREATEST(COALESCE(paid_until, '1970-01-01'), ?) WHERE id = ?", [addMonth(due), t.id]);
+    if (st === 'approved') await affiliatePaid(t, { provider: 'mp', ref: id, value: ap.transaction_amount, date: due });
+    if (['refunded', 'charged_back', 'cancelled'].includes(st)) await Affiliates.onReverse('mp', id, st === 'charged_back' ? 'contestação' : 'estorno').catch((e) => console.error('afiliado (estorno):', e.message));
     else if (st === 'rejected') await T.pq("UPDATE tenants SET billing_status = IF(billing_status = 'cortesia', billing_status, 'atrasada'), overdue_since = COALESCE(overdue_since, ?) WHERE id = ?", [due, t.id]);
   } else if (type === 'subscription_preapproval') {
     const pa = await mp(c, 'GET', `/preapproval/${id}`);
@@ -396,7 +408,10 @@ export async function webhookAuth(token) { const c = await config(); return !!c.
 
 // ---------- conferência periódica (caso algum aviso do Asaas se perca) ----------
 export async function tick() {
-  try { await checkPayments(); } finally { await refreshAllReferrers().catch((e) => console.error('indicação:', e.message)); }
+  try { await checkPayments(); } finally {
+    await refreshAllReferrers().catch((e) => console.error('indicação:', e.message));
+    await Affiliates.tick().catch((e) => console.error('afiliados:', e.message));
+  }
 }
 async function checkPayments() {
   const c = await config();
@@ -420,6 +435,34 @@ async function checkPayments() {
       }
     } catch (e) { console.error('cobrança Mentez:', e.message); }
   }
+}
+
+// ---------- afiliados: comissão de cada mensalidade paga e split do Asaas ----------
+async function affiliatePaid(t, p) {
+  try {
+    const cm = await Affiliates.onPayment(t.id, p);
+    if (cm && cm.kind === 'venda') notifyAffiliate(cm.affiliate, `Boa notícia da Mentez: uma clínica que chegou pelo seu link pagou a primeira mensalidade. Sua comissão de venda: R$ ${cm.value.toFixed(2).replace('.', ',')}.`).catch(() => {});
+  } catch (e) { console.error('afiliado (comissão):', e.message); }
+}
+export async function notifyAffiliate(a, text, button = null) {
+  const first = String(a.name || '').split(' ')[0] || 'tudo bem';
+  const body = `Olá, ${first}! ${text}\n\nAcompanhe na área do afiliado: https://app.${T.baseDomain()}/afiliado`;
+  if (a.phone) await PlatComm.waSend(a.phone, body, { kind: 'afiliado' }).catch(() => {});
+  if (a.email) await PlatComm.mailSend(a.email, 'Mentez — programa de afiliados', body, button || { label: 'Abrir a área do afiliado', url: `https://app.${T.baseDomain()}/afiliado` }).catch(() => {});
+}
+// Ajusta o split da assinatura (e das cobranças em aberto) para a próxima mensalidade: 1ª = venda, depois residual, depois nenhum
+export async function syncSplit(tenantId) {
+  const c = await config(); if (!ready(c, 'asaas')) return;
+  const row = await T.pone('SELECT id, asaas_subscription, affiliate_id, affiliate_split FROM tenants WHERE id = ?', [tenantId]);
+  if (!row?.asaas_subscription || (!row.affiliate_id && row.affiliate_split == null)) return;
+  const sp = await Affiliates.splitFor(tenantId);
+  const want = sp ? Number(sp.pct) : null; const cur = row.affiliate_split == null ? null : Number(row.affiliate_split);
+  if (want === cur) return;
+  const split = sp ? [{ walletId: sp.walletId, percentualValue: sp.pct }] : [];
+  await api(c, 'POST', `/subscriptions/${row.asaas_subscription}`, { split, updatePendingPayments: true });
+  const d = await api(c, 'GET', `/payments?subscription=${row.asaas_subscription}&status=PENDING&limit=5`).catch(() => ({ data: [] }));
+  for (const p of d.data || []) await api(c, 'POST', `/payments/${p.id}`, { split }).catch((e) => console.error('afiliado (split da cobrança):', e.message));
+  await T.pq('UPDATE tenants SET affiliate_split = ? WHERE id = ?', [want, tenantId]);
 }
 
 // ---------- indicações: desconto progressivo de quem indicou ----------
