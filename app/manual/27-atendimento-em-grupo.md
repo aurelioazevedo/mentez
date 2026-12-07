@@ -4,7 +4,7 @@ resumo: Grupos terapêuticos com dia e horário fixos, um bloco na agenda, prese
 icone: users
 ordem: 27
 publico: equipe
-atualizado: 2026-12-05
+atualizado: 2026-12-07
 palavras: grupo, grupos, terapia de grupo, psicoterapia de grupo, grupo terapêutico, grupo de apoio, psicoeducação, co-terapeuta, coterapeuta, participantes, vagas, fila de espera do grupo, encontro, presença, chamada, termo de sigilo, sigilo do grupo, evolução, registro do encontro
 ---
 # Atendimento em grupo
@@ -24,7 +24,7 @@ Em **Agenda → Grupos → Novo grupo**, preencha:
 ## Link do Google Meet automático
 Com **Google Meet — criar o link automaticamente**, o sistema cria na Google Agenda do(a) responsável um evento semanal “Grupo · nome do grupo”, sem nome de participante, e usa o link do Meet desse evento em todos os encontros. O link aparece na página do grupo, com o botão **Copiar**, e vai no lembrete de cada participante.
 
-Para funcionar, o(a) responsável precisa ter conectado a Google Agenda em **Minha conta**. Sem isso, a página do grupo avisa, e depois de conectar basta clicar em **Criar link do Meet**. **Gerar novo link** troca o link nos próximos encontros. Se o grupo passar a presencial, usar outro link ou for encerrado, o evento sai da Google Agenda.
+Para funcionar, o(a) responsável precisa ter conectado a Google Agenda em **Minha conta**. Sem isso, a página do grupo avisa, e depois de conectar basta clicar em **Criar link do Meet**. **Gerar novo link** troca o link nos próximos encontros. Se o grupo passar a presencial, usar outro link ou for encerrado, o evento sai da Google Agenda. Se nessa hora o acesso ao Google estiver expirado, o evento sai assim que a Google Agenda for conectada de novo em **Minha conta**.
 
 O(a) psicólogo(a) vê só os grupos em que é responsável ou co-terapeuta. Administração e recepção veem todos.
 

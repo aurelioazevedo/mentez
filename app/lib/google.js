@@ -296,13 +296,30 @@ export async function groupMeet(g, start, { renew = false } = {}) {
   }
 }
 // Grupo encerrado ou que deixou de usar o Meet: tira o evento da Google Agenda.
+// Só esquece o evento depois que o Google confirmou a remoção: sem conexão (acesso expirado) ou com erro,
+// guarda a referência e tenta de novo quando a pessoa reconectar (cleanupGroups). Também procura eventos
+// do grupo que ficaram sem referência (marcados com lm_group) e os remove.
 export async function groupMeetRemove(g) {
-  if (!g.google_event_id) return;
+  if (!(await config())) return;
+  const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [g.google_owner_id || g.owner_id]);
+  if (!connected(owner)) return; // fica pendente até reconectar
   try {
-    const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [g.google_owner_id || g.owner_id]);
-    if (connected(owner)) await deleteEvent(owner, g.google_cal || 'primary', g.google_event_id);
-  } catch (e) { console.error('google meet grupo remover', g.id, e.message); }
-  await q('UPDATE therapy_groups SET google_event_id = NULL, google_cal = NULL, google_owner_id = NULL WHERE id = ?', [g.id]);
+    if (g.google_event_id) await deleteEvent(owner, g.google_cal || owner.google_calendar_id || 'primary', g.google_event_id);
+    const cals = [...new Set([g.google_cal, owner.google_calendar_id, 'primary'].filter(Boolean))];
+    for (const cal of cals) {
+      const r = await gapi(owner, 'GET', `/calendar/v3/calendars/${encodeURIComponent(cal)}/events`, { query: { privateExtendedProperty: `lm_group=${g.id}`, maxResults: 20 } }).catch(() => null);
+      for (const ev of r?.items || []) if (ev.status !== 'cancelled') await deleteEvent(owner, cal, ev.recurringEventId || ev.id);
+    }
+    await q('UPDATE therapy_groups SET google_event_id = NULL, google_cal = NULL, google_owner_id = NULL, google_error = NULL WHERE id = ?', [g.id]);
+  } catch (e) {
+    console.error('google meet grupo remover', g.id, e.message);
+    await q('UPDATE therapy_groups SET google_error = ? WHERE id = ?', [String(e.message).slice(0, 250), g.id]).catch(() => {});
+  }
+}
+// Ao (re)conectar: remove da Google Agenda os eventos de grupos encerrados ou que deixaram de usar o Meet.
+export async function cleanupGroups(userId) {
+  const gs = await q("SELECT * FROM therapy_groups WHERE (owner_id = ? OR google_owner_id = ?) AND (active = 0 OR modality <> 'online' OR tele_provider IS NULL OR tele_provider <> 'meet')", [userId, userId]).catch(() => []);
+  for (const g of gs) await groupMeetRemove(g);
 }
 
 // Sincroniza em segundo plano (não atrasa a tela).

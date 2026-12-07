@@ -4,7 +4,7 @@ resumo: Marcar, remarcar, repetir e cancelar sessões; situações da sessão, c
 icone: calendar
 ordem: 2
 publico: equipe
-atualizado: 2026-12-05
+atualizado: 2026-12-07
 palavras: agendar, marcar sessão, consulta, horário, recorrente, semanal, quinzenal, remarcar, cancelar, falta, confirmada, bloqueio, férias, google agenda, cores
 ---
 # Agenda
@@ -33,7 +33,7 @@ Ao marcar **Realizada**, o sistema lembra do registro da sessão (evolução) e 
 Em **Agenda → Escala e bloqueios** ([abrir](/escala)) cadastre bloqueios de horário, folgas e férias. Esses horários não aparecem para o agendamento on-line nem para o Zelo.
 
 ## Google Agenda
-[Configurações → Google Agenda](/configuracoes/google): conecte a conta Google do profissional. As sessões vão para o Google Agenda e os compromissos pessoais de lá bloqueiam o horário na Mentez.
+[Configurações → Google Agenda](/configuracoes/google): conecte a conta Google do profissional. As sessões vão para o Google Agenda e os compromissos pessoais de lá bloqueiam o horário na Mentez. Se o acesso ao Google expirar (aparece o aviso para conectar de novo), as mudanças ficam guardadas: ao reconectar, o sistema envia as sessões novas e tira do Google as que foram canceladas nesse meio-tempo.
 
 ## Grupos
 Encontros de grupo aparecem como um só bloco (“Grupo X · 6/8”). Clique nele para marcar a presença e fazer o registro. Veja o artigo **Atendimento em grupo**.

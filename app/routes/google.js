@@ -96,7 +96,9 @@ account.get('/google/retorno', async (req, res) => {
     await q(`UPDATE users SET google_refresh_enc = ?, google_email = ?, google_connected_at = NOW(), google_error = NULL, google_calendar_id = COALESCE(google_calendar_id, 'primary') WHERE id = ?`,
       [encrypt(t.refreshToken), t.email, req.user.id]);
     await audit(req, 'google-conectar', t.email);
-    G.syncLater(await G.futureIds('p.owner_id = ? AND a.status <> ?', [req.user.id, 'cancelada']));
+    // inclui as canceladas que ainda têm evento no Google (canceladas enquanto o acesso estava expirado)
+    G.syncLater(await G.futureIds('p.owner_id = ? AND (a.status <> ? OR a.google_event_id IS NOT NULL)', [req.user.id, 'cancelada']));
+    G.cleanupGroups(req.user.id).catch((e) => console.error('google grupos', e.message));
     res.flash('Google Agenda conectada! Suas próximas sessões estão sendo enviadas.').redirect('/conta#google');
   } catch (e) {
     res.flash(`Falha ao conectar: ${e.message}`, 'err').redirect('/conta#google');
