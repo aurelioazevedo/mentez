@@ -1,11 +1,11 @@
 ---
 titulo: Anúncios no Google da Mentez (Painel)
-resumo: Como a equipe da Mentez conecta as contas de anúncio da Mentez e do Bem-Estar Mental, cria e gerencia campanhas de pesquisa com ajuda da IA e como o sistema registra a origem dos cadastros e envia as conversões ao Google.
+resumo: Como a equipe da Mentez conecta as contas de anúncio da Mentez e do Bem-Estar Mental, cria e gerencia campanhas de pesquisa com ajuda da IA, acompanha o painel completo (funil, CAC, LTV/CAC, ritmo do mês, qualidade, coortes) e como o sistema registra a origem dos cadastros e envia as conversões ao Google.
 icone: megaphone
 ordem: 32
 publico: equipe
 atualizado: 2026-12-07
-palavras: anúncios da mentez, google ads da mentez, painel, conversões, gclid, utm, origem do cadastro, bem-estar mental anúncios, campanha, campanha de pesquisa, pausar campanha, orçamento diário, palavras-chave, títulos, campanha de marca
+palavras: anúncios da mentez, google ads da mentez, painel, conversões, gclid, utm, origem do cadastro, bem-estar mental anúncios, campanha, campanha de pesquisa, pausar campanha, orçamento diário, palavras-chave, títulos, campanha de marca, painel de anúncios, funil, cac, ltv, ltv/cac, coorte, índice de qualidade, ritmo de gasto, verba do mês, negativar busca, recomendações
 ---
 # Anúncios no Google da Mentez (Painel)
 
@@ -66,6 +66,19 @@ Regras:
 - Alterar títulos ou descrições manda o anúncio de novo para a revisão do Google (até 1 dia útil).
 - A IA usa a chave de IA da plataforma, a mesma do blog do Bem-Estar Mental. Sem ela, o botão avisa.
 - Toda criação, edição, pausa e mudança de orçamento fica no registro de atividades do Painel.
+
+## Painel completo
+Caminho: [Anúncios no Google](/anuncios) → **Painel completo** (no cartão da marca ou na lista de campanhas). Escolha 7, 30 ou 90 dias. Custo, cliques e qualidade vêm do Google Ads; cadastros, assinaturas, perfis, contatos e receita vêm do sistema, contando só quem chegou por clique em anúncio.
+
+- **Indicadores:** investimento, cliques e custo por clique, resultados (Mentez: cadastros; Bem-Estar Mental: perfis e contatos de pacientes), clientes (Mentez: assinantes; Bem-Estar Mental: destaques pagos) com o **CAC** e o **LTV/CAC** (verde a partir de 3).
+- **Funil:** impressões → cliques → cadastros → assinantes → 2ª mensalidade (Mentez); impressões → cliques → pacientes no WhatsApp e no agendar, perfis criados e destaques pagos (Bem-Estar Mental). Cada etapa mostra a porcentagem em relação à anterior.
+- **Ritmo do mês:** gasto até agora, projeção (gasto + orçamentos ativos até o fim do mês) e a **verba do mês**. Preencha a verba e clique em **Salvar** para receber aviso quando o mês for passar dela ou sobrar.
+- **Quanto vale um cliente:** receita média por mês, permanência, LTV (receita × permanência), CAC e em quantos meses o cliente paga o próprio custo. A permanência é calculada pelos cancelamentos; enquanto houver poucos, usa 24 meses (Mentez) ou 12 meses (Bem-Estar Mental). Para usar outro número, preencha **Permanência média (meses)**. O LTV não desconta impostos e custos.
+- **Recomendações:** pausar palavra-chave ou campanha que gasta sem resultado, aumentar orçamento de quem traz resultado e perde buscas, negativar buscas sem relação, índice de qualidade baixo, campanha que não consegue gastar, ritmo do mês e LTV/CAC. Nada muda sozinho: cada uma tem um botão com confirmação.
+- **Coortes:** quem se cadastrou em cada um dos últimos 6 meses, quantos pagaram, quantos seguem ativos, investimento do mês, CAC e retorno (receita já recebida ÷ investimento).
+- **Campanhas:** resultado, clientes, CAC, parcela das buscas em que apareceu e ritmo de gasto de cada campanha.
+- **Índice de qualidade:** nota de 1 a 10 do Google por palavra-chave e os 3 componentes (chance de clique, anúncio e página). Botão **Pausar** em cada palavra-chave.
+- **O que as pessoas pesquisaram:** buscas reais que mostraram o anúncio, com o botão **Negativar** (vira palavra negativa na campanha).
 
 ## Trocar ou desconectar
 - **Trocar conta de anúncio:** escolhe outra conta da mesma conta Google. Depois, crie as conversões de novo.

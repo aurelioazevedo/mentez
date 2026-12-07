@@ -470,3 +470,26 @@ export async function setupConversions() {
   await Gads.saveConfig({ tagId, conv_wa: conv.wa || cur.conv.wa, conv_form: conv.form || cur.conv.form, conv_book: conv.book || cur.conv.book, names: Object.entries(cur.names).map(([a, b2]) => `${a} = ${b2}`).join('\n') });
   return { tagId, conv };
 }
+
+// ---------- painel completo (Painel da Mentez; também serve às clínicas) ----------
+// Índice de qualidade de cada palavra-chave (1 a 10) e os 3 componentes: CTR esperada, anúncio e página de destino
+export async function quality() {
+  const rows = await search("SELECT campaign.id, campaign.name, ad_group_criterion.resource_name, ad_group_criterion.keyword.text, ad_group_criterion.status, ad_group_criterion.quality_info.quality_score, ad_group_criterion.quality_info.creative_quality_score, ad_group_criterion.quality_info.post_click_quality_score, ad_group_criterion.quality_info.search_predicted_ctr FROM ad_group_criterion WHERE ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.negative = FALSE AND ad_group_criterion.status != 'REMOVED' AND campaign.status != 'REMOVED'");
+  return rows.filter((r) => r.adGroupCriterion?.keyword?.text).map((r) => { const q = r.adGroupCriterion.qualityInfo || {}; return {
+    campaign: String(r.campaign.id), campaignName: r.campaign.name, res: r.adGroupCriterion.resourceName, text: r.adGroupCriterion.keyword.text, status: r.adGroupCriterion.status,
+    qs: q.qualityScore != null ? Number(q.qualityScore) : null, ad: q.creativeQualityScore || '', lp: q.postClickQualityScore || '', ctr: q.searchPredictedCtr || '',
+  }; });
+}
+// Gasto do mês corrente por campanha
+export async function monthSpend() {
+  const rows = await search("SELECT campaign.id, metrics.cost_micros FROM campaign WHERE campaign.status != 'REMOVED' AND segments.date DURING THIS_MONTH");
+  const m = new Map(); for (const r of rows) { const k = String(r.campaign.id); m.set(k, (m.get(k) || 0) + micros(r.metrics?.costMicros)); }
+  return m;
+}
+// Custo e cliques da conta por mês ('AAAA-MM'), dos últimos n meses
+export async function costByMonth(n = 6) {
+  const d = new Date(Date.now() - 3 * 3600e3); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - (n - 1));
+  const rows = await search(`SELECT segments.month, metrics.cost_micros, metrics.clicks FROM customer WHERE segments.date BETWEEN '${d.toISOString().slice(0, 10)}' AND '${ymd(0)}'`);
+  const m = new Map(); for (const r of rows) { const k = String(r.segments?.month || '').slice(0, 7); const o = m.get(k) || { cost: 0, clicks: 0 }; o.cost += micros(r.metrics?.costMicros); o.clicks += Number(r.metrics?.clicks || 0); m.set(k, o); }
+  return m;
+}

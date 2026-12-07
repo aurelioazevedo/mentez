@@ -7,6 +7,7 @@ import * as T from '../lib/tenancy.js';
 import * as G from '../lib/google.js';
 import * as GAA from '../lib/gadsapi.js';
 import * as PA from '../lib/platads.js';
+import * as Dash from '../lib/platadsdash.js';
 
 const DEST = {
   mentez: [['Site', 'https://mentez.com.br/'], ['Preços', 'https://mentez.com.br/precos/'], ['Recursos', 'https://mentez.com.br/recursos/'], ['Teste grátis (cadastro)', `https://app.${T.baseDomain()}/criar-conta`]],
@@ -105,7 +106,7 @@ export function mount(handle, { layout, need, log }) {
         ${rec.map((r) => html`<tr><td>${brDateTime(r.conv_at)}</td><td>${defs[r.kind]?.label || r.kind}</td><td>${r.campaign || '—'}</td><td class="num">${Number(r.value) ? money(r.value) : '—'}</td><td>${chip(PA.CSTATUS[r.status] || ['agendada', r.status])}${r.error ? html`<br><small class="muted">${r.error}</small>` : ''}</td></tr>`)}</tbody></table></div></details>` : ''}
       <details class="pads-rec"><summary>Endereços para usar nos anúncios</summary><ul class="pads-dest">${DEST[b].map(([l, u]) => html`<li><b>${l}:</b> <code>${u}</code></li>`)}</ul>
         <p class="muted small">Qualquer página do site ou do portal funciona: o identificador do clique é guardado ao chegar.</p></details>
-      ${convOk ? html`<p><a class="btn" href="/anuncios/${b}/campanhas">Campanhas de ${name}</a></p>` : ''}
+      ${convOk ? html`<p class="actions"><a class="btn" href="/anuncios/${b}/campanhas">Campanhas de ${name}</a><a class="btn ghost" href="/anuncios/${b}/painel">Painel completo</a></p>` : ''}
       <div class="actions"><form method="post" action="/anuncios/${b}/enviar" class="inline"><button class="btn ghost">Enviar conversões agora</button></form>
         <form method="post" action="/anuncios/${b}/trocar" class="inline"><button class="btn ghost">Trocar conta de anúncio</button></form>
         <form method="post" action="/anuncios/${b}/desconectar" class="inline"><button class="btn ghost danger-text" data-confirm="Desconectar ${name}? As conversões ficam guardadas e são enviadas quando reconectar (até 90 dias do clique).">Desconectar</button></form></div>
@@ -178,7 +179,7 @@ export function mount(handle, { layout, need, log }) {
     const flash = req.query.ok ? html`<p class="flash ok">${str(req.query.ok, 300)}</p>` : req.query.erro ? html`<p class="flash err">${str(req.query.erro, 400)}</p>` : '';
     send(res, layout(req, `Campanhas · ${PA.BRANDS[b]}`, html`<header class="ph"><div>${crumbs(b, `Campanhas · ${PA.BRANDS[b]}`)}
         <p class="muted">Conta ${req.adsCfg.customerName || ''} ${GAA.fmtId(req.adsCfg.customerId)}${req.adsCfg.test ? ' · conta de teste' : ''}. Campanhas novas nascem pausadas: revise e ative quando quiser começar a gastar.</p></div>
-        <div class="ph-actions"><a class="btn" href="/anuncios/${b}/nova">Nova campanha</a></div></header>
+        <div class="ph-actions"><a class="btn ghost" href="/anuncios/${b}/painel">Painel completo</a><a class="btn" href="/anuncios/${b}/nova">Nova campanha</a></div></header>
       ${flash}${err ? html`<p class="flash err">${err}</p>` : ''}
       <nav class="tabs">${[7, 30, 90].map((d) => html`<a href="?d=${d}" class="${d === days ? 'on' : ''}">${d} dias</a>`)}</nav>
       <section class="af-tiles"><div class="af-tile"><small>Investimento</small><b>${BRL(tot.cost)}</b><span>${days} dias</span></div>
@@ -281,6 +282,123 @@ export function mount(handle, { layout, need, log }) {
   }));
   handle.get('/anuncios/:b/locais', need, withBrand(async (req, res, b) => {
     try { res.json({ ok: true, items: await GAA.asPlatform(b, () => GAA.geoSuggest(req.query.q)) }); } catch (e) { res.json({ ok: false, error: e.message }); }
+  }));
+
+
+  // ---------- Etapa 4: painel completo ----------
+  const pctf = (v) => `${(Number(v || 0) * 100).toFixed(1).replace('.', ',')}%`;
+  const LEVEL = { alta: 'Importante', media: 'Sugestão', baixa: 'Ajuste fino', info: 'Para saber' };
+  const QL = { BELOW_AVERAGE: ['abaixo', 'b-falta'], AVERAGE: ['na média', ''], ABOVE_AVERAGE: ['acima', 'b-realizada'] };
+  const qb = (v) => (QL[v] ? html`<span class="badge ${QL[v][1]}">${QL[v][0]}</span>` : html`<span class="muted">—</span>`);
+  const mname = (m) => { const [y, mm] = m.split('-'); return `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(mm) - 1]}/${y.slice(2)}`; };
+  const recBtn = (b, x) => {
+    const a = x.action; if (!a) return '';
+    if (a.kind === 'link') return html`<a class="btn btn-sm" href="${a.href}">${a.label}</a>`;
+    if (a.kind === 'edit') return html`<a class="btn ghost btn-sm" href="/anuncios/${b}/campanhas/${a.id}">${a.label}</a>`;
+    const hid = Object.entries({ kind: a.kind, id: a.id, res: a.res, term: a.term, daily: a.daily }).filter(([, v]) => v != null).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`);
+    return html`<form method="post" action="/anuncios/${b}/painel/acao" class="inline">${hid}<button class="btn btn-sm" data-confirm="${a.confirm || 'Confirmar?'}">${a.label}</button></form>`;
+  };
+
+  handle.get('/anuncios/:b/painel', need, withBrand(async (req, res, b) => {
+    const days = [7, 30, 90].includes(Number(req.query.d)) ? Number(req.query.d) : 30;
+    let d; let err = '';
+    try { d = await Dash.dashboard(b, days); } catch (e) { err = e.message; }
+    const M = Dash.MODEL[b]; const name = PA.BRANDS[b];
+    const flash = req.query.ok ? html`<p class="flash ok">${str(req.query.ok, 300)}</p>` : req.query.erro ? html`<p class="flash err">${str(req.query.erro, 400)}</p>` : '';
+    const head = html`<header class="ph"><div>${crumbs(b, `Painel · ${name}`)}
+        <p class="muted">Custo, cliques e qualidade vêm do Google Ads; ${b === 'mentez' ? 'cadastros, assinaturas e receita' : 'perfis, contatos de pacientes e destaques'} vêm do sistema (só quem chegou por clique em anúncio).</p></div>
+        <div class="ph-actions"><a class="btn ghost" href="/anuncios/${b}/campanhas">Campanhas</a></div></header>
+      ${flash}<nav class="tabs">${[7, 30, 90].map((n) => html`<a href="?d=${n}" class="${n === days ? 'on' : ''}">${n} dias</a>`)}</nav>`;
+    if (err) return send(res, layout(req, `Painel · ${name}`, html`${head}<p class="flash err">${err}</p>`));
+    const t = d.totals; const u = d.unit; const pc = d.pacing;
+    const ratioCls = u.ratio == null ? '' : u.ratio >= 3 ? 'good' : u.ratio >= 1 ? 'warn' : 'bad';
+    const fmax = Math.max(1, ...d.funnel.slice(1).map(([, v]) => v));
+    const pmax = Math.max(1, pc.goal, pc.projected);
+    send(res, layout(req, `Painel · ${name}`, html`${head}
+      <section class="af-tiles pdash-kpis">
+        <div class="af-tile"><small>Investimento</small><b>${BRL(t.cost)}</b><span>${nf(t.impressions)} impressões</span></div>
+        <div class="af-tile"><small>Cliques</small><b>${nf(t.clicks)}</b><span>${t.clicks ? `${BRL(t.cost / t.clicks)} por clique · ${pctf(t.clicks / (t.impressions || 1))}` : '—'}</span></div>
+        <div class="af-tile"><small>${M.leadName}</small><b>${nf(t.leads)}</b><span>${t.leads ? `${BRL(t.cost / t.leads)} cada` : 'nenhum no período'}</span></div>
+        <div class="af-tile"><small>${M.buyName}</small><b>${nf(t.pats)}</b><span>${u.cac != null ? `CAC ${BRL(u.cac)}` : 'CAC aparece com o 1º cliente'}</span></div>
+        <div class="af-tile hi pdash-ratio ${ratioCls}"><small>LTV/CAC</small><b>${u.ratio != null ? u.ratio.toFixed(1).replace('.', ',') : '—'}</b><span>${u.ratio != null ? (u.ratio >= 3 ? 'saudável (3 ou mais)' : u.ratio >= 1 ? 'paga, mas abaixo de 3' : 'custa mais do que rende') : `LTV estimado ${BRL(u.ltv)}`}</span></div>
+      </section>
+      ${d.partial ? html`<p class="muted small">Parte dos detalhes não veio do Google agora; os números principais estão completos.</p>` : ''}
+
+      <div class="pdash-grid">
+        <section class="card"><h2>Funil</h2><p class="muted small">Últimos ${d.days} dias. A porcentagem compara com a etapa anterior${b === 'bem' ? ' (pacientes e profissionais comparados aos cliques)' : ''}.</p>
+          <ol class="pdash-funnel">${d.funnel.map(([l, v], i) => { const prev = i === 0 ? null : (b === 'bem' && i >= 2 && i <= 4) ? d.funnel[1][1] : d.funnel[i - 1][1];
+            return html`<li><div class="pf-top"><span>${l}</span><b>${nf(v)}</b>${prev ? html`<small>${pctf(v / prev)}</small>` : ''}</div>${i ? html`<div class="pf-bar"><i style="width:${Math.max(2, Math.round((v / fmax) * 100))}%"></i></div>` : ''}</li>`; })}</ol></section>
+
+        <section class="card"><h2>Ritmo do mês</h2>
+          <p class="muted small">Dia ${pc.day} de ${pc.dim}. Projeção = gasto até agora + orçamentos ativos (${BRL(pc.dailyOn)}/dia) até o fim do mês.</p>
+          <div class="pdash-pace"><div><small>Gasto no mês</small><b>${BRL(pc.spent)}</b></div><div><small>Projeção</small><b>${BRL(pc.projected)}</b></div><div><small>Verba do mês</small><b>${pc.goal ? BRL(pc.goal) : '—'}</b></div></div>
+          <div class="pdash-pbar" role="img" aria-label="Gasto ${BRL(pc.spent)}, projeção ${BRL(pc.projected)}${pc.goal ? `, verba ${BRL(pc.goal)}` : ''}"><i class="sp" style="width:${Math.round((pc.spent / pmax) * 100)}%"></i><i class="pj ${pc.goal && pc.projected > pc.goal * 1.05 ? 'over' : ''}" style="width:${Math.round((Math.max(0, pc.projected - pc.spent) / pmax) * 100)}%"></i>${pc.goal ? html`<b class="gl" style="left:${Math.round((pc.goal / pmax) * 100)}%"></b>` : ''}</div>
+          <form method="post" action="/anuncios/${b}/painel/metas" class="pdash-goal"><label class="fld"><span>Verba do mês (R$)</span><input name="monthBudget" inputmode="decimal" value="${pc.goal ? String(pc.goal).replace('.', ',') : ''}" placeholder="ex.: 1500"></label>
+            <label class="fld"><span>Permanência média (meses)</span><input name="lifeMonths" inputmode="numeric" value="${d.goals.lifeMonths || ''}" placeholder="automático"></label><button class="btn ghost btn-sm">Salvar</button></form>
+        </section>
+      </div>
+
+      <section class="card"><h2>Recomendações</h2><p class="muted small">Regras explicadas e conservadoras. Nada muda sozinho: você decide em cada uma.</p>
+        ${d.recs.length ? html`<ul class="gads-recs">${d.recs.map((x) => html`<li class="rec-${x.level}"><div><span class="rec-lv">${LEVEL[x.level]}</span><b>${x.title}</b><p class="small">${x.text}</p></div><div class="rec-act">${recBtn(b, x)}</div></li>`)}</ul>` : html`<p class="muted">Nenhuma recomendação agora.</p>`}
+      </section>
+
+      <section class="card"><h2>Quanto vale um cliente</h2>
+        <div class="pdash-unit">
+          <div><small>Receita média por mês</small><b>${BRL(u.arpa)}</b><span>${u.arpaFrom}</span></div>
+          <div><small>Permanência</small><b>${u.life.toFixed(1).replace('.', ',').replace(',0', '')} meses</b><span>${u.lifeFrom}</span></div>
+          <div><small>LTV (receita ao longo do tempo)</small><b>${BRL(u.ltv)}</b><span>receita × permanência</span></div>
+          <div><small>CAC (custo por cliente)</small><b>${u.cac != null ? BRL(u.cac) : '—'}</b><span>investimento ÷ ${M.buyName.toLowerCase()} no período</span></div>
+          <div><small>Retorno do investimento</small><b>${u.payback != null ? `${u.payback.toFixed(1).replace('.', ',')} meses` : '—'}</b><span>tempo para o cliente pagar o CAC</span></div>
+        </div><p class="muted small">LTV considera a receita, sem descontar impostos e custos. Para usar outra permanência, preencha “Permanência média” em Ritmo do mês.</p>
+      </section>
+
+      <section class="card flush"><div class="pad"><h2>Coortes por mês de cadastro</h2><p class="muted small">Quem chegou por clique em anúncio, agrupado pelo mês em que se cadastrou${b === 'bem' ? ' (profissionais)' : ''}. O retorno compara a receita já recebida dessas pessoas com o investimento daquele mês.</p></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mês</th><th class="num">Cadastros</th><th class="num">Pagaram</th><th class="num">Conversão</th><th class="num">Ativos hoje</th><th class="num">Investido no mês</th><th class="num">CAC</th><th class="num">Receita até hoje</th><th class="num">Retorno</th></tr></thead><tbody>
+        ${d.cohorts.slice().reverse().map((c) => html`<tr><td>${mname(c.month)}</td><td class="num">${nf(c.n)}</td><td class="num">${nf(c.paid)}</td><td class="num">${c.n ? pctf(c.paid / c.n) : '—'}</td><td class="num">${nf(c.active)}</td><td class="num">${BRL(c.cost)}</td><td class="num">${c.cac != null ? BRL(c.cac) : '—'}</td><td class="num">${BRL(c.rev)}</td><td class="num">${c.roi != null ? html`<span class="${c.roi >= 1 ? 'pdash-pos' : ''}">${pctf(c.roi)}</span>` : '—'}</td></tr>`)}
+        </tbody></table></div></section>
+
+      <section class="card flush"><div class="pad"><h2>Campanhas</h2></div>
+        ${d.campaigns.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Campanha</th><th class="num">Investido</th><th class="num">Cliques</th><th class="num">CTR</th><th class="num">${M.leadName}</th><th class="num">Custo por ${M.words.lead}</th><th class="num">${M.buyName}</th><th class="num">CAC</th><th class="num">Aparece em</th><th class="num">Ritmo no mês</th></tr></thead><tbody>
+          ${d.campaigns.map((c) => html`<tr><td class="pads-name"><a href="/anuncios/${b}/campanhas/${c.id}">${c.name}</a>${c.status !== 'ENABLED' ? html` <small class="muted">· ${GAA.STATUS[c.status] || c.status}</small>` : ''}</td>
+            <td class="num">${BRL(c.cost)}</td><td class="num">${nf(c.clicks)}</td><td class="num">${pctf(c.ctr)}</td><td class="num">${nf(c.leads)}</td><td class="num">${c.leads ? BRL(c.cost / c.leads) : '—'}</td><td class="num">${nf(c.pats)}</td><td class="num">${c.pats ? BRL(c.cost / c.pats) : '—'}</td><td class="num">${c.is ? pctf(c.is) : '—'}</td><td class="num">${c.pace != null ? pctf(c.pace) : '—'}</td></tr>`)}
+        </tbody></table></div>` : html`<p class="pad muted">Nenhuma campanha.</p>`}
+        <p class="pad muted small">“Aparece em” é a parcela das buscas elegíveis em que o anúncio apareceu. “Ritmo no mês” é o gasto do mês dividido pelo orçamento diário × dias corridos.</p></section>
+
+      <section class="card flush"><div class="pad"><h2>Índice de qualidade</h2><p class="muted small">Nota do Google de 1 a 10 por palavra-chave. Nota baixa encarece o clique. Aparece depois de algumas buscas.</p></div>
+        ${d.quality.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Palavra-chave</th><th>Campanha</th><th class="num">Nota</th><th>Chance de clique</th><th>Anúncio</th><th>Página</th><th></th></tr></thead><tbody>
+          ${d.quality.slice(0, 50).map((k) => html`<tr><td>${k.text}${k.status === 'PAUSED' ? html` <small class="muted">(pausada)</small>` : ''}</td><td>${k.campaignName}</td><td class="num"><b class="pdash-qs ${k.qs == null ? '' : k.qs <= 4 ? 'bad' : k.qs >= 7 ? 'good' : 'warn'}">${k.qs ?? '—'}</b></td><td>${qb(k.ctr)}</td><td>${qb(k.ad)}</td><td>${qb(k.lp)}</td>
+            <td>${k.status === 'ENABLED' ? html`<form method="post" action="/anuncios/${b}/painel/acao" class="inline"><input type="hidden" name="kind" value="pause-kw"><input type="hidden" name="res" value="${k.res}"><button class="btn ghost btn-sm" data-confirm="Pausar a palavra-chave “${k.text}”?">Pausar</button></form>` : ''}</td></tr>`)}
+        </tbody></table></div>` : html`<p class="pad muted small">Sem palavras-chave avaliadas ainda.</p>`}</section>
+
+      <section class="card flush"><div class="pad"><h2>O que as pessoas pesquisaram</h2><p class="muted small">Buscas reais que mostraram o anúncio. O que não tem relação com ${M.words.badWhat} (ex.: ${M.words.bad}) deve virar palavra negativa.</p></div>
+        ${d.terms.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Busca</th><th>Campanha</th><th class="num">Cliques</th><th class="num">Investido</th><th class="num">Conversões</th><th></th></tr></thead><tbody>
+          ${d.terms.slice(0, 60).map((x) => html`<tr><td>${x.term}</td><td>${x.campaignName}</td><td class="num">${nf(x.clicks)}</td><td class="num">${BRL(x.cost)}</td><td class="num">${nf(Math.round(x.conversions * 10) / 10)}</td>
+            <td>${x.status === 'EXCLUDED' ? html`<small class="muted">negativada</small>` : x.status === 'ADDED' ? html`<small class="muted">é palavra-chave</small>` : html`<form method="post" action="/anuncios/${b}/painel/acao" class="inline"><input type="hidden" name="kind" value="neg"><input type="hidden" name="id" value="${x.campaign}"><input type="hidden" name="term" value="${x.term}"><button class="btn ghost btn-sm" data-confirm="Adicionar “${x.term}” como palavra negativa em “${x.campaignName}”?">Negativar</button></form>`}</td></tr>`)}
+        </tbody></table></div>` : html`<p class="pad muted small">Sem buscas registradas no período.</p>`}</section>
+
+      ${d.assets.length ? html`<section class="card"><h2>Títulos e descrições</h2><p class="muted small">Avaliação do Google para cada texto do anúncio responsivo.</p>
+        <ul class="gads-assets">${d.assets.map((x) => html`<li><span class="badge ${x.label === 'BEST' ? 'b-realizada' : x.label === 'LOW' ? 'b-falta' : ''}">${({ BEST: 'Ótimo', GOOD: 'Bom', LOW: 'Baixo', LEARNING: 'Aprendendo', PENDING: 'Aguardando', UNKNOWN: 'Sem dados' })[x.label] || 'Sem dados'}</span> ${x.text} <small class="muted">${x.field === 'HEADLINE' ? 'título' : 'descrição'}</small></li>`)}</ul></section>` : ''}
+    `));
+  }));
+  const dBack = (res, b, msg, ok = true) => res.redirect(`/anuncios/${b}/painel?${ok ? 'ok' : 'erro'}=${encodeURIComponent(msg)}`);
+  handle.post('/anuncios/:b/painel/acao', need, withBrand(async (req, res, b) => {
+    const x = req.body || {};
+    try {
+      if (x.kind === 'pause-kw') { await GAA.asPlatform(b, () => GAA.pauseKeyword(x.res)); await log(req, 'anuncios-palavra-pausar', null, `${b} · ${str(x.res, 120)}`); return dBack(res, b, 'Palavra-chave pausada.'); }
+      if (x.kind === 'neg') { const t = await GAA.asPlatform(b, () => GAA.addNegative(x.id, x.term)); await log(req, 'anuncios-negativa', null, `${b} · ${x.id} ${t}`); return dBack(res, b, `“${t}” virou palavra negativa.`); }
+      if (x.kind === 'pause-camp') { await GAA.asPlatform(b, () => GAA.setStatus(x.id, 'PAUSED')); await log(req, 'anuncios-campanha-situacao', null, `${b} · ${x.id} PAUSED`); return dBack(res, b, 'Campanha pausada.'); }
+      if (x.kind === 'budget') { await GAA.asPlatform(b, () => GAA.setBudget(x.id, x.daily)); await log(req, 'anuncios-campanha-orcamento', null, `${b} · ${x.id} ${str(x.daily, 20)}`); return dBack(res, b, 'Orçamento atualizado.'); }
+      dBack(res, b, 'Ação desconhecida.', false);
+    } catch (e) { dBack(res, b, e.message, false); }
+  }));
+  handle.post('/anuncios/:b/painel/metas', need, withBrand(async (req, res, b) => {
+    const num = (v) => { const s = String(v ?? '').trim(); if (!s) return 0; const n = Number(s.replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+    const mb = num(req.body.monthBudget); const lm = num(req.body.lifeMonths);
+    if (Number.isNaN(mb) || mb > 1e6) return dBack(res, b, 'Verba do mês inválida.', false);
+    if (Number.isNaN(lm) || lm > 120) return dBack(res, b, 'Permanência entre 1 e 120 meses (ou vazio para automático).', false);
+    await GAA.asPlatform(b, () => GAA.saveConfig({ goals: { monthBudget: Math.round(mb * 100) / 100, lifeMonths: Math.round(lm * 10) / 10 } }));
+    await log(req, 'anuncios-metas', null, `${b} · verba ${mb} · permanência ${lm || 'auto'}`);
+    dBack(res, b, 'Metas salvas.');
   }));
 
 }
