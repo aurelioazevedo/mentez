@@ -339,6 +339,7 @@ export async function handleEvent(ev) {
     if (!String(ev.dateCreated || '').startsWith('conferencia')) PlatPush.notify('pagamentos', { title: '💰 Mensalidade paga', body: `${t.name}${p.value ? ` · R$ ${Number(p.value).toFixed(2).replace('.', ',')}` : ''}`, url: `/clinicas/${t.id}` });
     const until = addMonth(p.dueDate || today());
     await T.pq("UPDATE tenants SET billing_status = 'ativa', overdue_since = NULL, paid_until = GREATEST(COALESCE(paid_until, '1970-01-01'), ?) WHERE id = ?", [until, t.id]);
+    await Referral.markPaid(t.id).catch(() => {});
     await affiliatePaid(t, { provider: 'asaas', ref: p.id, value: p.netValue ?? p.value, date: p.paymentDate || p.clientPaymentDate || p.dueDate || today(), splitValue: await Affiliates.splitValueOf(t.id, p).catch(() => 0) });
     syncSplit(t.id).catch((e) => console.error('afiliado (split):', e.message));
   } else if (['PAYMENT_REFUNDED', 'PAYMENT_PARTIALLY_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE', 'PAYMENT_DELETED', 'PAYMENT_REFUND_IN_PROGRESS'].includes(ev.event)) {
@@ -387,6 +388,7 @@ export async function handleMercadoPago(type, id) {
     if (!(await log(t, 'MP_AUTHORIZED_PAYMENT', st, ap.transaction_amount, due)) || !t) return { ignored: !t };
     if (st === 'approved') PlatPush.notify('pagamentos', { title: '💰 Mensalidade paga (Mercado Pago)', body: `${t.slug}${ap.transaction_amount ? ` · R$ ${Number(ap.transaction_amount).toFixed(2).replace('.', ',')}` : ''}`, url: `/clinicas/${t.id}` });
     if (st === 'approved') await T.pq("UPDATE tenants SET billing_status = 'ativa', overdue_since = NULL, paid_until = GREATEST(COALESCE(paid_until, '1970-01-01'), ?) WHERE id = ?", [addMonth(due), t.id]);
+    if (st === 'approved') await Referral.markPaid(t.id).catch(() => {});
     if (st === 'approved') await affiliatePaid(t, { provider: 'mp', ref: id, value: ap.transaction_amount, date: due });
     if (['refunded', 'charged_back', 'cancelled'].includes(st)) await Affiliates.onReverse('mp', id, st === 'charged_back' ? 'contestação' : 'estorno').catch((e) => console.error('afiliado (estorno):', e.message));
     else if (st === 'rejected') await T.pq("UPDATE tenants SET billing_status = IF(billing_status = 'cortesia', billing_status, 'atrasada'), overdue_since = COALESCE(overdue_since, ?) WHERE id = ?", [due, t.id]);
@@ -470,7 +472,7 @@ export async function syncSplit(tenantId) {
 export async function refreshDiscount(id) {
   const c = await Referral.config();
   const row = await T.pone('SELECT * FROM tenants WHERE id = ?', [id]); if (!row) return null;
-  const paying = Referral.counts(await Referral.referredOf(id));
+  const paying = Referral.counts(await Referral.referredOf(id), c);
   const pct = c.enabled ? Referral.pctFor(c, paying) : 0;
   const prev = Number(row.ref_discount || 0);
   if (pct === prev) return { pct, changed: false };

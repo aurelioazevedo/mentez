@@ -4128,3 +4128,5 @@ html.tele-max-doc, html.tele-max-doc body { overflow: hidden; overscroll-behavio
 form.inline { display: flex; gap: 6px; align-items: center; margin: 0; flex-wrap: wrap; }
 form.inline input { min-width: 0; width: 180px; padding: 6px 8px; }
 @media (max-width: 860px) { .af-pub { grid-template-columns: 1fr; } }
+.ref-mode { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; } .ref-mode legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; padding: 0; }
+.ref-mode .check { align-items: flex-start; line-height: 1.5; } .ref-months { width: 70px; display: inline-block; padding: 4px 8px; }

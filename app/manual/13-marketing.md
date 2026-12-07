@@ -27,7 +27,7 @@ Todas as mensagens seguem as normas de publicidade da psicologia (sem promessas 
 - [Link na bio](/marketing/links): página de links para o Instagram, com estatística de cliques.
 
 ## Indique e ganhe
-[Configurações → Indique e ganhe](/configuracoes/indicacao): compartilhe seu link com colegas; quando assinam, você ganha desconto. Para quem não é clínica e quer ganhar comissão em dinheiro divulgando a Mentez, veja **Programa de afiliados da Mentez**.
+[Configurações → Indique e ganhe](/configuracoes/indicacao): compartilhe seu link com colegas; quando assinam, você ganha desconto. O desconto é progressivo, pelo número de clínicas indicadas que contam para ele (ex.: 1 assinante = 10%, 2 = 20%…), e é aplicado sozinho na mensalidade. Conforme a regra em vigor, cada clínica indicada conta **enquanto for assinante** ou **por um número de meses a partir do 1º pagamento dela**; nesse caso, a lista de clínicas indicadas mostra até quando cada uma conta. Há um teto: o desconto não passa do limite definido pela Mentez, e a mensalidade nunca fica abaixo de R$ 5,00. Quem chega pelo seu link ganha dias a mais de teste grátis. Para quem não é clínica e quer ganhar comissão em dinheiro divulgando a Mentez, veja **Programa de afiliados da Mentez**.
 
 ## Google Ads
 Para anunciar na pesquisa do Google e medir os contatos que vieram do anúncio, veja o artigo **Google Ads e Perfil da Empresa** (Marketing → Google Ads).

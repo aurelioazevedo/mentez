@@ -19,6 +19,11 @@ const SVG = {
 };
 const ico = (k) => raw(`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`);
 
+// modo "por meses": até quando cada indicada assinante conta para o desconto
+const refUntil = (c, r) => {
+  const u = Referral.countsUntil(c, r); if (!u || r.billing_status !== 'ativa' || r.status !== 'ativa') return '';
+  return u > new Date() ? html`<br><small class="muted">Conta para o desconto até ${brDate(u.toISOString())}</small>` : html`<br><small class="muted">Prazo do desconto encerrado em ${brDate(u.toISOString())}</small>`;
+};
 export const referralSettings = router();
 referralSettings.get('/', async (req, res) => {
   const t = T.current();
@@ -50,14 +55,14 @@ referralSettings.get('/', async (req, res) => {
   ];
   send(res, page(req, { title: 'Indique e ganhe', active: 'config', body: html`<header class="ph"><div><p class="eyebrow">Configurações · Mentez</p><h1>Indique e ganhe</h1>
       ${row.billing_status === 'cortesia' ? html`<p class="flash info">Sua clínica está no plano de cortesia, sem mensalidade: o desconto passa a valer se a clínica assinar um plano.</p>` : ''}
-      <p class="muted">Indique a Mentez para colegas. Quem chega pelo seu link ganha ${c.bonusDays} dias a mais de teste grátis, e você ganha desconto na mensalidade enquanto as clínicas indicadas forem assinantes.</p></div>
+      <p class="muted">Indique a Mentez para colegas. Quem chega pelo seu link ganha ${c.bonusDays} dias a mais de teste grátis, e você ganha desconto na mensalidade ${c.mode === 'meses' ? `por ${c.months} ${c.months === 1 ? 'mês' : 'meses'} a partir do 1º pagamento de cada clínica indicada` : 'enquanto as clínicas indicadas forem assinantes'}.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/configuracoes">Voltar</a></div></header>
     <section class="ref-hero card">
       <div class="ref-now"><span class="ref-pct">${s.pct}%</span><span>de desconto na mensalidade</span>
-        <small class="muted">${s.paying === 0 ? 'Nenhuma clínica indicada assinou ainda.' : s.paying === 1 ? '1 clínica indicada é assinante.' : `${s.paying} clínicas indicadas são assinantes.`}
+        <small class="muted">${s.paying === 0 ? 'Nenhuma clínica indicada assinou ainda.' : s.paying === 1 ? (c.mode === 'meses' ? '1 clínica indicada conta para o desconto.' : '1 clínica indicada é assinante.') : `${s.paying} clínicas indicadas ${c.mode === 'meses' ? 'contam para o desconto' : 'são assinantes'}.`}
         ${cur && s.pct && full > 0 ? html` Mensalidade: <s>${money(full)}</s> <b>${money(Billing.charge(cur, { ...row, ref_discount: s.pct }))}</b>` : ''}</small>
-        ${s.next ? html`<small>Falta${s.next[0] - s.paying > 1 ? 'm' : ''} <b>${s.next[0] - s.paying}</b> para chegar a <b>${s.next[1]}%</b>.</small>` : html`<small><b>Você chegou à maior faixa de desconto.</b> Obrigado!</small>`}</div>
-      <ol class="ref-steps" style="--fill:${Math.round(fill * 10) / 10}">${c.tiers.map(([n, p]) => html`<li class="${s.paying >= n ? 'on' : ''}" style="--at:${pos(c.tiers.findIndex((x) => x[0] === n))}"><b>${p}%</b><span>${n} ${n === 1 ? 'assinante' : 'assinantes'}</span></li>`)}</ol>
+        ${s.next ? html`<small>Falta${s.next[0] - s.paying > 1 ? 'm' : ''} <b>${s.next[0] - s.paying}</b> para chegar a <b>${Math.min(s.next[1], c.maxPct)}%</b>.</small>` : html`<small><b>Você chegou à maior faixa de desconto.</b> Obrigado!</small>`}</div>
+      <ol class="ref-steps" style="--fill:${Math.round(fill * 10) / 10}">${c.tiers.map(([n, p]) => html`<li class="${s.paying >= n ? 'on' : ''}" style="--at:${pos(c.tiers.findIndex((x) => x[0] === n))}"><b>${Math.min(p, c.maxPct)}%</b><span>${n} ${n === 1 ? 'assinante' : 'assinantes'}</span></li>`)}</ol>
     </section>
     <section class="card">
       <h2>Seu link de indicação</h2>
@@ -78,7 +83,7 @@ referralSettings.get('/', async (req, res) => {
     </form>
     <section class="card flush"><h2 class="pad">Clínicas indicadas</h2>
       ${s.rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Clínica</th><th>Desde</th><th>Situação</th></tr></thead><tbody>
-        ${s.rows.map((r) => { const st = r.status !== 'ativa' ? ['cancelada', 'Inativa'] : Referral.REF_STATE[r.billing_status] || ['agendada', r.billing_status]; return html`<tr><td>${r.name}</td><td>${brDate(r.referred_at || r.created_at)}</td><td><span class="badge b-${st[0]}">${st[1]}</span></td></tr>`; })}</tbody></table></div>`
+        ${s.rows.map((r) => { const st = r.status !== 'ativa' ? ['cancelada', 'Inativa'] : Referral.REF_STATE[r.billing_status] || ['agendada', r.billing_status]; return html`<tr><td>${r.name}</td><td>${brDate(r.referred_at || r.created_at)}</td><td><span class="badge b-${st[0]}">${st[1]}</span>${refUntil(c, r)}</td></tr>`; })}</tbody></table></div>`
       : html`<p class="pad muted">Ninguém se cadastrou pelo seu link ainda. Que tal mandar para um colega agora?</p>`}
     </section>
     <section class="card"><h2>Como funciona</h2><ul class="ref-rules">
