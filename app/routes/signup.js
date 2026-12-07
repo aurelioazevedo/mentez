@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import * as T from '../lib/tenancy.js';
 import * as Evolution from '../lib/evolution.js';
 import * as Billing from '../lib/billing.js';
+import * as PlatAds from '../lib/platads.js';
 import * as Referral from '../lib/referral.js';
 import * as Affiliates from '../lib/affiliates.js';
 import * as PlatPush from '../lib/platpush.js';
@@ -81,6 +82,10 @@ export function mount(r, layout) {
       if (!aff) afCode = '';
       else if (req.query.af && !ck.mz_af) res.append('Set-Cookie', `mz_af=${afCode}; Path=/; Max-Age=${ac.cookieDays * 86400}; HttpOnly; Secure; SameSite=Lax`);
     }
+    // anúncio (gclid) ou link com UTM: chega direto aqui ou pelo site (mentez.com.br repassa os parâmetros e a página de entrada em ?lp=)
+    const adFresh = PlatAds.fromQuery(req.query, String(req.query.lp || '/criar-conta'));
+    const ad = PlatAds.pick(adFresh, PlatAds.decode(parseCookies(req).mz_ad));
+    if (adFresh && ad === adFresh) res.append('Set-Cookie', PlatAds.cookie('mz_ad', ad, req));
     const days = Billing.TRIAL_DAYS() + (ref ? rc.bonusDays : 0);
     const info = await Billing.publicInfo().catch(() => ({ plans: [] }));
     const from = info.plans.length ? Math.min(...info.plans.map((p) => Number(p.price))) : null;
@@ -135,6 +140,7 @@ export function mount(r, layout) {
             ${afCode ? html`<input type="hidden" name="af" value="${afCode}">` : ''}
             ${pf.id ? html`<input type="hidden" name="bem" value="${bemTok}"><p class="lp-flash ok">Seu perfil do Bem-Estar Mental já preencheu os dados. Confira, crie a senha e pronto: o perfil passa a mostrar seus horários livres e ganha o destaque Bronze.</p>` : ''}
             ${origem ? html`<input type="hidden" name="origem" value="${origem}">` : ''}
+            ${ad ? html`<input type="hidden" name="ad" value="${PlatAds.encode(ad)}">` : ''}
             <label class="lp-fld"><span>Seu nome completo</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Ana Souza" value="${pf.name || ''}"></label>
             <div class="lp-row lp-l"><label class="lp-fld"><span>Tratamento</span><select name="title">${TITLES.map((t) => html`<option value="${t}" ${pf.title === t ? raw('selected') : ''}>${t === 'sem' ? 'Sem' : t}</option>`)}</select></label>
               <label class="lp-fld"><span>CRP</span><input name="crp" required maxlength="10" placeholder="09/12345" pattern="\\d{2}/\\d{3,7}" inputmode="numeric" autocomplete="off" value="${pf.crp || ''}"></label></div>
@@ -209,6 +215,9 @@ export function mount(r, layout) {
     const bemId = b.bem ? BemF.readToken(b.bem) : null;
     const origem = bemId ? 'bem' : b.ref ? 'indicacao' : b.af ? 'afiliado' : (/^[a-z0-9_-]{2,20}$/.test(String(b.origem || '')) ? String(b.origem) : null);
     if (origem) await T.pq('UPDATE tenants SET signup_source = ? WHERE id = ?', [origem, t.id]).catch(() => {});
+    const adSrc = PlatAds.decode(b.ad) || PlatAds.decode(parseCookies(req).mz_ad);
+    if (adSrc) await PlatAds.onSignup(t.id, adSrc).catch((e) => console.error('anúncios (cadastro):', e.message));
+    if (adSrc && !origem) await T.pq('UPDATE tenants SET signup_source = ? WHERE id = ?', [PlatAds.hasClick(adSrc) ? 'google-ads' : String(adSrc.source || 'utm').replace(/[^a-z0-9_-]/gi, '').toLowerCase().slice(0, 20) || 'utm', t.id]).catch(() => {});
     T.clearCache();
     if (b.ref) await Referral.attach(t, b.ref, { email: d.email }).catch((e) => console.error('indicação:', e.message));
     else if (b.af) {

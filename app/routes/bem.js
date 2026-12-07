@@ -12,6 +12,8 @@ import * as BB from '../lib/bembilling.js';
 import * as BI from '../lib/bemimages.js';
 import * as BemF from '../lib/bemfunnel.js';
 import * as Inv from '../lib/beminvite.js';
+import * as PlatAds from '../lib/platads.js';
+import { parseCookies } from '../lib/auth.js';
 import { md, readingMinutes } from '../lib/siteblog.js';
 import { html, raw, esc, VERSION } from '../lib/html.js';
 
@@ -88,6 +90,19 @@ router.use((req, res, next) => {
   res.set({ 'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", 'X-Frame-Options': 'DENY' });
   next();
 });
+
+// anúncio no Google (gclid) ou link com UTM: guarda a origem por 90 dias (cadastro de profissional, contato e agendamento de pacientes)
+router.use((req, res, next) => {
+  if (req.method === 'GET' && Object.keys(req.query || {}).length) {
+    const fresh = PlatAds.fromQuery(req.query, req.path);
+    if (fresh && PlatAds.pick(fresh, PlatAds.decode(parseCookies(req).bm_ad)) === fresh) {
+      res.append('Set-Cookie', PlatAds.cookie('bm_ad', fresh, req));
+      const set = res.set.bind(res); res.set = (k, v) => (typeof k === 'string' && k.toLowerCase() === 'cache-control' ? set(k, 'no-store') : set(k, v)); // não guardar em cache a resposta que grava a origem
+    }
+  }
+  next();
+});
+const adOf = (req) => PlatAds.decode(parseCookies(req).bm_ad);
 
 // ---------- busca ----------
 const card = (p, sponsored = false) => html`<article class="card${sponsored ? ' card--sp' : ''}">
@@ -230,6 +245,7 @@ router.get(/^\/p\/([a-z0-9-]+)\/(agendar|whatsapp|site)$/, async (req, res, next
   const url = k === 'agendar' ? p.booking_url : k === 'site' ? p.site_url : wa ? `https://wa.me/${wa.length <= 11 ? `55${wa}` : wa}?text=${encodeURIComponent(Dir.waMessage(p))}` : '';
   if (!url) return res.redirect(302, `/p/${p.slug}`);
   if (!Lead.isBot(req.get('user-agent'))) Dir.stat(p.id, k === 'agendar' ? 'book' : k === 'site' ? 'site' : 'wa');
+  if (k !== 'site' && !Lead.isBot(req.get('user-agent'))) PlatAds.onBemContact(k === 'agendar' ? 'agendar' : 'whatsapp', p.id, adOf(req)).catch((e) => console.error('anúncios (contato):', e.message));
   res.set('Cache-Control', NO_STORE).redirect(302, url);
 });
 router.get(/^\/foto\/(\d+)\/\d+\.webp$/, async (req, res) => {
@@ -459,6 +475,7 @@ router.post('/cadastro', parse, async (req, res) => {
   try {
     const p = await Dir.createFree({ name: b.name, email: b.email, phone: b.phone, crp: b.crp, crp_uf: b.crp_uf, city: b.city, uf: b.uf });
     if (Dir.TIERS[b.plano] && b.plano !== 'gratis') await Dir.requestTier(p.id, b.plano);
+    await PlatAds.onBemProfile(p.id, adOf(req)).catch((e) => console.error('anúncios (perfil):', e.message));
     const via = await sendAccess(p, req);
     try { PlatPush.notify('cadastros', { title: `${B}: novo perfil`, body: `${p.name} · CRP ${p.crp}${b.plano ? ` · quer ${Dir.TIERS[b.plano]?.name}` : ''}`, url: '/diretorio' }); } catch { /* sem aviso */ }
     res.redirect(303, `/cadastro/enviado?via=${encodeURIComponent(via.join(' e ') || '')}`);

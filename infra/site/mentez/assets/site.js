@@ -134,6 +134,21 @@ document.querySelectorAll('[data-year]').forEach((el) => { el.textContent = new 
   run(); document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href*="/criar-conta"]'); if (a) add(a); }, true);
 })();
 
+// Anúncios (gclid/gbraid/wbraid do Google) e links com UTM: guarda a origem por 90 dias e a leva ao cadastro
+// (com a página de entrada em lp=), para o sistema saber qual anúncio trouxe cada clínica. Novo clique em anúncio substitui.
+(() => {
+  const K = ['gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+  const qs = new URLSearchParams(location.search); const fresh = {};
+  K.forEach((k) => { const v = qs.get(k); if (v && v.length <= 200) fresh[k] = v; });
+  let cur = null; try { const s = JSON.parse(localStorage.getItem('mz_ad') || 'null'); if (s && Date.now() - s.t < 90 * 864e5) cur = s.c; } catch { /* sem armazenamento */ }
+  const click = (o) => !!(o && (o.gclid || o.gbraid || o.wbraid));
+  if (Object.keys(fresh).length && (click(fresh) || !cur)) { cur = { ...fresh, lp: location.pathname }; try { localStorage.setItem('mz_ad', JSON.stringify({ c: cur, t: Date.now() })); } catch { /* ok */ } }
+  if (!cur) return;
+  const add = (a) => { try { const u = new URL(a.href); if (u.pathname !== '/criar-conta' || K.some((k) => u.searchParams.has(k))) return; Object.entries(cur).forEach(([k, v]) => u.searchParams.set(k, v)); a.href = u.toString(); } catch { /* link inválido */ } };
+  document.querySelectorAll('a[href*="/criar-conta"]').forEach(add);
+  document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href*="/criar-conta"]'); if (a) add(a); }, true);
+})();
+
 // Zelo: história em 5 etapas — a etapa no meio da tela comanda o mascote, o anel e os cartões
 document.querySelectorAll('[data-zs]').forEach((box) => {
   const sec = box.closest('.zs'); const stage = box.querySelector('.zs-stage'); const inner = box.querySelector('.zs-in');

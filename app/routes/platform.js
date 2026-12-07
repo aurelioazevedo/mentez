@@ -21,6 +21,7 @@ import * as PlatComm from '../lib/platcomm.js';
 import * as Referral from '../lib/referral.js';
 import * as AISlot from '../lib/aislot.js';
 import { mount as mountSignup } from './signup.js';
+import { mount as mountPlatAds, oauthReturn as platAdsReturn, isPadsState } from './platads.js';
 import { mountAdmin as mountAffiliatesAdmin, mountPublic as mountAffiliatesPublic } from './affiliates.js';
 import { mount as mountTickets } from './platform-tickets.js';
 import { mount as mountBem } from './platform-bem.js';
@@ -72,6 +73,7 @@ handle.get('/manifest.webmanifest', (req, res) => res.set('Cache-Control', 'no-c
 // Retorno central do Google (credencial geral da Mentez): repassa a resposta do Google para o endereço da clínica
 // de onde a pessoa saiu (vem no “state”, que a própria clínica assinou e confere). Só repassa para endereços de clínicas.
 handle.get('/google/retorno', async (req, res) => {
+  if (isPadsState(req.query.state)) return platAdsReturn(req, res); // contas de anúncio da própria Mentez
   let host = '';
   try { host = String(JSON.parse(Buffer.from(String(req.query.state || '').split('.')[0], 'base64url').toString()).h || '').toLowerCase(); } catch { host = ''; }
   const name = host.replace(/:\d+$/, '');
@@ -149,6 +151,7 @@ const MENU = [
     ['/faturas', 'Assinaturas e faturas', 'faturas'],
   ]],
   ['ATENDIMENTO', [['/conversas', 'Conversas', 'conversas', 'conversas'], ['/chamados', 'Chamados', 'chamados', 'chamados']]],
+  ['MARKETING', [['/anuncios', 'Anúncios no Google', 'recursos']]],
   ['BEM-ESTAR MENTAL', [
     ['/diretorio', 'Portal e perfis', 'site', null, [['/diretorio', 'Perfis de psicólogos'], ['/diretorio/convites', 'Convidar psicólogos'], ['/diretorio/receita', 'Base da Receita'], ['https://bemestarmental.com.br', 'Abrir o portal ↗']]],
     ['/diretorio/blog', 'Blog', 'cal', null, [['/diretorio/blog', 'Artigos'], ['/diretorio/publicidade', 'Publicidade'], ['/diretorio/blog/configuracoes', 'Configurações']]],
@@ -175,6 +178,7 @@ const RULES = [
   ['*', /^\/afiliados(\/|$|\.)/, ['admin', 'financeiro']],
   ['POST', /^\/clinicas\/\d+\/endereco$/, ['admin']],
   ['*', /^\/google(\/|$)/, ['admin']],
+  ['*', /^\/anuncios(\/|$)/, ['admin']],
   ['POST', /^\/clinicas\/\d+\/assinatura$/, ['admin', 'financeiro']],
   ['POST', /^\/clinicas(\/|$)/, ['admin', 'suporte']],
   ['GET', /^\/clinicas\/nova$/, ['admin', 'suporte']],
@@ -879,6 +883,7 @@ handle.post('/indicacoes', need, async (req, res) => {
   res.flash('Regras de indicação salvas.').redirect('/indicacoes');
 });
 mountAffiliatesAdmin(handle, { layout, need, log });
+mountPlatAds(handle, { layout, need, log });
 handle.post('/indicacoes/recalcular', need, async (req, res) => {
   try { await Billing.refreshAllReferrers(); res.flash('Descontos recalculados.'); } catch (e) { res.flash(e.message, 'err'); }
   res.redirect('/indicacoes');

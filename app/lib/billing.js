@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 import * as T from './tenancy.js';
 import * as Referral from './referral.js';
+import * as PlatAds from './platads.js';
 import * as Affiliates from './affiliates.js';
 import * as PlatComm from './platcomm.js';
 import * as PlatPush from './platpush.js';
@@ -340,6 +341,7 @@ export async function handleEvent(ev) {
     const until = addMonth(p.dueDate || today());
     await T.pq("UPDATE tenants SET billing_status = 'ativa', overdue_since = NULL, paid_until = GREATEST(COALESCE(paid_until, '1970-01-01'), ?) WHERE id = ?", [until, t.id]);
     await Referral.markPaid(t.id).catch(() => {});
+    await PlatAds.onTenantPaid(t.id, p.id, p.value).catch((e) => console.error('anúncios (pagamento):', e.message));
     await affiliatePaid(t, { provider: 'asaas', ref: p.id, value: p.netValue ?? p.value, date: p.paymentDate || p.clientPaymentDate || p.dueDate || today(), splitValue: await Affiliates.splitValueOf(t.id, p).catch(() => 0) });
     syncSplit(t.id).catch((e) => console.error('afiliado (split):', e.message));
   } else if (['PAYMENT_REFUNDED', 'PAYMENT_PARTIALLY_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE', 'PAYMENT_DELETED', 'PAYMENT_REFUND_IN_PROGRESS'].includes(ev.event)) {
@@ -389,6 +391,7 @@ export async function handleMercadoPago(type, id) {
     if (st === 'approved') PlatPush.notify('pagamentos', { title: '💰 Mensalidade paga (Mercado Pago)', body: `${t.slug}${ap.transaction_amount ? ` · R$ ${Number(ap.transaction_amount).toFixed(2).replace('.', ',')}` : ''}`, url: `/clinicas/${t.id}` });
     if (st === 'approved') await T.pq("UPDATE tenants SET billing_status = 'ativa', overdue_since = NULL, paid_until = GREATEST(COALESCE(paid_until, '1970-01-01'), ?) WHERE id = ?", [addMonth(due), t.id]);
     if (st === 'approved') await Referral.markPaid(t.id).catch(() => {});
+    if (st === 'approved') await PlatAds.onTenantPaid(t.id, `mp:${id}`, ap.transaction_amount).catch((e) => console.error('anúncios (pagamento):', e.message));
     if (st === 'approved') await affiliatePaid(t, { provider: 'mp', ref: id, value: ap.transaction_amount, date: due });
     if (['refunded', 'charged_back', 'cancelled'].includes(st)) await Affiliates.onReverse('mp', id, st === 'charged_back' ? 'contestação' : 'estorno').catch((e) => console.error('afiliado (estorno):', e.message));
     else if (st === 'rejected') await T.pq("UPDATE tenants SET billing_status = IF(billing_status = 'cortesia', billing_status, 'atrasada'), overdue_since = COALESCE(overdue_since, ?) WHERE id = ?", [due, t.id]);
@@ -413,6 +416,7 @@ export async function tick() {
   try { await checkPayments(); } finally {
     await refreshAllReferrers().catch((e) => console.error('indicação:', e.message));
     await Affiliates.tick().catch((e) => console.error('afiliados:', e.message));
+    await PlatAds.tick().catch((e) => console.error('anúncios Mentez:', e.message));
   }
 }
 async function checkPayments() {

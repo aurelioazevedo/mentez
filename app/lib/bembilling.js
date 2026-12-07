@@ -80,6 +80,7 @@ export async function cancel(p, { quiet = false } = {}) {
 async function paid(p, tier, due, value) {
   const until = addDays(addMonth(due || today()), 3);
   await T.pq("UPDATE dir_profiles SET tier = ?, tier_until = GREATEST(COALESCE(IF(tier = ?, tier_until, NULL), '1970-01-01'), ?), bill_status = 'ativa' WHERE id = ?", [tier, tier, until, p.id]);
+  await (await import('./platads.js')).onBemPaid(p.id, `${due || ''}:${tier}`, value).catch((e) => console.error('anúncios (destaque):', e.message));
   try { PlatPush.notify('pagamentos', { title: '💰 Destaque pago (Bem-Estar Mental)', body: `${p.name} · ${Dir.TIERS[tier]?.name}${value ? ` · ${money(value)}` : ''}`, url: '/diretorio' }); } catch { /* sem aviso */ }
   return { ok: true, profile: p.id };
 }

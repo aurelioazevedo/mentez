@@ -420,6 +420,7 @@ async function boot() {
     await Domains.migrate();
     await Sites.migratePlatform();
     await Dir.migrate();
+    await (await import('./lib/platads.js')).migrate(); // anúncios da Mentez: origem dos cadastros e fila de conversões
     await BemBlog.migrate();
     await BemAudio.migrate();
     await Tenancy.forEachTenant(() => migrate(), 'migração'); // cada clínica no seu banco, sempre no esquema atual

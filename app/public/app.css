@@ -4130,3 +4130,13 @@ form.inline input { min-width: 0; width: 180px; padding: 6px 8px; }
 @media (max-width: 860px) { .af-pub { grid-template-columns: 1fr; } }
 .ref-mode { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; } .ref-mode legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; padding: 0; }
 .ref-mode .check { align-items: flex-start; line-height: 1.5; } .ref-months { width: 70px; display: inline-block; padding: 4px 8px; }
+/* Painel → Anúncios no Google */
+.pads-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
+.pads-card { display: grid; gap: 12px; } .pads-card h3 { margin: 8px 0 0; font-size: 15px; }
+.pads-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .pads-h h2 { margin: 0; }
+.pads-accs { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; } .pads-accs legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.pads-how { margin: 0; padding-left: 18px; display: grid; gap: 8px; line-height: 1.5; }
+.pads-dest { margin: 8px 0; padding-left: 18px; display: grid; gap: 4px; } .pads-dest code { word-break: break-all; }
+.pads-rec summary { cursor: pointer; font-weight: 600; } .pads-card .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pads-grid > *, .pads-card > * { min-width: 0; }
+.pads-how code { word-break: break-all; } .pads-card .tbl-wrap { overflow-x: auto; }

@@ -6,6 +6,7 @@ import { getSetting, setSetting } from './db.js';
 import { encrypt, decrypt } from './crypto.js';
 import * as G from './google.js';
 import * as Gads from './gads.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 const OAUTH = process.env.GOOGLE_OAUTH_BASE || 'https://oauth2.googleapis.com';
 const AUTH = process.env.GOOGLE_AUTH_BASE || 'https://accounts.google.com';
@@ -38,25 +39,45 @@ export async function savePlat({ devToken, mcc, version, basic }) {
 }
 export const available = async () => !!((await platConfig())?.devToken && (await G.config()));
 
-// ---------- conexão da clínica ----------
+// ---------- contas da própria Mentez (Painel → Anúncios no Google): uma por marca ----------
+// Dentro de asPlatform(marca, fn), todas as funções deste arquivo usam a conta da marca (guardada no banco da
+// plataforma) em vez da conta da clínica: as mesmas campanhas, relatórios e conversões servem aos dois casos.
+export const BRANDS = { mentez: 'Mentez', bem: 'Bem-Estar Mental' };
+const PCTX = new AsyncLocalStorage();
+export const asPlatform = (brand, fn) => { if (!BRANDS[brand]) throw new Error('Marca inválida.'); return PCTX.run({ brand }, fn); };
+export const brandOf = () => PCTX.getStore()?.brand || null;
+const PTOK = {}; // token de acesso em memória, por marca
+const encR = (v) => (brandOf() ? Tenancy.seal({ s: v }) : encrypt(v));
+const decR = (v) => (brandOf() ? Tenancy.unseal(v).s : decrypt(v));
+const oauthCfg = () => (brandOf() ? G.centralConfig() : G.config());
+const redirectOf = (req) => (brandOf() ? G.centralRedirect() : G.redirectUri(req));
+
+// ---------- conexão da clínica (ou da marca da Mentez, em asPlatform) ----------
 export async function config() {
-  let c = {}; try { c = JSON.parse((await getSetting('gads_api')) || '{}'); } catch { /* vazio */ }
+  const b = brandOf();
+  let c = {}; try { c = JSON.parse((b ? (await Tenancy.pone('SELECT v FROM platform_settings WHERE k = ?', [`plat_ads_${b}`]))?.v : await getSetting('gads_api')) || '{}'); } catch { /* vazio */ }
   return c;
 }
-async function saveConfig(patch) { await setSetting('gads_api', JSON.stringify({ ...(await config()), ...patch })); }
+async function writeConfig(o) {
+  const b = brandOf();
+  if (b) await Tenancy.pq('INSERT INTO platform_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [`plat_ads_${b}`, JSON.stringify(o)]);
+  else await setSetting('gads_api', JSON.stringify(o));
+}
+export async function saveConfig(patch) { await writeConfig({ ...(await config()), ...patch }); }
+const tok = { get: () => (brandOf() ? PTOK[brandOf()] : S.tok), set: (v) => { if (brandOf()) PTOK[brandOf()] = v; else S.tok = v; } };
 export const connected = (c) => !!(c?.refresh_enc && !c.error);
 
-export async function authUrl(req, uid) {
-  const g = await G.config();
+export async function authUrl(req, uid, state = null) {
+  const g = await oauthCfg();
   if (!g) return null;
   const p = new URLSearchParams({
-    client_id: g.clientId, redirect_uri: G.redirectUri(req), response_type: 'code', scope: `openid email ${ADS_SCOPE}`,
-    access_type: 'offline', prompt: 'select_account consent', state: G.makeState(`ads:${uid}`, req),
+    client_id: g.clientId, redirect_uri: redirectOf(req), response_type: 'code', scope: `openid email ${ADS_SCOPE}`,
+    access_type: 'offline', prompt: 'select_account consent', state: state || G.makeState(`ads:${uid}`, req),
   });
   return `${AUTH}/o/oauth2/v2/auth?${p}`;
 }
 async function tokenReq(params) {
-  const g = await G.config();
+  const g = await oauthCfg();
   if (!g) throw new Error('Login com Google não configurado.');
   const res = await fetch(`${OAUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: g.clientId, client_secret: g.clientSecret, ...params }), signal: AbortSignal.timeout(15000) });
   const d = await res.json().catch(() => ({}));
@@ -65,30 +86,31 @@ async function tokenReq(params) {
 }
 const S = Tenancy.scoped({ tok: null });
 export async function connect(req, code) {
-  await G.config();
-  const t = await tokenReq({ code, grant_type: 'authorization_code', redirect_uri: G.redirectUri(req) });
+  await oauthCfg();
+  const t = await tokenReq({ code, grant_type: 'authorization_code', redirect_uri: redirectOf(req) });
   if (!t.refresh_token) throw new Error('O Google não enviou a autorização permanente. Remova o acesso em myaccount.google.com/permissions e conecte de novo.');
   if (!String(t.scope || ADS_SCOPE).includes(ADS_SCOPE)) throw new Error('A permissão de gerenciar o Google Ads não foi concedida. Conecte de novo e marque a caixa do Google Ads.');
   let email = null;
   if (t.id_token) { try { email = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64url').toString()).email; } catch { /* ignore */ } }
-  S.tok = { token: t.access_token, exp: Date.now() + (t.expires_in || 3600) * 1000 };
-  await saveConfig({ refresh_enc: encrypt(t.refresh_token), email, error: null, customerId: null, customerName: null });
+  tok.set({ token: t.access_token, exp: Date.now() + (t.expires_in || 3600) * 1000 });
+  await saveConfig({ refresh_enc: encR(t.refresh_token), email, error: null, customerId: null, customerName: null });
   return email;
 }
 export async function disconnect() {
   const c = await config();
-  if (c.refresh_enc) await fetch(`${OAUTH}/revoke?token=${encodeURIComponent(decrypt(c.refresh_enc))}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).catch(() => {});
-  S.tok = null;
-  await setSetting('gads_api', JSON.stringify({}));
+  if (c.refresh_enc) await fetch(`${OAUTH}/revoke?token=${encodeURIComponent(decR(c.refresh_enc))}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).catch(() => {});
+  tok.set(null);
+  await writeConfig({});
 }
 async function token() {
-  if (S.tok && S.tok.exp > Date.now() + 60e3) return S.tok.token;
+  const cur = tok.get();
+  if (cur && cur.exp > Date.now() + 60e3) return cur.token;
   const c = await config();
   if (!c.refresh_enc) throw new Error('Google Ads não conectado.');
   try {
-    const t = await tokenReq({ grant_type: 'refresh_token', refresh_token: decrypt(c.refresh_enc) });
-    S.tok = { token: t.access_token, exp: Date.now() + (t.expires_in || 3600) * 1000 };
-    return S.tok.token;
+    const t = await tokenReq({ grant_type: 'refresh_token', refresh_token: decR(c.refresh_enc) });
+    tok.set({ token: t.access_token, exp: Date.now() + (t.expires_in || 3600) * 1000 });
+    return tok.get().token;
   } catch (e) {
     if (e.code === 'invalid_grant') await saveConfig({ error: 'O acesso ao Google Ads expirou ou foi revogado. Conecte novamente.' });
     throw e;
@@ -121,7 +143,7 @@ function adsError(data, status) {
 function polErr(pol) {
   const t = pol.details?.policyViolationDetails?.externalPolicyName || pol.details?.policyFindingDetails?.policyTopicEntries?.map((p) => p.topic).join(', ') || ''; return new Error(`O Google recusou um texto pela política de anúncios${t ? ` (${t})` : ''}${pol.trigger?.stringValue ? `: “${pol.trigger.stringValue}”` : ''}. Ajuste o texto e tente de novo.`); }
 const clean = (id) => String(id || '').replace(/\D/g, '');
-async function call(method, path, body, { login } = {}) {
+export async function call(method, path, body, { login } = {}) {
   const p = await platConfig();
   if (!p?.devToken) throw new Error('A integração com a API do Google Ads ainda não foi ativada pela Mentez.');
   const c = await config();
@@ -133,13 +155,13 @@ async function call(method, path, body, { login } = {}) {
       headers: { Authorization: `Bearer ${await token()}`, 'developer-token': p.devToken, ...(lid ? { 'login-customer-id': lid } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (res.status === 401 && i === 0) { S.tok = null; continue; }
+    if (res.status === 401 && i === 0) { tok.set(null); continue; }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw adsError(data, res.status);
     return data;
   }
 }
-const cidOf = async () => { const c = await config(); if (!c.customerId) throw new Error('Escolha a conta do Google Ads.'); return clean(c.customerId); };
+export const cidOf = async () => { const c = await config(); if (!c.customerId) throw new Error('Escolha a conta do Google Ads.'); return clean(c.customerId); };
 export async function search(query, cid, login) {
   const id = cid || (await cidOf());
   const out = []; let pageToken;
