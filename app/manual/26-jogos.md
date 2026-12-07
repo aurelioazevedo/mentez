@@ -57,14 +57,14 @@ O que a criança vê: **só o jogo escolhido**, com os vídeos ao lado. A lista 
 - nos jogos sem turno (desenho, termômetro, respiração…): **Vocês dois podem jogar**; com a trava ligada, **Agora quem mexe é a terapeuta**;
 - no fim da partida: **Fim de jogo!**
 
-O jogo fica **centralizado e ampliado** para ocupar todo o espaço livre, no computador, no tablet e no celular, e se reorganiza quando cabe melhor (ex.: tabuleiros lado a lado). Se mesmo assim não couber na altura (celular deitado ou tela muito baixa), dá para rolar o jogo para cima e para baixo; ele nunca sai pelos lados. No celular, os botões do jogo ficam numa linha só (deslize para o lado para ver todos) e os vídeos ficam menores. Com **Tela cheia** (barra de baixo da sala), o jogo cresce junto com a tela.
+O jogo fica **centralizado** na área livre (na horizontal e na vertical), sempre no mesmo tamanho durante a partida. Se não couber na altura (por exemplo, no celular), dá para rolar o jogo para cima e para baixo. No celular, os botões do jogo ficam numa linha só (deslize para o lado para ver todos) e os vídeos ficam menores.
 
 ## Jogar com Meet ou Zoom
 Quando a sessão on-line é pelo Google Meet, Zoom ou outro link, o vídeo fica na chamada e o jogo abre numa página da Mentez ao lado.
 1. Abra os jogos da sessão: na **Agenda** (botão **🎲 Jogos** na sessão), na tela da sessão (**🎲 Jogos pelo Meet/Zoom**) ou em [Jogos](/jogos), no quadro **Sessões de hoje pelo Meet ou Zoom**.
 2. Clique em **Copiar link** e cole no chat do Meet ou do Zoom (ou use **Enviar no WhatsApp**).
 3. A criança abre o link no navegador. Quando ela entrar, aparece **Criança conectada ✓**.
-4. Escolha o jogo: ele aparece na página da criança, sozinho, centralizado e ocupando a tela, com a faixa de quem é a vez (como na sala da Mentez). Trava, opções, ficha e registro ficam só na sua tela.
+4. Escolha o jogo: ele aparece na página da criança, sozinho e centralizado, com a faixa de quem é a vez (como na sala da Mentez). Trava, opções, ficha e registro ficam só na sua tela.
 
 Dicas:
 - No computador, a criança deixa a chamada numa janela e o jogo em outra.
@@ -75,7 +75,7 @@ Dicas:
 1. Abra [Jogos](/jogos) → **Consultório**.
 2. Escolha o paciente no alto (as sessões de hoje aparecem primeiro).
 3. Escolha o jogo. Nos jogos em dupla, cada um joga na sua vez na mesma tela.
-4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet: ele fica centralizado e ampliado, com a faixa de quem é a vez. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
+4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet: ele fica centralizado, com a faixa de quem é a vez. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
 
 Da tela da sessão do paciente, o link **Abrir os Jogos** já abre com o paciente e a sessão escolhidos.
 

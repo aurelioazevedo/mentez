@@ -4041,10 +4041,9 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 @media (prefers-reduced-motion: reduce) { .bq-turnbar.me:not(.both) { animation: none; } }
 /* modo ajustado: o jogo ocupa e centraliza a área disponível (o zoom é calculado no script) */
 .bq-fitmode > .bq { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.bq-fitmode .bq-body { flex: 1; min-height: 0; display: block; position: relative; overflow: hidden; }
-.bq-fitmode .bq-fit { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: grid; gap: 10px; justify-items: center; }
-.bq-fitmode .bq-body.bq-fluid { display: flex; align-items: center; justify-content: center; container-type: size; }
-.bq-fitmode .bq-fluid .bq-fit { position: static; width: 100%; }
+.bq-fitmode .bq-body { flex: 1; min-height: 0; display: flex; overflow: auto; }
+.bq-fitmode .bq-fit { margin: auto; flex: none; width: 100%; }
+.bq-fitmode .bq-body.bq-fluid { container-type: size; }
 .bq-fitmode .bq-fluid .bq-canvas { width: min(100cqw, (100cqh - 170px) * 1000 / 680); max-width: none; }
 .bq-fitmode .bq-fluid .bq-mascot { margin-top: 0; }
 .bq-fit { display: grid; gap: 10px; justify-items: center; width: 100%; }
@@ -4065,8 +4064,6 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .bq-page:fullscreen.bq-fitmode, .bq-page.bq-fitmode:-webkit-full-screen { display: flex; flex-direction: column; overflow: hidden; }
 @media (max-width: 760px) { .tele[data-playing="on"] .tele-stage { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; } .tele[data-playing="on"] .tele-remote, .tele[data-playing="on"] .tele-local { aspect-ratio: 16 / 9; } }
 .bq-fitmode .bq-toast { top: auto; bottom: 18px; }
-.bq-fitmode .bq-fit { max-width: none; }
-.bq-fitmode .bq-body.bq-scroll { overflow-y: auto; }
 /* celular: cabeçalho do jogo numa linha só (rola de lado) e faixa da vez compacta */
 @media (max-width: 640px), (max-height: 560px) {
   .tele-play { padding: 8px; }
@@ -4078,7 +4075,6 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
   .tele-play .bq-turnbar { padding: 6px 12px; margin-bottom: 6px; border-width: 2px; flex-wrap: nowrap; }
   .tele-play .bq-turnbar > span { font-size: 18px; } .tele-play .bq-turnbar b { font-size: 16px; } .tele-play .bq-turnbar small { font-size: 12px; }
 }
-.bq-fitmode .bq-body.bq-scroll::after { content: ""; display: block; height: var(--fit-h, 0); }
 /* celular com jogo aberto: vídeos menores e sem a linha do link, para sobrar espaço para o jogo */
 @media (max-width: 760px) {
   .tele[data-playing="on"] .tele-remote, .tele[data-playing="on"] .tele-local { aspect-ratio: auto; height: min(18vh, 130px); }
