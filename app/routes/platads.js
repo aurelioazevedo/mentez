@@ -105,6 +105,7 @@ export function mount(handle, { layout, need, log }) {
         ${rec.map((r) => html`<tr><td>${brDateTime(r.conv_at)}</td><td>${defs[r.kind]?.label || r.kind}</td><td>${r.campaign || '—'}</td><td class="num">${Number(r.value) ? money(r.value) : '—'}</td><td>${chip(PA.CSTATUS[r.status] || ['agendada', r.status])}${r.error ? html`<br><small class="muted">${r.error}</small>` : ''}</td></tr>`)}</tbody></table></div></details>` : ''}
       <details class="pads-rec"><summary>Endereços para usar nos anúncios</summary><ul class="pads-dest">${DEST[b].map(([l, u]) => html`<li><b>${l}:</b> <code>${u}</code></li>`)}</ul>
         <p class="muted small">Qualquer página do site ou do portal funciona: o identificador do clique é guardado ao chegar.</p></details>
+      ${convOk ? html`<p><a class="btn" href="/anuncios/${b}/campanhas">Campanhas de ${name}</a></p>` : ''}
       <div class="actions"><form method="post" action="/anuncios/${b}/enviar" class="inline"><button class="btn ghost">Enviar conversões agora</button></form>
         <form method="post" action="/anuncios/${b}/trocar" class="inline"><button class="btn ghost">Trocar conta de anúncio</button></form>
         <form method="post" action="/anuncios/${b}/desconectar" class="inline"><button class="btn ghost danger-text" data-confirm="Desconectar ${name}? As conversões ficam guardadas e são enviadas quando reconectar (até 90 dias do clique).">Desconectar</button></form></div>
@@ -153,4 +154,133 @@ export function mount(handle, { layout, need, log }) {
     await GAA.asPlatform(b, () => GAA.disconnect()).catch(() => {});
     await log(req, 'anuncios-desconectar', null, b); back(res, `${PA.BRANDS[b]} desconectada.`);
   });
+
+  // ---------- Etapa 2: campanhas ----------
+  const pre = (b) => async (req, res, next) => {
+    if (!PA.BRANDS[b]) return res.redirect('/anuncios');
+    const c = await PA.configOf(b).catch(() => ({}));
+    if (!GAA.connected(c) || !c.customerId) return back(res, `Conecte a conta de anúncio de ${PA.BRANDS[b]} primeiro.`, false);
+    req.adsCfg = c; next();
+  };
+  const withBrand = (fn) => async (req, res) => { const b = req.params.b; if (!PA.BRANDS[b]) return res.redirect('/anuncios'); return pre(b)(req, res, () => fn(req, res, b)); };
+  const BRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const nf = (v) => Number(v || 0).toLocaleString('pt-BR');
+  const crumbs = (b, t) => html`<p class="eyebrow"><a href="/anuncios">Anúncios no Google</a> · <a href="/anuncios/${b}/campanhas">${PA.BRANDS[b]}</a></p><h1>${t}</h1>`;
+  const cBack = (res, b, msg, ok = true) => res.redirect(`/anuncios/${b}/campanhas?${ok ? 'ok' : 'erro'}=${encodeURIComponent(msg)}`);
+
+  handle.get('/anuncios/:b/campanhas', need, withBrand(async (req, res, b) => {
+    const days = [7, 30, 90].includes(Number(req.query.d)) ? Number(req.query.d) : 30;
+    let camps = []; let err = '';
+    try { camps = await GAA.asPlatform(b, () => GAA.campaigns(days)); } catch (e) { err = e.message; }
+    const st = await PA.stats(b, days);
+    const tot = camps.reduce((o, x) => ({ cost: o.cost + x.cost, clicks: o.clicks + x.clicks, impr: o.impr + x.impressions, conv: o.conv + x.conversions }), { cost: 0, clicks: 0, impr: 0, conv: 0 });
+    const prim = Object.entries(PA.CONVS[b]).filter(([, d]) => d.primary).reduce((n, [k]) => n + (st[k]?.enviada || 0) + (st[k]?.pendente || 0), 0);
+    const flash = req.query.ok ? html`<p class="flash ok">${str(req.query.ok, 300)}</p>` : req.query.erro ? html`<p class="flash err">${str(req.query.erro, 400)}</p>` : '';
+    send(res, layout(req, `Campanhas · ${PA.BRANDS[b]}`, html`<header class="ph"><div>${crumbs(b, `Campanhas · ${PA.BRANDS[b]}`)}
+        <p class="muted">Conta ${req.adsCfg.customerName || ''} ${GAA.fmtId(req.adsCfg.customerId)}${req.adsCfg.test ? ' · conta de teste' : ''}. Campanhas novas nascem pausadas: revise e ative quando quiser começar a gastar.</p></div>
+        <div class="ph-actions"><a class="btn" href="/anuncios/${b}/nova">Nova campanha</a></div></header>
+      ${flash}${err ? html`<p class="flash err">${err}</p>` : ''}
+      <nav class="tabs">${[7, 30, 90].map((d) => html`<a href="?d=${d}" class="${d === days ? 'on' : ''}">${d} dias</a>`)}</nav>
+      <section class="af-tiles"><div class="af-tile"><small>Investimento</small><b>${BRL(tot.cost)}</b><span>${days} dias</span></div>
+        <div class="af-tile"><small>Cliques</small><b>${nf(tot.clicks)}</b><span>${nf(tot.impr)} impressões</span></div>
+        <div class="af-tile"><small>Custo por clique</small><b>${tot.clicks ? BRL(tot.cost / tot.clicks) : '—'}</b><span>média</span></div>
+        <div class="af-tile hi"><small>Conversões (Google)</small><b>${nf(Math.round(tot.conv * 10) / 10)}</b><span>${prim} registradas pelo sistema</span></div></section>
+      <section class="card flush">${camps.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Orçamento/dia</th><th class="num">Impressões</th><th class="num">Cliques</th><th class="num">Custo</th><th class="num">Conversões</th><th class="num">Custo/conv.</th><th></th></tr></thead><tbody>
+        ${camps.map((x) => html`<tr><td class="pads-name"><b>${x.name}</b>${x.type && x.type !== 'SEARCH' ? html` <small class="muted">· ${x.type.toLowerCase()}</small>` : ''}</td>
+          <td><span class="badge b-${x.status === 'ENABLED' ? 'realizada' : 'cancelada'}">${GAA.STATUS[x.status] || x.status}</span></td>
+          <td class="num"><form method="post" action="/anuncios/${b}/campanhas/${x.id}/orcamento" class="inline pads-bud"><input name="daily" inputmode="decimal" value="${String(x.budget.toFixed(2)).replace('.', ',')}" aria-label="Orçamento diário de ${x.name}"><button class="chip" data-confirm="Mudar o orçamento diário de “${x.name}”?">OK</button></form></td>
+          <td class="num">${nf(x.impressions)}</td><td class="num">${nf(x.clicks)}</td><td class="num">${BRL(x.cost)}</td><td class="num">${nf(Math.round(x.conversions * 10) / 10)}</td><td class="num">${x.conversions ? BRL(x.cost / x.conversions) : '—'}</td>
+          <td class="pads-act"><a class="btn ghost btn-sm" href="/anuncios/${b}/campanhas/${x.id}">Editar</a>
+            <form method="post" action="/anuncios/${b}/campanhas/${x.id}/situacao" class="inline"><input type="hidden" name="status" value="${x.status === 'ENABLED' ? 'PAUSED' : 'ENABLED'}"><button class="btn btn-sm ${x.status === 'ENABLED' ? 'ghost' : ''}" data-confirm="${x.status === 'ENABLED' ? `Pausar “${x.name}”? Os anúncios param de aparecer.` : `Ativar “${x.name}”? Os anúncios passam a aparecer e a gastar até ${BRL(x.budget)} por dia.`}">${x.status === 'ENABLED' ? 'Pausar' : 'Ativar'}</button></form></td></tr>`)}
+        </tbody></table></div>` : html`<p class="pad muted">${err ? '' : 'Nenhuma campanha ainda. Clique em “Nova campanha”.'}</p>`}</section>`));
+  }));
+
+  // formulário (nova e editar). v = valores atuais; gen = resultado da IA
+  async function campForm(req, res, b, { id = null, v = {}, gen = null, err = '' } = {}) {
+    const aud = PA.AUDIENCES[b][v.aud] ? v.aud : Object.keys(PA.AUDIENCES[b])[0]; const A = PA.AUDIENCES[b][aud];
+    const lines = (x) => (Array.isArray(x) ? x : String(x || '').split(/\n/)).map((t) => String(t).trim()).filter(Boolean).join('\n');
+    const val = { name: v.name || A.name, daily: v.daily || '30', finalUrl: v.finalUrl || A.url, path1: v.path1 || '', path2: v.path2 || '', bidding: v.bidding || 'cliques',
+      keywords: gen ? gen.keywords : v.keywords, negatives: gen ? gen.negatives : v.negatives, headlines: gen ? gen.headlines : v.headlines, descriptions: gen ? gen.descriptions : v.descriptions };
+    let geo = v.geoList; if (!geo) { try { geo = JSON.parse(v.geoJson || 'null'); } catch { geo = null; } }
+    if (!geo || !geo.length) geo = [PA.BRASIL];
+    const dest = DEST[b]; const act = id ? `/anuncios/${b}/campanhas/${id}` : `/anuncios/${b}/nova`;
+    send(res, layout(req, id ? 'Editar campanha' : 'Nova campanha', html`<header class="ph"><div>${crumbs(b, id ? 'Editar campanha' : 'Nova campanha')}
+        <p class="muted">${id ? 'Ao salvar, só o que mudou é enviado ao Google, de uma vez. Anúncio alterado volta para a revisão do Google (até 1 dia útil).' : 'A campanha é criada pausada, com 1 grupo de anúncios, palavras-chave em correspondência de frase e 1 anúncio responsivo.'}</p></div></header>
+      ${err ? html`<p class="flash err">${err}</p>` : ''}
+      <form method="post" action="${act}" class="card form-grid pads-form">
+        ${!id ? html`<div class="span2 pads-aud" role="radiogroup" aria-label="Público"><b class="pads-aud-t">Público</b>${Object.entries(PA.AUDIENCES[b]).map(([k, a]) => html`<label class="check"><input type="radio" name="aud" value="${k}" ${k === aud ? raw('checked') : ''}> <span>${a.label}</span></label>`)}
+          <button class="btn ghost btn-sm" formaction="/anuncios/${b}/nova/publico" formnovalidate>Aplicar público</button></div>` : html`<input type="hidden" name="aud" value="${aud}">`}
+        <label class="fld span2"><span>Nome da campanha</span><input name="name" required maxlength="120" value="${val.name}"></label>
+        <label class="fld"><span>Orçamento diário (R$)</span><input name="daily" required inputmode="decimal" value="${String(val.daily).replace('.', ',')}"></label>
+        <label class="fld"><span>Lance</span><select name="bidding"><option value="cliques" ${val.bidding !== 'conversoes' ? raw('selected') : ''}>Maximizar cliques (para começar)</option><option value="conversoes" ${val.bidding === 'conversoes' ? raw('selected') : ''}>Maximizar conversões (com histórico)</option></select></label>
+        <label class="fld span2"><span>Página de destino</span><input name="finalUrl" required type="url" value="${val.finalUrl}" list="pads-dest-${b}"><datalist id="pads-dest-${b}">${dest.map(([l, u]) => html`<option value="${u}">${l}</option>`)}</datalist><small class="muted">Só endereços de ${b === 'mentez' ? 'mentez.com.br' : 'bemestarmental.com.br'}.</small></label>
+        <div class="fld span2 gads-geo" data-gads-geo data-geo-url="/anuncios/${b}/locais" data-geo-init="${JSON.stringify(geo)}"><span>Onde anunciar</span><input type="search" placeholder="Digite um estado ou cidade e escolha (ou mantenha Brasil)" data-geo-q autocomplete="off" aria-label="Buscar cidade ou região"><ul class="gads-geo-list" data-geo-list></ul><div class="gads-geo-sel" data-geo-sel></div><textarea name="geo" hidden data-geo-val></textarea><input type="hidden" name="geoJson" value="${JSON.stringify(geo)}" data-geo-json></div>
+        <section class="span2 pads-ai"><b>Assistente de IA</b> <span class="muted small">Gera palavras-chave, negativas, 15 títulos e 4 descrições para o público e a página escolhidos. Você revisa antes de criar.</span>
+          <label class="fld"><span>Observações para a IA <small class="muted">(opcional)</small></span><input name="extra" maxlength="400" value="${v.extra || ''}" placeholder="Ex.: destacar o Zelo no WhatsApp; foco em clínicas com vários profissionais"></label>
+          <button class="btn ghost" formaction="/anuncios/${b}/ia${id ? `?id=${id}` : ''}" formnovalidate>${gen || val.headlines ? 'Gerar de novo com IA' : 'Gerar textos com IA'}</button>
+          ${gen?.tips?.length ? html`<ul class="small muted">${gen.tips.map((t) => html`<li>${t}</li>`)}</ul>` : ''}</section>
+        <label class="fld"><span>Palavras-chave <small class="muted">(uma por linha)</small></span><textarea name="keywords" rows="10" required>${lines(val.keywords)}</textarea></label>
+        <label class="fld"><span>Palavras negativas <small class="muted">(uma por linha)</small></span><textarea name="negatives" rows="10">${lines(val.negatives)}</textarea></label>
+        <label class="fld"><span>Títulos <small class="muted">(3 a 15, até 30 caracteres)</small></span><textarea name="headlines" rows="12" required data-max="30">${lines(val.headlines)}</textarea></label>
+        <label class="fld"><span>Descrições <small class="muted">(2 a 4, até 90 caracteres)</small></span><textarea name="descriptions" rows="12" required data-max="90">${lines(val.descriptions)}</textarea></label>
+        <label class="fld"><span>Caminho exibido 1 <small class="muted">(opcional)</small></span><input name="path1" maxlength="15" value="${val.path1}"></label>
+        <label class="fld"><span>Caminho exibido 2 <small class="muted">(opcional)</small></span><input name="path2" maxlength="15" value="${val.path2}"></label>
+        <div class="actions span2"><button class="btn">${id ? 'Salvar no Google Ads' : 'Criar campanha (pausada)'}</button><a class="btn ghost" href="/anuncios/${b}/campanhas">Cancelar</a></div>
+      </form>`));
+  }
+  const geoOf = (body) => { try { const j = JSON.parse(body.geoJson || '[]'); const ids = String(body.geo || '').split(/\n/).map((x) => x.trim()).filter(Boolean); return ids.length ? ids.map((x) => j.find((g) => String(g.id) === x) || { id: x, name: `Local ${x}` }) : j; } catch { return null; } };
+  const checkUrl = (b, u) => { if (!PA.okUrl(b, u)) throw new Error(`A página de destino precisa ser de ${b === 'mentez' ? 'mentez.com.br' : 'bemestarmental.com.br'}.`); };
+
+  handle.get('/anuncios/:b/nova', need, withBrand((req, res, b) => campForm(req, res, b, { v: { aud: req.query.aud } })));
+  handle.post('/anuncios/:b/nova/publico', need, withBrand((req, res, b) => { const a = PA.AUDIENCES[b][req.body.aud]; return campForm(req, res, b, { v: { ...req.body, aud: req.body.aud, name: a?.name, finalUrl: a?.url, geoList: geoOf(req.body) } }); }));
+  handle.post('/anuncios/:b/ia', need, withBrand(async (req, res, b) => {
+    const id = /^\d+$/.test(String(req.query.id || '')) ? req.query.id : null;
+    const v = { ...req.body, geoList: geoOf(req.body) };
+    const g = await PA.generateAds(b, req.body.aud, { finalUrl: req.body.finalUrl, extra: req.body.extra }).catch((e) => ({ ok: false, error: e.message }));
+    return campForm(req, res, b, { id, v, gen: g.ok ? g : null, err: g.ok ? '' : g.error });
+  }));
+  handle.post('/anuncios/:b/nova', need, withBrand(async (req, res, b) => {
+    try {
+      checkUrl(b, req.body.finalUrl);
+      const o = await GAA.asPlatform(b, () => GAA.createCampaign(req.body));
+      await log(req, 'anuncios-campanha-criar', null, `${b} · ${o.id} ${o.name}`);
+      cBack(res, b, `Campanha “${o.name}” criada pausada. Revise e clique em Ativar quando quiser começar.`);
+    } catch (e) { campForm(req, res, b, { v: { ...req.body, geoList: geoOf(req.body) }, err: e.message }); }
+  }));
+  handle.get('/anuncios/:b/campanhas/:id', need, withBrand(async (req, res, b) => {
+    try {
+      const c = await GAA.asPlatform(b, () => GAA.campaignDetail(req.params.id));
+      if (!c.editable) return cBack(res, b, `“${c.name}” tem ${c.groups} grupos e ${c.ads} anúncios: edite pelo Google Ads.`, false);
+      const aud = Object.entries(PA.AUDIENCES[b]).find(([, a]) => c.name.startsWith(a.name))?.[0];
+      return campForm(req, res, b, { id: c.id, v: { aud, name: c.name, daily: c.daily.toFixed(2), finalUrl: c.finalUrl, path1: c.path1, path2: c.path2, bidding: /CONVERSION/.test(c.bidding) ? 'conversoes' : 'cliques',
+        keywords: c.keywords.map((k) => k.text), negatives: c.negatives.map((k) => k.text), headlines: c.headlines, descriptions: c.descriptions, geoList: c.geo.map((g) => ({ id: g.geo, name: g.name })) } });
+    } catch (e) { cBack(res, b, e.message, false); }
+  }));
+  handle.post('/anuncios/:b/campanhas/:id', need, withBrand(async (req, res, b) => {
+    try {
+      checkUrl(b, req.body.finalUrl);
+      const o = await GAA.asPlatform(b, () => GAA.updateCampaign(req.params.id, req.body));
+      await log(req, 'anuncios-campanha-editar', null, `${b} · ${o.id} ${o.name}`);
+      cBack(res, b, o.changes ? `Campanha “${o.name}” atualizada no Google Ads.` : 'Nada mudou na campanha.');
+    } catch (e) { campForm(req, res, b, { id: req.params.id, v: { ...req.body, geoList: geoOf(req.body) }, err: e.message }); }
+  }));
+  handle.post('/anuncios/:b/campanhas/:id/situacao', need, withBrand(async (req, res, b) => {
+    try {
+      const s = req.body.status === 'ENABLED' ? 'ENABLED' : 'PAUSED';
+      await GAA.asPlatform(b, () => GAA.setStatus(req.params.id, s));
+      await log(req, 'anuncios-campanha-situacao', null, `${b} · ${req.params.id} ${s}`);
+      cBack(res, b, s === 'ENABLED' ? 'Campanha ativada.' : 'Campanha pausada.');
+    } catch (e) { cBack(res, b, e.message, false); }
+  }));
+  handle.post('/anuncios/:b/campanhas/:id/orcamento', need, withBrand(async (req, res, b) => {
+    try {
+      await GAA.asPlatform(b, () => GAA.setBudget(req.params.id, req.body.daily));
+      await log(req, 'anuncios-campanha-orcamento', null, `${b} · ${req.params.id} ${str(req.body.daily, 20)}`);
+      cBack(res, b, 'Orçamento atualizado.');
+    } catch (e) { cBack(res, b, e.message, false); }
+  }));
+  handle.get('/anuncios/:b/locais', need, withBrand(async (req, res, b) => {
+    try { res.json({ ok: true, items: await GAA.asPlatform(b, () => GAA.geoSuggest(req.query.q)) }); } catch (e) { res.json({ ok: false, error: e.message }); }
+  }));
+
 }

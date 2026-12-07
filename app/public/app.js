@@ -2032,11 +2032,12 @@ document.querySelectorAll('[data-gads-ai]').forEach((box) => {
 document.querySelectorAll('[data-gads-geo]').forEach((box) => {
   const qi = box.querySelector('[data-geo-q]'); const list = box.querySelector('[data-geo-list]'); const sel = box.querySelector('[data-geo-sel]'); const val = box.querySelector('[data-geo-val]');
   const chosen = new Map(); let timer;
-  const sync = () => { val.value = [...chosen.keys()].join('\n'); sel.textContent = ''; chosen.forEach((name, id) => { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip on'; c.textContent = `${name} ✕`; c.title = 'Remover'; c.addEventListener('click', () => { chosen.delete(id); sync(); }); sel.append(c); }); };
+  const js = box.querySelector('[data-geo-json]');
+  const sync = () => { val.value = [...chosen.keys()].join('\n'); if (js) js.value = JSON.stringify([...chosen].map(([id, name]) => ({ id, name }))); sel.textContent = ''; chosen.forEach((name, id) => { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip on'; c.textContent = `${name} ✕`; c.title = 'Remover'; c.addEventListener('click', () => { chosen.delete(id); sync(); }); sel.append(c); }); };
   qi.addEventListener('input', () => {
     clearTimeout(timer); const t = qi.value.trim(); if (t.length < 2) { list.textContent = ''; return; }
     timer = setTimeout(async () => {
-      const r = await fetch(`/marketing/google-ads/locais?q=${encodeURIComponent(t)}`, { credentials: 'same-origin' }).then((x) => x.json()).catch(() => ({ ok: false, error: 'sem conexão' }));
+      const r = await fetch(`${box.dataset.geoUrl || '/marketing/google-ads/locais'}?q=${encodeURIComponent(t)}`, { credentials: 'same-origin' }).then((x) => x.json()).catch(() => ({ ok: false, error: 'sem conexão' }));
       list.textContent = '';
       if (!r.ok) { const li = document.createElement('li'); li.className = 'err-txt'; li.textContent = r.error; list.append(li); return; }
       r.items.forEach((g) => { const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button'; b.textContent = g.name; b.addEventListener('click', () => { chosen.set(g.id, g.name.split(',').slice(0, 2).join(',')); sync(); list.textContent = ''; qi.value = ''; qi.focus(); }); li.append(b); list.append(li); });

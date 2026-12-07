@@ -205,6 +205,11 @@ export async function chooseAccount(id) {
 }
 
 // ---------- campanhas ----------
+// nome da campanha para os relatórios de origem (o sufixo dos anúncios manda só o número da campanha)
+async function nameCampaign(id, name) {
+  if (!brandOf()) return Gads.nameCampaign(id, name);
+  const c = await config(); await saveConfig({ names: { ...(c.names || {}), [String(id)]: String(name).slice(0, 120) } });
+}
 const micros = (v) => Math.round(Number(v || 0) / 1e4) / 100; // micros → reais
 export const STATUS = { ENABLED: 'Ativa', PAUSED: 'Pausada', REMOVED: 'Removida' };
 export async function campaigns(days = 30) {
@@ -252,7 +257,9 @@ export function validateCampaign(b) {
   const negatives = lines(b.negatives, 80, 50).map((k) => k.replace(/[[\]"+-]/g, '').toLowerCase()).filter(Boolean);
   const over = [...headlines.filter((h) => [...h].length > 30).map((h) => `título “${h}” passa de 30 caracteres`), ...descriptions.filter((h) => [...h].length > 90).map((h) => `descrição “${h}” passa de 90 caracteres`)];
   if (over.length) throw new Error(`Ajuste antes de criar: ${over.slice(0, 3).join('; ')}.`);
-  const risky = [...headlines, ...descriptions].map((t) => [t, Gads.adRisks(t)]).filter(([, r]) => r.length);
+  // normas: clínica = CFP + saúde do Google; Mentez (software) = nenhuma regra de saúde; Bem-Estar Mental = só promessa de cura e condição de saúde de quem lê
+  const risksOf = (t) => { const r = Gads.adRisks(t); const b = brandOf(); return b === 'mentez' ? [] : b === 'bem' ? r.filter((l) => /cura|condição de saúde/.test(l)) : r; };
+  const risky = [...headlines, ...descriptions].map((t) => [t, risksOf(t)]).filter(([, r]) => r.length);
   if (risky.length) throw new Error(`Texto fora das normas: “${risky[0][0]}” (${risky[0][1].join(', ')}). Ajuste e tente de novo.`);
   if (headlines.length < 3) throw new Error('São necessários pelo menos 3 títulos.');
   if (descriptions.length < 2) throw new Error('São necessárias pelo menos 2 descrições.');
@@ -296,7 +303,7 @@ export async function createCampaign(b) {
   const res = (d.mutateOperationResponses || []).find((x) => x.campaignResult)?.campaignResult?.resourceName || '';
   const id = res.split('/').pop();
   // o número da campanha ganha nome nos relatórios de origem (Etapa 1)
-  if (id) await Gads.nameCampaign(id, v.name).catch(() => {});
+  if (id) await nameCampaign(id, v.name).catch(() => {});
   return { id, name: v.name };
 }
 
@@ -394,7 +401,7 @@ export async function updateCampaign(id, b) {
     catch (e) { if (i >= 5 || !exempt(ops, e.errs)) throw e; }
   }
   if (Math.round(v.daily / 1e4) !== Math.round(cur.daily * 100)) await setBudget(cur.id, v.daily / 1e6);
-  if (v.name !== cur.name) await Gads.nameCampaign(cur.id, v.name).catch(() => {});
+  if (v.name !== cur.name) await nameCampaign(cur.id, v.name).catch(() => {});
   return { id: cur.id, name: v.name, changes: ops.length + (Math.round(v.daily / 1e4) !== Math.round(cur.daily * 100) ? 1 : 0) };
 }
 

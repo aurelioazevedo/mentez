@@ -360,7 +360,7 @@ export async function aiWrite(k, system, user0, opts = {}) {
   return r;
 }
 async function aiWriteOne(k, system, user0, { effort = 'medium' } = {}) {
-  const who = k.owner === 'profissional' ? ' (sua chave)' : ' (chave da clínica)';
+  const who = k.owner === 'profissional' ? ' (sua chave)' : k.owner === 'plataforma' ? ' (chave da plataforma)' : ' (chave da clínica)';
   if (k.provider === 'anthropic') {
     const model = Agent.MODELS[k.model] ? k.model : AI_DEFAULTS.model;
     const client = new Anthropic({ apiKey: k.key, maxRetries: 2, timeout: 300e3 });

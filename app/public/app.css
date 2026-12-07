@@ -4140,3 +4140,9 @@ form.inline input { min-width: 0; width: 180px; padding: 6px 8px; }
 .pads-rec summary { cursor: pointer; font-weight: 600; } .pads-card .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pads-grid > *, .pads-card > * { min-width: 0; }
 .pads-how code { word-break: break-all; } .pads-card .tbl-wrap { overflow-x: auto; }
+.pads-bud { display: inline-flex; flex-wrap: nowrap; gap: 4px; align-items: center; } .tbl .pads-bud input, .pads-bud input[name=daily] { width: 84px; min-width: 0; text-align: right; padding: 4px 6px; }
+.pads-act { white-space: nowrap; } .pads-act form { display: inline; } .pads-act .btn { margin-left: 4px; }
+.pads-aud { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: flex-start; } .pads-aud label.check { display: inline-flex; gap: 6px; align-items: center; margin: 0; width: auto; justify-content: flex-start; } .pads-aud .btn { flex: none; } .pads-aud legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.pads-ai { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--soft, rgba(0,0,0,.03)); } .pads-ai .btn { justify-self: start; }
+.pads-form textarea { font-family: inherit; } .pads-form > * { min-width: 0; }
+.pads-aud-t { flex-basis: 100%; font-weight: 600; font-size: 13px; } .tbl form.pads-bud { display: inline-flex; } .tbl td.pads-name { min-width: 200px; }

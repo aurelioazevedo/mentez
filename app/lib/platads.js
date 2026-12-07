@@ -72,7 +72,7 @@ export const pick = (fresh, old) => (fresh && (hasClick(fresh) || !old) ? fresh 
 async function enqueue(brand, kind, ref, src, { value = 0, payRef = null } = {}) {
   if (!hasClick(src) || !CONVS[brand]?.[kind]) return false;
   const r = await T.pq('INSERT IGNORE INTO plat_ads_conv (brand, kind, ref, gclid, gbraid, wbraid, campaign, value, pay_ref, conv_at) VALUES (?,?,?,?,?,?,?,?,?,NOW())',
-    [brand, kind, String(ref).slice(0, 80), src.gclid || null, src.gbraid || null, src.wbraid || null, okTxt(src.campaign) || null, Math.max(0, Number(value) || 0), payRef ? String(payRef).slice(0, 60) : null]);
+    [brand, kind, String(ref).slice(0, 80), src.gclid || null, src.gbraid || null, src.wbraid || null, okTxt(((await configOf(brand).catch(() => ({}))).names || {})[src.campaign] || src.campaign) || null, Math.max(0, Number(value) || 0), payRef ? String(payRef).slice(0, 60) : null]);
   return !!r?.affectedRows;
 }
 // Mentez: cadastro no teste grátis
@@ -191,12 +191,68 @@ export async function originSummary(brand, days = 30) {
   const rows = brand === 'mentez'
     ? await T.pq('SELECT ad_src, billing_status st FROM tenants WHERE ad_src IS NOT NULL AND created_at >= NOW() - INTERVAL ? DAY', [days])
     : await T.pq('SELECT ad_src, tier st FROM dir_profiles WHERE ad_src IS NOT NULL AND created_at >= NOW() - INTERVAL ? DAY', [days]).catch(() => []);
-  const m = new Map();
+  const m = new Map(); const names = (await configOf(brand).catch(() => ({}))).names || {};
   for (const r of rows) {
-    const s = parseSrc(r.ad_src) || {}; const k = `${s.source || (hasClick(s) ? 'google' : '—')} · ${s.campaign || (hasClick(s) ? 'anúncio (sem UTM)' : '—')}`;
+    const s = parseSrc(r.ad_src) || {}; const cmp = s.campaign ? names[s.campaign] || s.campaign : ''; const k = `${s.source || (hasClick(s) ? 'google' : '—')} · ${cmp || (hasClick(s) ? 'anúncio (sem UTM)' : '—')}`;
     const x = m.get(k) || { label: k, n: 0, paid: 0, click: 0 }; x.n++; if (hasClick(s)) x.click++;
     if (brand === 'mentez' ? r.st === 'ativa' : r.st && r.st !== 'gratis') x.paid++;
     m.set(k, x);
   }
   return [...m.values()].sort((a, b) => b.n - a.n);
+}
+
+// ---------- Etapa 2: campanhas de pesquisa (públicos, destinos e textos com IA) ----------
+// Públicos de cada marca: página de destino sugerida e o que a IA precisa saber para escrever
+export const AUDIENCES = {
+  mentez: {
+    sistema: { label: 'Psicólogos e clínicas (sistema)', url: 'https://mentez.com.br/', name: 'Mentez · Sistema para psicólogos',
+      brief: 'Mentez, sistema de gestão para psicólogos e clínicas de psicologia no Brasil: agenda com lembretes e confirmação pelo WhatsApp, Zelo (atendente com IA no WhatsApp que marca, remarca e confirma sessões), prontuário eletrônico criptografado no padrão do CFP, documentos e escalas, teleconsulta, financeiro com cobrança por Pix e NFS-e, convênios, site e marketing. Teste grátis de {dias} dias sem cartão. Planos a partir de R$ {preco}/mês. Público: psicólogos autônomos e clínicas procurando software, sistema, agenda ou prontuário eletrônico.' },
+    marca: { label: 'Marca Mentez (quem já procura pelo nome)', url: 'https://mentez.com.br/', name: 'Mentez · Marca',
+      brief: 'Campanha de marca: pessoas que pesquisam "Mentez", "sistema Mentez", "Mentez login", "Mentez psicologia". Proteja o nome e leve ao site oficial. Teste grátis de {dias} dias.' },
+  },
+  bem: {
+    pacientes: { label: 'Pacientes procurando psicólogo', url: 'https://bemestarmental.com.br/psicologos', name: 'Bem-Estar · Pacientes',
+      brief: 'Bem-Estar Mental, portal para encontrar psicólogas e psicólogos com CRP conferido: busca por tema (ansiedade, depressão, relacionamentos, luto, TDAH…), cidade ou atendimento on-line, perfis com abordagem e valores, contato pelo WhatsApp e agendamento direto com o profissional. Público: pessoas procurando psicólogo ou terapia. Política de saúde do Google: não afirme nem insinue a condição de saúde de quem lê, não prometa cura ou resultado.' },
+    profissionais: { label: 'Psicólogos (perfil no portal)', url: 'https://bemestarmental.com.br/para-profissionais', name: 'Bem-Estar · Profissionais',
+      brief: 'Bem-Estar Mental para profissionais: psicólogas e psicólogos criam perfil grátis no portal para serem encontrados por pacientes (busca por tema, cidade e on-line), recebem contatos pelo WhatsApp e podem assinar destaque (Bronze, Prata, Ouro) para aparecer primeiro. CRP conferido pela equipe. Público: psicólogos que querem mais pacientes ou divulgar o consultório.' },
+    marca: { label: 'Marca Bem-Estar Mental', url: 'https://bemestarmental.com.br/', name: 'Bem-Estar · Marca',
+      brief: 'Campanha de marca: pessoas que pesquisam "Bem-Estar Mental", "bemestarmental", "portal bem estar mental psicólogos". Leve ao portal oficial.' },
+  },
+};
+// Destinos permitidos de cada marca (não deixa anunciar fora dos nossos endereços)
+export const okUrl = (brand, url) => { try { const h = new URL(url).hostname; return brand === 'mentez' ? /(^|\.)mentez\.com\.br$/.test(h) : /(^|\.)bemestarmental\.com\.br$/.test(h); } catch { return false; } };
+export const BRASIL = { id: '2076', name: 'Brasil' };
+
+const AD_SYS = `Você é especialista em Google Ads (Rede de Pesquisa) no Brasil. Monte o material de UMA campanha de pesquisa com anúncio responsivo.
+Regras: português do Brasil; títulos com NO MÁXIMO 30 caracteres e descrições com NO MÁXIMO 90 (contando espaços); sem superlativos não comprováveis ("melhor", "nº 1", "líder"); sem promessa de cura ou resultado de saúde; não afirme a condição de saúde de quem lê ("Você tem ansiedade?" é proibido); use chamadas para ação claras.
+Responda SOMENTE com JSON válido, neste formato:
+{"keywords":["…"],"negatives":["…"],"headlines":["…"],"descriptions":["…"],"tips":["…"]}
+- keywords: 12 a 20 palavras-chave de intenção de busca, sem colchetes (para campanha de marca: 5 a 10 variações do nome).
+- negatives: 8 a 15 palavras negativas (ex.: vagas, emprego, curso, faculdade, salário, pdf, concurso, crack, download).
+- headlines: exatamente 15 títulos. descriptions: exatamente 4 descrições.
+- tips: 3 dicas curtas (orçamento inicial, lance, o que acompanhar).`;
+export async function generateAds(brand, aud, { finalUrl = '', extra = '' } = {}) {
+  const a = AUDIENCES[brand]?.[aud]; if (!a) return { ok: false, error: 'Escolha o público da campanha.' };
+  const Blog = await import('./bemblog.js'); const D = await import('./psydocs.js'); const Gads = await import('./gads.js'); const Billing = await import('./billing.js');
+  const c = await Blog.config();
+  if (!c.key) return { ok: false, error: 'Falta a chave de IA da plataforma: cadastre em Bem-Estar Mental → Blog → Configurações (a mesma chave é usada aqui).' };
+  const info = await Billing.publicInfo().catch(() => ({ plans: [], trialDays: 14 }));
+  const price = info.plans.length ? Math.min(...info.plans.map((p) => Number(p.price))) : '';
+  const brief = a.brief.replace('{dias}', info.trialDays || 14).replace('{preco}', String(price).replace('.', ','));
+  const user = `Marca: ${BRANDS[brand]}\nPúblico: ${a.label}\nSobre o produto: ${brief}\nPágina de destino: ${finalUrl || a.url}${extra ? `\nObservações: ${String(extra).slice(0, 400)}` : ''}`;
+  let j;
+  for (let i = 0; i < 2 && !j; i++) {
+    const r = await D.aiWrite({ key: c.key, provider: 'anthropic', model: c.model, owner: 'plataforma' }, AD_SYS, user + (i ? '\n\nResponda apenas com o objeto JSON.' : ''), { effort: 'low' });
+    if (!r.ok) return r;
+    j = Gads.jsonOf(r.text);
+  }
+  if (!j) return { ok: false, error: 'A IA não devolveu o formato esperado. Tente de novo.' };
+  const fit = (arr, max, n) => (Array.isArray(arr) ? arr : []).map((x) => String(x).replace(/\s+/g, ' ').trim()).filter((x) => x && [...x].length <= max).slice(0, n);
+  const out = {
+    keywords: (Array.isArray(j.keywords) ? j.keywords : []).map((x) => String(x).replace(/[[\]"+]/g, '').trim().toLowerCase()).filter(Boolean).slice(0, 25),
+    negatives: (Array.isArray(j.negatives) ? j.negatives : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 20),
+    headlines: fit(j.headlines, 30, 15), descriptions: fit(j.descriptions, 90, 4), tips: (Array.isArray(j.tips) ? j.tips : []).map(String).slice(0, 4),
+  };
+  if (out.headlines.length < 3 || out.descriptions.length < 2) return { ok: false, error: 'A IA devolveu textos longos demais. Tente de novo.' };
+  return { ok: true, ...out };
 }
