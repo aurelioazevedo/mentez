@@ -212,6 +212,7 @@ async function nameCampaign(id, name) {
 }
 const micros = (v) => Math.round(Number(v || 0) / 1e4) / 100; // micros → reais
 export const STATUS = { ENABLED: 'Ativa', PAUSED: 'Pausada', REMOVED: 'Removida' };
+export const TYPES = { SEARCH: 'Pesquisa', PERFORMANCE_MAX: 'Performance Max', DEMAND_GEN: 'Vídeo (YouTube)', DISPLAY: 'Display', VIDEO: 'Vídeo', SHOPPING: 'Shopping' };
 export async function campaigns(days = 30) {
   const d = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
   const during = d === 7 ? 'LAST_7_DAYS' : d === 30 ? 'LAST_30_DAYS' : null;
@@ -492,4 +493,86 @@ export async function costByMonth(n = 6) {
   const rows = await search(`SELECT segments.month, metrics.cost_micros, metrics.clicks FROM customer WHERE segments.date BETWEEN '${d.toISOString().slice(0, 10)}' AND '${ymd(0)}'`);
   const m = new Map(); for (const r of rows) { const k = String(r.segments?.month || '').slice(0, 7); const o = m.get(k) || { cost: 0, clicks: 0 }; o.cost += micros(r.metrics?.costMicros); o.clicks += Number(r.metrics?.clicks || 0); m.set(k, o); }
   return m;
+}
+
+// ---------- Performance Max e vídeo no YouTube (Demand Gen) ----------
+// A API do Google Ads não cria campanhas do tipo “Vídeo”; o vídeo no YouTube é feito com Demand Gen + anúncio
+// de vídeo responsivo (aparece no YouTube in-stream, Feed e Shorts, e também no Discover e no Gmail).
+// Tudo vai em uma única chamada: se o Google recusar algo, nada é criado.
+export const youtubeId = (u) => { const s = String(u || '').trim(); const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/.exec(s) || /^([\w-]{11})$/.exec(s); return m ? m[1] : ''; };
+export function validateRich(b, kind) {
+  const video = kind === 'video';
+  const name = String(b.name || '').trim().slice(0, 120);
+  if (name.length < 3) throw new Error('Dê um nome à campanha.');
+  const H = video ? 40 : 30;
+  const headlines = lines(b.headlines, 200, video ? 5 : 15); const longHeadlines = lines(b.longHeadlines, 200, 5); const descriptions = lines(b.descriptions, 200, 5);
+  const businessName = String(b.businessName || '').replace(/\s+/g, ' ').trim();
+  const over = [...headlines.filter((h) => [...h].length > H).map((h) => `título “${h}” passa de ${H} caracteres`), ...longHeadlines.filter((h) => [...h].length > 90).map((h) => `título longo “${h}” passa de 90 caracteres`), ...descriptions.filter((h) => [...h].length > 90).map((h) => `descrição “${h}” passa de 90 caracteres`)];
+  if ([...businessName].length > 25) over.push('nome da empresa passa de 25 caracteres');
+  if (over.length) throw new Error(`Ajuste antes de criar: ${over.slice(0, 3).join('; ')}.`);
+  if (headlines.length < (video ? 1 : 3)) throw new Error(video ? 'Escreva ao menos 1 título.' : 'São necessários pelo menos 3 títulos.');
+  if (!longHeadlines.length) throw new Error('Escreva ao menos 1 título longo.');
+  if (descriptions.length < (video ? 1 : 2)) throw new Error(video ? 'Escreva ao menos 1 descrição.' : 'São necessárias pelo menos 2 descrições.');
+  if (!video && !descriptions.some((d) => [...d].length <= 60)) throw new Error('Pelo menos uma descrição precisa ter até 60 caracteres (regra do Performance Max).');
+  if (!businessName) throw new Error('Informe o nome da empresa (até 25 caracteres).');
+  const risksOf = (t) => { const r = Gads.adRisks(t); const br = brandOf(); return br === 'mentez' ? [] : br === 'bem' ? r.filter((l) => /cura|condição de saúde/.test(l)) : r; };
+  const risky = [...headlines, ...longHeadlines, ...descriptions].map((t) => [t, risksOf(t)]).filter(([, r]) => r.length);
+  if (risky.length) throw new Error(`Texto fora das normas: “${risky[0][0]}” (${risky[0][1].join(', ')}). Ajuste e tente de novo.`);
+  const geo = lines(b.geo, 20, 10).map(clean).filter(Boolean);
+  if (!geo.length) throw new Error('Escolha ao menos uma cidade ou região.');
+  let finalUrl; try { finalUrl = new URL(String(b.finalUrl || '')); } catch { throw new Error('Endereço da página de destino inválido.'); }
+  if (finalUrl.protocol !== 'https:') throw new Error('A página de destino precisa começar com https://.');
+  const vid = youtubeId(b.video);
+  if (video && !vid) throw new Error('Cole o link do vídeo no YouTube (ex.: https://youtu.be/abc123XYZ90). O vídeo precisa estar público ou não listado.');
+  if (!video && String(b.video || '').trim() && !vid) throw new Error('Link do YouTube inválido.');
+  return { name, daily: budgetMicros(b.daily), headlines, longHeadlines, descriptions, businessName, geo, finalUrl: finalUrl.toString(), video: vid, bidding: b.bidding === 'valor' ? 'valor' : b.bidding === 'cliques' ? 'cliques' : 'conversoes' };
+}
+// imgs: { landscape: [Buffer], square: [Buffer], logo: [Buffer] } (já no tamanho certo)
+export async function createRich(kind, b, imgs = {}) {
+  const v = validateRich(b, kind); const video = kind === 'video';
+  const land = imgs.landscape || []; const sq = imgs.square || []; const logo = imgs.logo || [];
+  if (!video && (!land.length || !sq.length)) throw new Error('Escolha ao menos uma imagem (o sistema gera as versões horizontal e quadrada).');
+  if (!logo.length) throw new Error('Escolha o logotipo.');
+  const cid = await cidOf();
+  let n = 0; const tmp = (k) => `customers/${cid}/${k}/${-(++n)}`;
+  const stamp = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  const budget = tmp('campaignBudgets'); const camp = tmp('campaigns');
+  const ops = [
+    { campaignBudgetOperation: { create: { resourceName: budget, name: `${v.name} · orçamento ${stamp}`, amountMicros: String(v.daily), deliveryMethod: 'STANDARD', explicitlyShared: false } } },
+    { campaignOperation: { create: {
+      resourceName: camp, name: v.name, status: 'PAUSED', advertisingChannelType: video ? 'DEMAND_GEN' : 'PERFORMANCE_MAX', campaignBudget: budget,
+      ...(v.bidding === 'valor' && !video ? { maximizeConversionValue: {} } : v.bidding === 'cliques' && video ? { targetSpend: {} } : { maximizeConversions: {} }),
+      ...(video ? {} : { brandGuidelinesEnabled: false }),
+      finalUrlSuffix: Gads.SUFFIX, containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING',
+    } } },
+    ...v.geo.map((g) => ({ campaignCriterionOperation: { create: { campaign: camp, location: { geoTargetConstant: `geoTargetConstants/${g}` } } } })),
+    { campaignCriterionOperation: { create: { campaign: camp, language: { languageConstant: PT_BR } } } },
+  ];
+  const asset = (body) => { const r = tmp('assets'); ops.push({ assetOperation: { create: { resourceName: r, ...body } } }); return r; };
+  const text = (t) => asset({ textAsset: { text: t } });
+  const image = (buf, label) => asset({ name: `${v.name} · ${label} · ${stamp} · ${n}`, type: 'IMAGE', imageAsset: { data: buf.toString('base64') } });
+  const yt = v.video ? asset({ name: `${v.name} · vídeo ${v.video} · ${stamp}`, type: 'YOUTUBE_VIDEO', youtubeVideoAsset: { youtubeVideoId: v.video } }) : null;
+  const logos = logo.slice(0, 5).map((x) => image(x, 'logotipo'));
+  if (video) {
+    const group = tmp('adGroups');
+    ops.push({ adGroupOperation: { create: { resourceName: group, name: `${v.name} · grupo 1`, campaign: camp, status: 'ENABLED' } } });
+    ops.push({ adGroupAdOperation: { create: { adGroup: group, status: 'ENABLED', ad: { name: `${v.name} · vídeo`, finalUrls: [v.finalUrl], demandGenVideoResponsiveAd: {
+      headlines: v.headlines.map((t) => ({ text: t })), longHeadlines: v.longHeadlines.map((t) => ({ text: t })), descriptions: v.descriptions.map((t) => ({ text: t })),
+      videos: [{ asset: yt }], logoImages: logos.map((a) => ({ asset: a })), businessName: { text: v.businessName },
+    } } } } });
+  } else {
+    const links = [
+      ...v.headlines.map((t) => [text(t), 'HEADLINE']), ...v.longHeadlines.map((t) => [text(t), 'LONG_HEADLINE']), ...v.descriptions.map((t) => [text(t), 'DESCRIPTION']),
+      [text(v.businessName), 'BUSINESS_NAME'], ...land.slice(0, 20).map((x) => [image(x, 'horizontal'), 'MARKETING_IMAGE']), ...sq.slice(0, 20).map((x) => [image(x, 'quadrada'), 'SQUARE_MARKETING_IMAGE']),
+      ...logos.map((a) => [a, 'LOGO']), ...(yt ? [[yt, 'YOUTUBE_VIDEO']] : []),
+    ];
+    const group = tmp('assetGroups');
+    ops.push({ assetGroupOperation: { create: { resourceName: group, campaign: camp, name: `${v.name} · grupo 1`, finalUrls: [v.finalUrl], status: 'ENABLED' } } });
+    for (const [a, fieldType] of links) ops.push({ assetGroupAssetOperation: { create: { assetGroup: group, asset: a, fieldType } } });
+  }
+  const d = await call('POST', `customers/${cid}/googleAds:mutate`, { mutateOperations: ops });
+  const res = (d.mutateOperationResponses || []).find((x) => x.campaignResult)?.campaignResult?.resourceName || '';
+  const id = res.split('/').pop();
+  if (id) await nameCampaign(id, v.name).catch(() => {});
+  return { id, name: v.name };
 }

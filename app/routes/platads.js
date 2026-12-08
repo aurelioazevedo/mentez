@@ -1,6 +1,7 @@
 // Painel → Anúncios no Google: contas de anúncio da própria Mentez (Mentez e Bem-Estar Mental), conversões importadas
 // pelo servidor (cadastro, assinatura, perfil, destaque, contato e agendamento) e a origem dos cadastros.
 import crypto from 'node:crypto';
+import express from 'express';
 import { html, raw, money, brDateTime } from '../lib/html.js';
 import { send, str } from '../lib/router.js';
 import * as T from '../lib/tenancy.js';
@@ -10,6 +11,7 @@ import * as PA from '../lib/platads.js';
 import * as Dash from '../lib/platadsdash.js';
 import * as Alerts from '../lib/platalerts.js';
 import * as Comm from '../lib/platcomm.js';
+import * as Img from '../lib/platadsimg.js';
 
 const DEST = {
   mentez: [['Site', 'https://mentez.com.br/'], ['Preços', 'https://mentez.com.br/precos/'], ['Recursos', 'https://mentez.com.br/recursos/'], ['Teste grátis (cadastro)', `https://app.${T.baseDomain()}/criar-conta`]],
@@ -69,6 +71,7 @@ export function mount(handle, { layout, need, log }) {
         </ul></section>`));
   });
 
+  const typeTabs = (b, cur) => html`<nav class="tabs pads-types" aria-label="Tipo de campanha">${[['search', 'Pesquisa', `/anuncios/${b}/nova`], ['pmax', 'Performance Max', `/anuncios/${b}/nova-pmax`], ['video', 'Vídeo no YouTube', `/anuncios/${b}/nova-video`]].map(([k, l, u]) => html`<a href="${u}" class="${k === cur ? 'on' : ''}">${l}</a>`)}</nav>`;
   // passo a passo de cada marca (n = passo atual) e botões de campanhas/painel sempre visíveis
   const steps = (b, n) => html`<ol class="pads-steps">${['Conectar a conta Google', 'Escolher a conta de anúncio', 'Criar as conversões', 'Criar campanhas e acompanhar o painel'].map((t, i) => html`<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}">${t}</li>`)}</ol>
     ${n < 4 ? html`<p class="actions pads-locked"><span class="btn disabled" aria-disabled="true">Campanhas de ${PA.BRANDS[b]}</span><span class="btn ghost disabled" aria-disabled="true">Painel completo</span></p><p class="muted small">Campanhas e painel liberam depois de escolher a conta de anúncio.</p>` : ''}`;
@@ -235,11 +238,11 @@ export function mount(handle, { layout, need, log }) {
         <div class="af-tile"><small>Custo por clique</small><b>${tot.clicks ? BRL(tot.cost / tot.clicks) : '—'}</b><span>média</span></div>
         <div class="af-tile hi"><small>Conversões (Google)</small><b>${nf(Math.round(tot.conv * 10) / 10)}</b><span>${prim} registradas pelo sistema</span></div></section>
       <section class="card flush">${camps.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Orçamento/dia</th><th class="num">Impressões</th><th class="num">Cliques</th><th class="num">Custo</th><th class="num">Conversões</th><th class="num">Custo/conv.</th><th></th></tr></thead><tbody>
-        ${camps.map((x) => html`<tr><td class="pads-name"><b>${x.name}</b>${x.type && x.type !== 'SEARCH' ? html` <small class="muted">· ${x.type.toLowerCase()}</small>` : ''}</td>
+        ${camps.map((x) => html`<tr><td class="pads-name"><b>${x.name}</b>${x.type && x.type !== 'SEARCH' ? html` <span class="badge pads-type">${GAA.TYPES[x.type] || x.type.toLowerCase()}</span>` : ''}</td>
           <td><span class="badge b-${x.status === 'ENABLED' ? 'realizada' : 'cancelada'}">${GAA.STATUS[x.status] || x.status}</span></td>
           <td class="num"><form method="post" action="/anuncios/${b}/campanhas/${x.id}/orcamento" class="inline pads-bud"><input name="daily" inputmode="decimal" value="${String(x.budget.toFixed(2)).replace('.', ',')}" aria-label="Orçamento diário de ${x.name}"><button class="chip" data-confirm="Mudar o orçamento diário de “${x.name}”?">OK</button></form></td>
           <td class="num">${nf(x.impressions)}</td><td class="num">${nf(x.clicks)}</td><td class="num">${BRL(x.cost)}</td><td class="num">${nf(Math.round(x.conversions * 10) / 10)}</td><td class="num">${x.conversions ? BRL(x.cost / x.conversions) : '—'}</td>
-          <td class="pads-act"><a class="btn ghost btn-sm" href="/anuncios/${b}/campanhas/${x.id}">Editar</a>
+          <td class="pads-act">${!x.type || x.type === 'SEARCH' ? html`<a class="btn ghost btn-sm" href="/anuncios/${b}/campanhas/${x.id}">Editar</a>` : html`<a class="btn ghost btn-sm" href="https://ads.google.com/" target="_blank" rel="noopener" title="Textos, imagens e vídeo desta campanha são editados no Google Ads">Editar no Google Ads</a>`}
             <form method="post" action="/anuncios/${b}/campanhas/${x.id}/situacao" class="inline"><input type="hidden" name="status" value="${x.status === 'ENABLED' ? 'PAUSED' : 'ENABLED'}"><button class="btn btn-sm ${x.status === 'ENABLED' ? 'ghost' : ''}" data-confirm="${x.status === 'ENABLED' ? `Pausar “${x.name}”? Os anúncios param de aparecer.` : `Ativar “${x.name}”? Os anúncios passam a aparecer e a gastar até ${BRL(x.budget)} por dia.`}">${x.status === 'ENABLED' ? 'Pausar' : 'Ativar'}</button></form></td></tr>`)}
         </tbody></table></div>` : html`<p class="pad muted">${err ? '' : 'Nenhuma campanha ainda. Clique em “Nova campanha”.'}</p>`}</section>`));
   }));
@@ -254,7 +257,8 @@ export function mount(handle, { layout, need, log }) {
     if (!geo || !geo.length) geo = [PA.BRASIL];
     const dest = DEST[b]; const act = id ? `/anuncios/${b}/campanhas/${id}` : `/anuncios/${b}/nova`;
     send(res, layout(req, id ? 'Editar campanha' : 'Nova campanha', html`<header class="ph"><div>${crumbs(b, id ? 'Editar campanha' : 'Nova campanha')}
-        <p class="muted">${id ? 'Ao salvar, só o que mudou é enviado ao Google, de uma vez. Anúncio alterado volta para a revisão do Google (até 1 dia útil).' : 'A campanha é criada pausada, com 1 grupo de anúncios, palavras-chave em correspondência de frase e 1 anúncio responsivo.'}</p></div></header>
+        <p class="muted">${id ? 'Ao salvar, só o que mudou é enviado ao Google, de uma vez. Anúncio alterado volta para a revisão do Google (até 1 dia útil).' : 'Pesquisa: o anúncio de texto aparece para quem pesquisa no Google. A campanha é criada pausada, com 1 grupo de anúncios, palavras-chave em correspondência de frase e 1 anúncio responsivo.'}</p></div></header>
+      ${!id ? typeTabs(b, 'search') : ''}
       ${err ? html`<p class="flash err">${err}</p>` : ''}
       <form method="post" action="${act}" class="card form-grid pads-form">
         ${!id ? html`<div class="span2 pads-aud" role="radiogroup" aria-label="Público"><b class="pads-aud-t">Público</b>${Object.entries(PA.AUDIENCES[b]).map(([k, a]) => html`<label class="check"><input type="radio" name="aud" value="${k}" ${k === aud ? raw('checked') : ''}> <span>${a.label}</span></label>`)}
@@ -299,7 +303,7 @@ export function mount(handle, { layout, need, log }) {
   handle.get('/anuncios/:b/campanhas/:id', need, withBrand(async (req, res, b) => {
     try {
       const c = await GAA.asPlatform(b, () => GAA.campaignDetail(req.params.id));
-      if (!c.editable) return cBack(res, b, `“${c.name}” tem ${c.groups} grupos e ${c.ads} anúncios: edite pelo Google Ads.`, false);
+      if (!c.editable) return cBack(res, b, c.groups ? `“${c.name}” tem ${c.groups} grupos e ${c.ads} anúncios: edite pelo Google Ads.` : `“${c.name}” é Performance Max ou vídeo: textos, imagens e vídeo são editados no Google Ads. Orçamento e pausa funcionam aqui.`, false);
       const aud = Object.entries(PA.AUDIENCES[b]).find(([, a]) => c.name.startsWith(a.name))?.[0];
       return campForm(req, res, b, { id: c.id, v: { aud, name: c.name, daily: c.daily.toFixed(2), finalUrl: c.finalUrl, path1: c.path1, path2: c.path2, bidding: /CONVERSION/.test(c.bidding) ? 'conversoes' : 'cliques',
         keywords: c.keywords.map((k) => k.text), negatives: c.negatives.map((k) => k.text), headlines: c.headlines, descriptions: c.descriptions, geoList: c.geo.map((g) => ({ id: g.geo, name: g.name })) } });
@@ -448,5 +452,92 @@ export function mount(handle, { layout, need, log }) {
     await log(req, 'anuncios-metas', null, `${b} · verba ${mb} · permanência ${lm || 'auto'}`);
     dBack(res, b, 'Metas salvas.');
   }));
+
+
+  // ---------- Etapa 5: Performance Max e vídeo no YouTube ----------
+  const KIND = { pmax: 'Performance Max', video: 'Vídeo no YouTube' };
+  const lineOf = (x) => (Array.isArray(x) ? x : String(x || '').split(/\n/)).map((t) => String(t).trim()).filter(Boolean).join('\n');
+  const idsOf = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).join(',').split(',').map(Number).filter(Boolean);
+
+  async function richForm(req, res, b, kind, { v = {}, gen = null, err = '' } = {}) {
+    const video = kind === 'video';
+    const aud = PA.AUDIENCES[b][v.aud] ? v.aud : Object.keys(PA.AUDIENCES[b])[0]; const A = PA.AUDIENCES[b][aud];
+    const val = { name: v.name || `${A.name} · ${video ? 'Vídeo' : 'PMax'}`, daily: v.daily || (video ? '30' : '50'), finalUrl: v.finalUrl || A.url, bidding: v.bidding || 'conversoes', video: v.video || '',
+      businessName: gen?.businessName || v.businessName || PA.BRANDS[b], headlines: gen ? gen.headlines : v.headlines, longHeadlines: gen ? gen.longHeadlines : v.longHeadlines, descriptions: gen ? gen.descriptions : v.descriptions };
+    let geo = v.geoList; if (!geo) { try { geo = JSON.parse(v.geoJson || 'null'); } catch { geo = null; } }
+    if (!geo || !geo.length) geo = [PA.BRASIL];
+    const imgs = await Img.list(b).catch(() => []);
+    const chosen = new Set(idsOf(v.imgs)); const fresh = !v.imgs;
+    const photos = new Map(); for (const i of imgs.filter((x) => x.kind !== 'logo')) { const g = photos.get(i.grp) || { label: i.label, ids: [] }; g.ids.push(i.id); g[i.kind] = i.id; photos.set(i.grp, g); }
+    const logos = imgs.filter((x) => x.kind === 'logo');
+    const isOn = (ids, def) => (fresh ? def : ids.some((x) => chosen.has(x)));
+    const H = video ? 40 : 30; const act = `/anuncios/${b}/nova-${kind}`;
+    send(res, layout(req, `Nova campanha · ${KIND[kind]}`, html`<header class="ph"><div>${crumbs(b, 'Nova campanha')}
+        <p class="muted">${video ? 'Vídeo no YouTube: o seu vídeo aparece antes e durante vídeos, no Feed e no Shorts (e também no Discover e no Gmail). O vídeo precisa já estar publicado no YouTube (público ou não listado).' : 'Performance Max: o Google combina textos, imagens e (se tiver) vídeo e mostra o anúncio na Pesquisa, YouTube, Discover, Gmail, Maps e sites parceiros, buscando o melhor resultado.'} A campanha é criada pausada.</p></div></header>
+      ${typeTabs(b, kind)}
+      ${err ? html`<p class="flash err">${err}</p>` : ''}
+      ${!video ? html`<p class="flash warn small">O Performance Max otimiza pelas conversões: só vale ativar com as conversões da marca criadas e chegando (cartão da marca em Anúncios no Google).</p>` : ''}
+      <form method="post" action="${act}" class="card form-grid pads-form">
+        <div class="span2 pads-aud" role="radiogroup" aria-label="Público"><b class="pads-aud-t">Público</b>${Object.entries(PA.AUDIENCES[b]).map(([k, a]) => html`<label class="check"><input type="radio" name="aud" value="${k}" ${k === aud ? raw('checked') : ''}> <span>${a.label}</span></label>`)}
+          <button class="btn ghost btn-sm" formaction="${act}/publico" formnovalidate>Aplicar público</button></div>
+        <label class="fld span2"><span>Nome da campanha</span><input name="name" required maxlength="120" value="${val.name}"></label>
+        <label class="fld"><span>Orçamento diário (R$)</span><input name="daily" required inputmode="decimal" value="${String(val.daily).replace('.', ',')}"></label>
+        <label class="fld"><span>Lance</span><select name="bidding">${(video ? [['conversoes', 'Maximizar conversões'], ['cliques', 'Maximizar cliques (para começar)']] : [['conversoes', 'Maximizar conversões'], ['valor', 'Maximizar valor das conversões (Mentez: assinaturas)']]).map(([k, l]) => html`<option value="${k}" ${val.bidding === k ? raw('selected') : ''}>${l}</option>`)}</select></label>
+        <label class="fld span2"><span>Página de destino</span><input name="finalUrl" required type="url" value="${val.finalUrl}" list="pads-dest-${b}"><datalist id="pads-dest-${b}">${DEST[b].map(([l, u]) => html`<option value="${u}">${l}</option>`)}</datalist></label>
+        <label class="fld span2"><span>Vídeo no YouTube ${video ? '' : html`<small class="muted">(opcional; sem vídeo, o Google pode montar um com as imagens)</small>`}</span><input name="video" ${video ? raw('required') : ''} value="${val.video}" placeholder="https://youtu.be/…"></label>
+        <div class="fld span2 gads-geo" data-gads-geo data-geo-url="/anuncios/${b}/locais" data-geo-init="${JSON.stringify(geo)}"><span>Onde anunciar</span><input type="search" placeholder="Digite um estado ou cidade e escolha (ou mantenha Brasil)" data-geo-q autocomplete="off" aria-label="Buscar cidade ou região"><ul class="gads-geo-list" data-geo-list></ul><div class="gads-geo-sel" data-geo-sel></div><textarea name="geo" hidden data-geo-val></textarea><input type="hidden" name="geoJson" value="${JSON.stringify(geo)}" data-geo-json></div>
+        <section class="span2 pads-ai"><b>Assistente de IA</b> <span class="muted small">Gera ${video ? '5 títulos (até 40 caracteres)' : '15 títulos (até 30 caracteres)'}, 5 títulos longos, 5 descrições e o nome da empresa. Você revisa antes de criar.</span>
+          <label class="fld"><span>Observações para a IA <small class="muted">(opcional)</small></span><input name="extra" maxlength="400" value="${v.extra || ''}"></label>
+          <button class="btn ghost" formaction="/anuncios/${b}/ia-${kind}" formnovalidate>${gen || val.headlines ? 'Gerar de novo com IA' : 'Gerar textos com IA'}</button>
+          ${gen?.tips?.length ? html`<ul class="small muted">${gen.tips.map((t) => html`<li>${t}</li>`)}</ul>` : ''}</section>
+        <label class="fld"><span>Títulos <small class="muted">(${video ? '1 a 5' : '3 a 15'}, até ${H} caracteres)</small></span><textarea name="headlines" rows="${video ? 6 : 12}" required data-max="${H}">${lineOf(val.headlines)}</textarea></label>
+        <label class="fld"><span>Títulos longos <small class="muted">(1 a 5, até 90 caracteres)</small></span><textarea name="longHeadlines" rows="6" required data-max="90">${lineOf(val.longHeadlines)}</textarea></label>
+        <label class="fld"><span>Descrições <small class="muted">(${video ? '1 a 5' : '2 a 5; uma com até 60'}, até 90 caracteres)</small></span><textarea name="descriptions" rows="6" required data-max="90">${lineOf(val.descriptions)}</textarea></label>
+        <label class="fld"><span>Nome da empresa <small class="muted">(até 25 caracteres)</small></span><input name="businessName" required maxlength="25" value="${val.businessName}"></label>
+        ${!video ? html`<fieldset class="fld span2 pads-imgs"><legend>Imagens <small class="muted">(cada foto vira uma versão horizontal e uma quadrada; escolha de 1 a 10)</small></legend>
+          <div class="pads-igrid" data-pads-photos>${[...photos.entries()].map(([g, x], i) => html`<label class="pads-img"><input type="checkbox" name="imgs" value="${x.ids.join(',')}" ${isOn(x.ids, i < 5) ? raw('checked') : ''}><img src="/anuncios/${b}/imagens/${x.square || x.landscape}" alt="${x.label || 'Foto'}" loading="lazy"><span>${x.label || 'Foto'}</span></label>`)}</div>
+          ${!photos.size ? html`<p class="muted small" data-pads-empty>Nenhuma foto ainda. Envie fotos de pessoas, do sistema ou do consultório (sem texto por cima), de preferência 1200×1200 ou maiores.</p>` : ''}
+          <label class="btn ghost btn-sm">Enviar fotos<input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-pads-upload="/anuncios/${b}/imagens" data-kind="foto" data-target="[data-pads-photos]"></label></fieldset>` : ''}
+        <fieldset class="fld span2 pads-imgs"><legend>Logotipo</legend>
+          <div class="pads-igrid" data-pads-logos>${logos.map((x, i) => html`<label class="pads-img logo"><input type="radio" name="logo" value="${x.id}" ${(fresh ? i === logos.length - 1 || x.grp === 'padrao' : idsOf(v.logo).includes(x.id)) ? raw('checked') : ''} required><img src="/anuncios/${b}/imagens/${x.id}" alt="${x.label || 'Logotipo'}" loading="lazy"><span>${x.label || 'Logotipo'}</span></label>`)}</div>
+          <label class="btn ghost btn-sm">Enviar outro logotipo<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden data-pads-upload="/anuncios/${b}/imagens" data-kind="logo" data-target="[data-pads-logos]"></label></fieldset>
+        <div class="actions span2"><button class="btn">Criar campanha (pausada)</button><a class="btn ghost" href="/anuncios/${b}/campanhas">Cancelar</a></div>
+      </form>`));
+  }
+  const richBody = (body) => ({ ...body, geoList: geoOf(body) });
+  for (const kind of Object.keys(KIND)) {
+    handle.get(`/anuncios/:b/nova-${kind}`, need, withBrand((req, res, b) => richForm(req, res, b, kind, { v: { aud: req.query.aud } })));
+    handle.post(`/anuncios/:b/nova-${kind}/publico`, need, withBrand((req, res, b) => { const a = PA.AUDIENCES[b][req.body.aud]; return richForm(req, res, b, kind, { v: { ...richBody(req.body), name: a ? `${a.name} · ${kind === 'video' ? 'Vídeo' : 'PMax'}` : req.body.name, finalUrl: a?.url } }); }));
+    handle.post(`/anuncios/:b/ia-${kind}`, need, withBrand(async (req, res, b) => {
+      const g = await PA.generateAds(b, req.body.aud, { finalUrl: req.body.finalUrl, extra: req.body.extra, format: kind }).catch((e) => ({ ok: false, error: e.message }));
+      return richForm(req, res, b, kind, { v: richBody(req.body), gen: g.ok ? g : null, err: g.ok ? '' : g.error });
+    }));
+    handle.post(`/anuncios/:b/nova-${kind}`, need, withBrand(async (req, res, b) => {
+      try {
+        checkUrl(b, req.body.finalUrl);
+        const vid = GAA.youtubeId(req.body.video);
+        if (vid) { const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${vid}`)}`, { signal: AbortSignal.timeout(8000) }).catch(() => null); if (r && (r.status === 401 || r.status === 403 || r.status === 404)) throw new Error('Não achei esse vídeo no YouTube, ou ele está privado. Use um vídeo público ou não listado.'); }
+        const buf = await Img.buffers(b, [...idsOf(req.body.imgs), ...idsOf(req.body.logo)]);
+        if (kind === 'pmax' && buf.landscape.length > 10) throw new Error('Escolha no máximo 10 fotos.');
+        const o = await GAA.asPlatform(b, () => GAA.createRich(kind, req.body, buf));
+        await log(req, `anuncios-campanha-criar-${kind}`, null, `${b} · ${o.id} ${o.name}`);
+        cBack(res, b, `Campanha ${KIND[kind]} “${o.name}” criada pausada. Revise no Google Ads e clique em Ativar quando quiser começar.`);
+      } catch (e) { richForm(req, res, b, kind, { v: richBody(req.body), err: e.message }); }
+    }));
+  }
+  // imagens: envio (JSON com a imagem em base64), exibição e remoção
+  handle.post('/anuncios/:b/imagens', express.json({ limit: '15mb' }), need, async (req, res) => {
+    const b = req.params.b; if (!PA.BRANDS[b]) return res.status(404).json({ ok: false, error: 'Marca inválida.' });
+    try {
+      const items = await Img.add(b, req.body?.data, req.body?.kind === 'logo' ? 'logo' : 'foto', str(req.body?.label, 120));
+      await log(req, 'anuncios-imagem', null, `${b} · ${items.map((x) => x.id).join(',')}`);
+      res.json({ ok: true, items: items.map((x) => ({ ...x, url: `/anuncios/${b}/imagens/${x.id}` })) });
+    } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+  });
+  handle.get('/anuncios/:b/imagens/:id', need, async (req, res) => {
+    const r = PA.BRANDS[req.params.b] ? await Img.get(req.params.b, req.params.id) : null;
+    if (!r) return res.status(404).end();
+    res.set({ 'Content-Type': r.mime, 'Cache-Control': 'private, max-age=86400' }).send(Buffer.from(r.data));
+  });
 
 }

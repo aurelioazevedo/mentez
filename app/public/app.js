@@ -2564,3 +2564,29 @@ document.querySelectorAll('[data-rev]').forEach((li) => {
   };
   box.addEventListener('input', calc); box.addEventListener('change', calc); calc();
 })();
+
+// Anúncios da Mentez (Painel): envio de fotos e logotipos para Performance Max e vídeo
+document.querySelectorAll('[data-pads-upload]').forEach((inp) => {
+  inp.addEventListener('change', async () => {
+    const files = [...inp.files]; inp.value = ''; if (!files.length) return;
+    const box = document.querySelector(inp.dataset.target); const label = inp.closest('label'); const logo = inp.dataset.kind === 'logo';
+    const read = (f) => new Promise((ok, bad) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = bad; rd.readAsDataURL(f); });
+    for (const f of files.slice(0, 10)) {
+      label.classList.add('busy'); label.setAttribute('aria-busy', 'true');
+      try {
+        if (f.size > 10 * 1024 * 1024) throw new Error(`${f.name}: maior que 10 MB.`);
+        const r = await fetch(inp.dataset.padsUpload, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ data: await read(f), kind: inp.dataset.kind, label: f.name.replace(/\.[^.]+$/, '').slice(0, 60) }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error(d.error || `erro ${r.status}`);
+        const show = d.items.find((x) => x.kind === 'square') || d.items[0];
+        const el = document.createElement('label'); el.className = `pads-img${logo ? ' logo' : ''}`;
+        const c = document.createElement('input'); c.type = logo ? 'radio' : 'checkbox'; c.name = logo ? 'logo' : 'imgs'; c.value = d.items.map((x) => x.id).join(','); c.checked = true; if (logo) c.required = true;
+        const im = document.createElement('img'); im.src = show.url; im.alt = f.name;
+        const sp = document.createElement('span'); sp.textContent = f.name.replace(/\.[^.]+$/, '').slice(0, 60);
+        el.append(c, im, sp); box.prepend(el);
+        document.querySelector('[data-pads-empty]')?.remove();
+      } catch (e) { mzAlert(e.message); }
+      finally { label.classList.remove('busy'); label.removeAttribute('aria-busy'); }
+    }
+  });
+});

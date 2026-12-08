@@ -232,7 +232,13 @@ Responda SOMENTE com JSON válido, neste formato:
 - negatives: 8 a 15 palavras negativas (ex.: vagas, emprego, curso, faculdade, salário, pdf, concurso, crack, download).
 - headlines: exatamente 15 títulos. descriptions: exatamente 4 descrições.
 - tips: 3 dicas curtas (orçamento inicial, lance, o que acompanhar).`;
-export async function generateAds(brand, aud, { finalUrl = '', extra = '' } = {}) {
+const RICH_SYS = (video) => `Você é especialista em Google Ads no Brasil. Monte os textos de UMA campanha ${video ? 'de vídeo no YouTube (Demand Gen, anúncio de vídeo responsivo)' : 'Performance Max (o Google combina os textos com imagens e mostra na Pesquisa, YouTube, Discover, Gmail e sites parceiros)'}.
+Regras: português do Brasil; títulos com NO MÁXIMO ${video ? 40 : 30} caracteres; títulos longos e descrições com NO MÁXIMO 90 (contando espaços)${video ? '' : '; pelo menos uma descrição com no máximo 60'}; nome da empresa com no máximo 25; sem superlativos não comprováveis ("melhor", "nº 1", "líder"); sem promessa de cura ou resultado de saúde; não afirme a condição de saúde de quem lê; chamadas para ação claras.
+Responda SOMENTE com JSON válido, neste formato:
+{"headlines":["…"],"longHeadlines":["…"],"descriptions":["…"],"businessName":"…","tips":["…"]}
+- headlines: exatamente ${video ? 5 : 15}. longHeadlines: exatamente 5. descriptions: exatamente ${video ? 5 : 5}.
+- tips: 3 dicas curtas (${video ? 'o que mostrar nos primeiros 5 segundos do vídeo, orçamento inicial, o que acompanhar' : 'que imagens usar, orçamento inicial, o que acompanhar'}).`;
+export async function generateAds(brand, aud, { finalUrl = '', extra = '', format = 'search' } = {}) {
   const a = AUDIENCES[brand]?.[aud]; if (!a) return { ok: false, error: 'Escolha o público da campanha.' };
   const Blog = await import('./bemblog.js'); const D = await import('./psydocs.js'); const Gads = await import('./gads.js'); const Billing = await import('./billing.js');
   const c = await Blog.config();
@@ -243,12 +249,20 @@ export async function generateAds(brand, aud, { finalUrl = '', extra = '' } = {}
   const user = `Marca: ${BRANDS[brand]}\nPúblico: ${a.label}\nSobre o produto: ${brief}\nPágina de destino: ${finalUrl || a.url}${extra ? `\nObservações: ${String(extra).slice(0, 400)}` : ''}`;
   let j;
   for (let i = 0; i < 2 && !j; i++) {
-    const r = await D.aiWrite({ key: c.key, provider: 'anthropic', model: c.model, owner: 'plataforma' }, AD_SYS, user + (i ? '\n\nResponda apenas com o objeto JSON.' : ''), { effort: 'low' });
+    const r = await D.aiWrite({ key: c.key, provider: 'anthropic', model: c.model, owner: 'plataforma' }, format === 'search' ? AD_SYS : RICH_SYS(format === 'video'), user + (i ? '\n\nResponda apenas com o objeto JSON.' : ''), { effort: 'low' });
     if (!r.ok) return r;
     j = Gads.jsonOf(r.text);
   }
   if (!j) return { ok: false, error: 'A IA não devolveu o formato esperado. Tente de novo.' };
   const fit = (arr, max, n) => (Array.isArray(arr) ? arr : []).map((x) => String(x).replace(/\s+/g, ' ').trim()).filter((x) => x && [...x].length <= max).slice(0, n);
+  if (format !== 'search') {
+    const video = format === 'video';
+    const o = { headlines: fit(j.headlines, video ? 40 : 30, video ? 5 : 15), longHeadlines: fit(j.longHeadlines, 90, 5), descriptions: fit(j.descriptions, 90, 5),
+      businessName: fit([j.businessName], 25, 1)[0] || BRANDS[brand], tips: (Array.isArray(j.tips) ? j.tips : []).map(String).slice(0, 4) };
+    if (!video && o.descriptions.length && !o.descriptions.some((d) => [...d].length <= 60)) o.descriptions[o.descriptions.length - 1] = fit([`Conheça a ${BRANDS[brand]}. Acesse e saiba mais.`], 60, 1)[0];
+    if (o.headlines.length < (video ? 1 : 3) || !o.longHeadlines.length || o.descriptions.length < (video ? 1 : 2)) return { ok: false, error: 'A IA devolveu textos longos demais. Tente de novo.' };
+    return { ok: true, ...o };
+  }
   const out = {
     keywords: (Array.isArray(j.keywords) ? j.keywords : []).map((x) => String(x).replace(/[[\]"+]/g, '').trim().toLowerCase()).filter(Boolean).slice(0, 25),
     negatives: (Array.isArray(j.negatives) ? j.negatives : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 20),
