@@ -366,7 +366,8 @@
     },
     mount(root, st, ctx) {
       const cv = root.querySelector('[data-canvas]'); const g = cv.getContext('2d');
-      const redraw = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); for (const s of st.strokes) line(s, 0); };
+      // redesenha a partir do estado atual (desfazer e limpar trocam o objeto do estado)
+      const redraw = (cur = st) => { g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); for (const s of cur.strokes) line(s, 0); };
       const line = (s, from) => { const p = s.pts; if (p.length < 4) { if (p.length === 2) { g.fillStyle = s.c; g.beginPath(); g.arc(p[0], p[1], s.w / 2, 0, Math.PI * 2); g.fill(); } return; }
         g.strokeStyle = s.c; g.lineWidth = s.w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); const f = Math.max(0, from - 2); g.moveTo(p[f], p[f + 1]); for (let i = f + 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
       cv._line = line; cv._redraw = redraw; redraw();
@@ -382,7 +383,7 @@
     patch(root, st, a) {
       const cv = root.querySelector('[data-canvas]'); if (!cv?._line) return false;
       if (a.t === 's') { const s = st.strokes.find((x) => x.id === a.id); if (s) cv._line(s, Math.max(0, s.pts.length - a.pts.length)); return true; }
-      cv._redraw(); return true;
+      cv._redraw(st); return true;
     },
     summary: (st) => (st.strokes.length ? `Desenhando Juntos: desenho feito em conjunto (${st.strokes.length} traço(s)).` : ''),
   };
@@ -535,6 +536,12 @@
       clearTimers(); S = { id, st: G[id].init(opts), seq: 0, lock: S?.lock || false, opts }; panel = '';
       if (role === 'pro') send({ op: 'open', id, st: S.st, seq: 0, lock: S.lock, names });
       render();
+      // quadro de desenho na página: leva o jogo para o alto da tela (o quadro é medido pela altura da janela)
+      if (G[id].fluid && !fitOn()) requestAnimationFrame(() => {
+        const tb = document.querySelector('.topbar'); const off = tb && getComputedStyle(tb).position === 'sticky' ? tb.getBoundingClientRect().bottom : 0;
+        const top = (root.querySelector('[data-bq-turn]') || root).getBoundingClientRect().top - off - 6;
+        if (Math.abs(top) > 8) window.scrollBy({ top, behavior: 'smooth' });
+      });
     }
     function closeGame() { clearTimers(); S = null; panel = ''; if (role === 'pro') send({ op: 'close' }); render(); }
     function act(a, fromTimer = false) {

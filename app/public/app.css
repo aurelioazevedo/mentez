@@ -4050,6 +4050,10 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .bq-fitmode > .bq-cat { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .bq-fitmode .bq-body.bq-fluid { container-type: size; }
 .bq-fitmode .bq-fluid .bq-canvas { width: min(100cqw, (100cqh - 170px) * 1000 / 680); max-width: none; }
+/* quadro de desenho na página: o maior possível na altura da janela, deixando espaço para o título,
+   a faixa da vez, as ferramentas e o Zelo (a proporção do quadro é fixa, igual nas duas telas) */
+.bq-fit > .bq-canvas { width: min(100%, max(300px, (100vh - 320px) * 1000 / 680)); width: min(100%, max(300px, (100dvh - 320px) * 1000 / 680)); max-width: none; }
+@media (max-width: 640px) { .bq-fitmode .bq-fluid .bq-canvas { width: min(100cqw, (100cqh - 210px) * 1000 / 680); } }
 .bq-fitmode .bq-fluid .bq-mascot { margin-top: 0; }
 .bq-fit { display: grid; gap: 10px; justify-items: center; width: 100%; }
 .bq-fit > * { max-width: 100%; }
