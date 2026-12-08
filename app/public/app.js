@@ -873,6 +873,7 @@ document.querySelectorAll('[data-side-toggle]').forEach((b) => b.addEventListene
     const d = el.dataset; const flags = (el.closest('[data-agenda]') || document.querySelector('[data-agenda]') || { dataset: {} }).dataset;
     const open = ['agendada', 'confirmada'].includes(d.st);
     const it = [{ icon: '↗', label: 'Abrir sessão', href: `/agenda/${d.id}` }, { icon: '🛎', label: 'Abrir na recepção', href: '/recepcao' }];
+    if (d.auth === '1' && flags.me && flags.me === d.prof) it.unshift({ icon: '✓', label: 'Autorizar sessão (horário ocupado no Google)', post: `/agenda/${d.id}/autorizar` }, { icon: '✗', label: 'Recusar sessão', danger: true, post: `/agenda/${d.id}/recusar`, confirm: `Recusar a sessão de ${d.name}? Ela será cancelada.` }, '-');
     const st = Object.entries(STATUS).filter(([k]) => k !== d.st && (k !== 'confirmada' || d.st === 'agendada')
       && (k !== 'aguardando' || ['agendada', 'confirmada'].includes(d.st)) && (k !== 'em_atendimento' || ['agendada', 'confirmada', 'aguardando'].includes(d.st)));
     if (st.length) it.push('-', ...st.map(([k, [ic, l]]) => ({ icon: ic, label: l, post: `/agenda/${d.id}/status`, fields: { status: k }, confirm: k === 'cancelada' ? `Cancelar a sessão de ${d.name}?` : null })));

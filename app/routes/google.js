@@ -6,6 +6,7 @@ import { router, send, str } from '../lib/router.js';
 import { encrypt, randomToken, sha256 } from '../lib/crypto.js';
 import { isClinician, ROLES } from '../lib/perm.js';
 import * as G from '../lib/google.js';
+import * as GC from '../lib/gconflict.js';
 
 const base = (req) => Tenancy.env('PUBLIC_URL') || `${req.protocol}://${req.get('host')}`;
 
@@ -44,6 +45,7 @@ export async function accountCard(req) {
         </select></label>`}
         <label class="fld"><span>Título dos eventos</span><select name="title">${Object.entries(G.TITLE_OPTIONS).map(([k, l]) => html`<option value="${k}" ${k === u.google_title ? raw('selected') : ''}>${l}</option>`)}</select></label>
         <label class="fld check span2"><input type="checkbox" name="meet" value="1" ${u.google_meet ? raw('checked') : ''}><span>Criar link do Google Meet automaticamente para sessões on-line sem link</span></label>
+        <label class="fld span2"><span>Quando outra pessoa marcar sessão num horário ocupado da sua Agenda Google</span><select name="conflict">${Object.entries(GC.MODES).map(([k, l]) => html`<option value="${k}" ${k === GC.modeOf(u) ? raw('selected') : ''}>${l}</option>`)}</select></label>
         <div class="span2 actions"><button class="btn">Salvar preferências</button></div>
       </form>
       <div class="actions" style="margin-top:14px">
@@ -133,7 +135,8 @@ account.post('/google/opcoes', async (req, res) => {
   const before = await one('SELECT google_calendar_id, google_title, google_scopes FROM users WHERE id = ?', [req.user.id]);
   const cal = G.isNarrow(before) ? before.google_calendar_id : (str(req.body.calendar, 255) || 'primary');
   const title = Object.keys(G.TITLE_OPTIONS).includes(req.body.title) ? req.body.title : 'iniciais';
-  await q('UPDATE users SET google_calendar_id = ?, google_title = ?, google_meet = ? WHERE id = ?', [cal, title, req.body.meet ? 1 : 0, req.user.id]);
+  const conflict = GC.MODES[req.body.conflict] ? req.body.conflict : 'avisar';
+  await q('UPDATE users SET google_calendar_id = ?, google_title = ?, google_meet = ?, google_conflict = ? WHERE id = ?', [cal, title, req.body.meet ? 1 : 0, conflict, req.user.id]);
   if (before.google_calendar_id !== cal) {
     // Agenda trocada: tira da antiga e recria na nova.
     const u = await one('SELECT * FROM users WHERE id = ?', [req.user.id]);

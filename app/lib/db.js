@@ -1621,6 +1621,10 @@ const COLUMNS = [
   ['site_posts', 'source_url', 'VARCHAR(300) NULL'],
   // Atendimento em grupo: a sessão individual aponta para o encontro do grupo
   ['appointments', 'group_session_id', 'INT NULL'],
+  ['appointments', 'auth_pending', 'TINYINT(1) NOT NULL DEFAULT 0'], // horário ocupado na Agenda Google: aguarda o(a) profissional autorizar
+  ['appointments', 'auth_requested_by', 'INT NULL'],
+  ['appointments', 'auth_notify', 'TINYINT(1) NOT NULL DEFAULT 0'], // avisar o paciente pelo WhatsApp quando for autorizada
+  ['users', 'google_conflict', "VARCHAR(10) NOT NULL DEFAULT 'avisar'"], // horário ocupado no Google: avisar | bloquear | autorizar
   // Grupo on-line com Google Meet: um evento semanal na Google Agenda do(a) responsável gera o link do grupo
   ['therapy_groups', 'tele_provider', 'VARCHAR(10) NULL'],
   // Google Ads: de qual anúncio veio a oportunidade (primeiro contato)

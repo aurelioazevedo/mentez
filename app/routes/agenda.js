@@ -7,7 +7,7 @@ import { q, one, audit, getSetting, setSetting } from '../lib/db.js';
 import { encrypt, decrypt } from '../lib/crypto.js';
 import { page, agendaTabs, html, raw, badge, brDate, brDateTime, label, weekday, waLink, money, initials, FEATURES } from '../lib/html.js';
 import { router, send, int, str } from '../lib/router.js';
-import { syncAppointment, syncLater, googleBusy, busyBlocks } from '../lib/google.js';
+import { syncAppointment, syncLater, busyBlocks } from '../lib/google.js';
 import * as WA from '../lib/whatsapp.js';
 import * as SC from '../lib/schedule.js';
 import * as PUSH from '../lib/push.js';
@@ -18,6 +18,7 @@ import * as Waitlist from '../lib/waitlist.js';
 import * as Tele from '../lib/tele.js';
 import * as Ins from '../lib/insurance.js';
 import * as Groups from '../lib/groups.js';
+import * as GC from '../lib/gconflict.js';
 import { apptCard as insuranceCard } from './insurance.js';
 import { can, patientScope, canSeePatient, forbidden, ownOnly, proName } from '../lib/perm.js';
 import { todayLocal, addDays, startOfWeek, addMinutes, isYmd, isHm, longDate } from '../lib/time.js';
@@ -109,7 +110,7 @@ const movable = (a) => ['agendada', 'confirmada'].includes(a.status);
 const waDigits = (phone) => { const d = WA.normalizePhone(phone); return d || ''; };
 const hrefOf = (a) => (a.isGroup ? `/agenda/grupos/encontro/${a.gsid}` : `/agenda/${a.id}`);
 const ctxData = (a) => (a.isGroup ? '' : ctxData0(a));
-const ctxData0 = (a) => html`data-ctx="appt" data-prof="${a.owner_id || ''}" data-id="${a.id}" data-st="${a.status}" data-pid="${a.patient_id}" data-name="${nm(a)}" data-when="${a.starts_at.slice(0, 16)}" data-dur="${a.duration_min}" data-phone="${waDigits(a.phone)}" data-optin="${a.whatsapp_optin ? 1 : 0}" data-link="${a.meeting_link || ''}" data-pay="${a.pay_id || ''}" data-paid="${a.pay_paid ? 1 : 0}" ${movable(a) ? raw('draggable="true" data-move="1"') : ''}`;
+const ctxData0 = (a) => html`data-ctx="appt" data-prof="${a.owner_id || ''}" data-id="${a.id}" data-st="${a.status}" data-pid="${a.patient_id}" data-name="${nm(a)}" data-when="${a.starts_at.slice(0, 16)}" data-dur="${a.duration_min}" data-phone="${waDigits(a.phone)}" data-optin="${a.whatsapp_optin ? 1 : 0}" data-link="${a.meeting_link || ''}" data-pay="${a.pay_id || ''}" data-paid="${a.pay_paid ? 1 : 0}" data-auth="${a.auth_pending ? 1 : 0}" ${movable(a) ? raw('draggable="true" data-move="1"') : ''}`;
 
 const offTags = (list) => (list || []).map((o) => html`<span class="off-tag ${o.blocked ? 'blk' : ''}">${o.blocked ? '⊘' : '☾'} ${o.name ? `${o.name}: ` : ''}${o.text}</span>`);
 
@@ -120,10 +121,11 @@ function apptCard(a, ctx, back) {
       <div class="appt-actions"><a class="chip" href="${hrefOf(a)}">${a.status === 'agendada' ? 'Presença e registro' : 'Ver encontro'}</a></div></article>`;
   }
   const wa = reminder(a);
-  return html`<article class="appt s-${a.status}" ${ctxData(a)} style="--pro:${proColor(a.owner_id)}">
+  return html`<article class="appt s-${a.status}${a.auth_pending ? ' auth-pend' : ''}" ${ctxData(a)} style="--pro:${proColor(a.owner_id)}">
     <button type="button" class="ctx-btn" data-ctx-open aria-label="Mais ações">⋯</button>
     <a href="/agenda/${a.id}" class="appt-main" draggable="false"><b>${a.starts_at.slice(11, 16)}–${addMinutes(a.starts_at, a.duration_min).slice(11, 16)}</b><span>${nm(a)}</span><small>${label(a.modality)}${ctx.showProf && a.prof ? ` · ${a.prof.split(' ')[0]}` : ''}</small></a>
     ${['agendada', 'confirmada'].includes(a.status) && ctx.offIds[a.starts_at.slice(0, 10)]?.has(a.owner_id) ? html`<span class="wa-tag warn" title="O(a) profissional está de folga ou com o dia bloqueado — remarque">⚠ Fora da escala</span>` : ''}
+    ${a.auth_pending ? html`<span class="wa-tag warn" title="Horário ocupado na Agenda Google: aguardando o(a) profissional autorizar">⏳ Aguardando autorização</span>` : ''}
     ${waStatus(a)}
     <div class="appt-actions">${badge(a.status)}
       ${['agendada', 'confirmada'].includes(a.status) ? html`
@@ -163,7 +165,7 @@ function dayGrid(d, ctxIn, today, opts = {}) {
     ${work.map((w) => html`<div class="dg-work" style="top:${w.top}px;height:${w.h}px" title="Horário de atendimento"></div>`)}
     ${Array.from({ length: (to - from) / 60 + 1 }, (_, i) => html`<div class="dg-hour" style="top:${i * 60 * PX}px"><span>${hhmm(from + i * 60)}</span></div>`)}
     ${busy.map(({ b, s, e }) => html`<div class="dg-busy" style="top:${(s - from) * PX}px;height:${Math.max(18, (e - s) * PX - 2)}px" title="Compromisso na Google Agenda${b.prof ? ` de ${b.prof}` : ''} (detalhes ocultos)"><span>${hhmm(s)}–${hhmm(e)} · Ocupado (Google)${b.prof ? ` · ${b.prof}` : ''}</span></div>`)}
-    ${place.map(({ a, s, e, lane }) => html`<a href="${hrefOf(a)}" class="dg-ev s-${a.status} ${opts.week ? 'wk-ev' : ''} ${a.isGroup ? 'dg-grp' : ''}" ${ctxData(a)} style="--pro:${opts.color ? opts.color(a) : proColor(a.owner_id)};top:${(s - from) * PX}px;height:${Math.max(24, (e - s) * PX - 2)}px;left:calc(${L}px + (100% - ${W}px) * ${lane / nLanes});width:calc((100% - ${W}px) / ${nLanes} - ${opts.week ? 2 : 4}px)" title="${a.starts_at.slice(11, 16)}–${hhmm(e)} · ${nm(a)} · ${label(a.modality)} · ${label(a.status)}">
+    ${place.map(({ a, s, e, lane }) => html`<a href="${hrefOf(a)}" class="dg-ev s-${a.status}${a.auth_pending ? ' auth-pend' : ''} ${opts.week ? 'wk-ev' : ''} ${a.isGroup ? 'dg-grp' : ''}" ${ctxData(a)} style="--pro:${opts.color ? opts.color(a) : proColor(a.owner_id)};top:${(s - from) * PX}px;height:${Math.max(24, (e - s) * PX - 2)}px;left:calc(${L}px + (100% - ${W}px) * ${lane / nLanes});width:calc((100% - ${W}px) / ${nLanes} - ${opts.week ? 2 : 4}px)" title="${a.starts_at.slice(11, 16)}–${hhmm(e)} · ${nm(a)} · ${label(a.modality)} · ${label(a.status)}">
       <b>${a.starts_at.slice(11, 16)}–${hhmm(e)}</b> <span>${nm(a)}</span><small>${opts.week ? kindLabel(a) : label(a.modality)}${ctx.showProf && a.prof ? ` · ${a.prof.split(' ')[0]}` : ''}</small></a>`)}
     ${d === today && now >= from && now <= to ? html`<div class="dg-now" style="top:${(now - from) * PX}px" title="Agora"></div>` : ''}
   </div>`;
@@ -295,7 +297,7 @@ r.get('/', async (req, res) => {
         return html`<div class="am-cell ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : ''} ${off.length && !list.length ? 'off' : ''}" data-slot-day="${d}" data-drop-day="${d}">
           <a class="am-num" href="${url('dia', d)}" title="Ver o dia">${Number(d.slice(8))}</a>
           ${off.length ? html`<span class="am-off" title="${off.map((o) => `${o.name ? `${o.name}: ` : ''}${o.text}`).join(' · ')}">${off.some((o) => o.blocked) ? '⊘' : '☾'}</span>` : ''}
-          <div class="am-evs">${list.slice(0, 3).map((a) => html`<a href="${hrefOf(a)}" class="am-ev s-${a.status} ${a.isGroup ? 'dg-grp' : ''}" ${ctxData(a)} style="--pro:${proColor(a.owner_id)}" title="${a.starts_at.slice(11, 16)} ${nm(a)} · ${label(a.status)}"><b>${a.starts_at.slice(11, 16)}</b> ${nm(a).split(' ')[0]}</a>`)}
+          <div class="am-evs">${list.slice(0, 3).map((a) => html`<a href="${hrefOf(a)}" class="am-ev s-${a.status}${a.auth_pending ? ' auth-pend' : ''} ${a.isGroup ? 'dg-grp' : ''}" ${ctxData(a)} style="--pro:${proColor(a.owner_id)}" title="${a.starts_at.slice(11, 16)} ${nm(a)} · ${label(a.status)}"><b>${a.starts_at.slice(11, 16)}</b> ${nm(a).split(' ')[0]}</a>`)}
             ${list.length > 3 ? html`<a class="am-more" href="${url('dia', d)}">+${list.length - 3} mais</a>` : ''}
             ${(() => { const bz = dayBusy(ctx, d); return bz.length ? html`<span class="am-busy" title="Compromissos na Google Agenda (detalhes ocultos)">${bz[0].allDay ? 'Dia todo' : busyLabel(bz[0], d).slice(0, 5)} ocupado${bz.length > 1 ? ` +${bz.length - 1}` : ''}</span>` : ''; })()}</div>
           ${list.length ? html`<a class="am-count" href="${url('dia', d)}">${list.length}</a>` : ''}
@@ -326,7 +328,7 @@ r.get('/', async (req, res) => {
     ${!ownOnly(req.user) && ctx.allPros.length > 1 ? html`<nav class="ag-pros" aria-label="Agenda de">
       <a href="/agenda?v=${view}&d=${ref}&prof=todos" class="${!profSel ? 'on' : ''}">Todos os profissionais</a>
       ${ctx.allPros.map((u) => html`<a href="/agenda?v=${view}&d=${ref}&prof=${u.id}" class="${profSel === u.id ? 'on' : ''}"><i class="pro-dot" style="background:${proColor(u.id)}"></i>${proName(u)}</a>`)}</nav>` : ''}`;
-  const live = html`<div class="ag-live" ${ctx.pros.length > 1 ? raw('data-multi="1"') : ''} data-agenda data-view="${view}" data-back="${back}" data-wa="${waOn ? 1 : 0}" data-pront="${can(req.user, 'prontuario') ? 1 : 0}" data-fin="${can(req.user, 'financeiro') ? 1 : 0}">${body}</div>`;
+  const live = html`<div class="ag-live" ${ctx.pros.length > 1 ? raw('data-multi="1"') : ''} data-agenda data-view="${view}" data-back="${back}" data-wa="${waOn ? 1 : 0}" data-pront="${can(req.user, 'prontuario') ? 1 : 0}" data-fin="${can(req.user, 'financeiro') ? 1 : 0}" data-me="${req.user.id}">${body}</div>`;
   const viewNav = html`<nav class="seg ag-views" aria-label="Visão da agenda">${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']].map(([v, l]) => html`<a href="${url(v, ref)}" class="${view === v ? 'on' : ''}" ${view === v ? raw('aria-current="page"') : ''}>${l}</a>`)}</nav>`;
 
   if (layout === 'nova') {
@@ -505,6 +507,9 @@ r.post('/nova', async (req, res) => {
   }
   const warnings = [], created = [], skipped = [];
   const sched = p.owner_id ? await SC.getSchedule(p.owner_id) : null;
+  // Agenda Google do(a) profissional: horários ocupados de todas as repetições numa consulta só
+  const gchk = await GC.check(p.owner_id, Array.from({ length: repeat }, (_, i) => `${addDays(b.date, i * 7)} ${b.time}:00`), dur);
+  const pending = [];
   for (let i = 0; i < repeat; i++) {
     const start = `${addDays(b.date, i * 7)} ${b.time}:00`;
     // Escala e bloqueios do(a) profissional (a menos que seja um encaixe).
@@ -512,17 +517,18 @@ r.post('/nova', async (req, res) => {
       const chk = await SC.checkSlot(p.owner_id, start, dur, sched);
       if (!chk.ok) { skipped.push(`${brDate(start)}: ${chk.reason}`); continue; }
     }
+    const gact = GC.action(gchk, start, req.user.id);
+    if (gact === 'bloquear') { skipped.push(`${brDate(start)}: horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}`); continue; }
     const c = await conflicts(start, dur, p.owner_id);
     if (c.length) warnings.push(`${brDate(start)} ${b.time} (com ${nm(c[0])})`);
-    else if (i < 4) {
-      const busy = await googleBusy(p.owner_id, start, dur);
-      if (busy.length) warnings.push(`${brDate(start)} ${b.time} (Google Agenda: ${busy[0]})`);
-    }
-    const ins = await q('INSERT INTO appointments (patient_id, starts_at, duration_min, modality, meeting_link, tele_provider, tele_used, patient_note, created_by, plan_id) VALUES (?,?,?,?,?,?,?,?,?,?)', [p.id, start, dur, modality, prov === 'manual' ? link : null, prov, prov === 'manual' && link ? 'manual' : null, str(b.patient_note, 500) || null, req.user.id, planId]);
+    else if (gact === 'avisar') warnings.push(`${brDate(start)} ${b.time} (Google Agenda: horário ocupado)`);
+    const pend = gact === 'autorizar';
+    const ins = await q('INSERT INTO appointments (patient_id, starts_at, duration_min, modality, meeting_link, tele_provider, tele_used, patient_note, created_by, plan_id, auth_pending, auth_requested_by, auth_notify) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [p.id, start, dur, modality, prov === 'manual' ? link : null, prov, prov === 'manual' && link ? 'manual' : null, str(b.patient_note, 500) || null, req.user.id, planId, pend ? 1 : 0, pend ? req.user.id : null, pend && b.n_wa_patient ? 1 : 0]);
     created.push(ins.insertId);
+    if (pend) pending.push(ins.insertId);
   }
   if (!created.length) {
-    return res.flash(`Não agendado — ${skipped.join('; ')}. Escolha outro dia/horário ou marque “Encaixe”.`, 'err').redirect(`/agenda/nova?paciente=${p.id}`);
+    return res.flash(`Não agendado — ${skipped.join('; ')}. Escolha outro dia/horário${skipped.every((x) => /Agenda Google/.test(x)) ? '' : ' ou marque “Encaixe”'}.`, 'err').redirect(`/agenda/nova?paciente=${p.id}`);
   }
   await audit(req, 'agenda-criar', `patient:${p.id}`);
   CRM.onAppointment(p.id);
@@ -530,14 +536,16 @@ r.post('/nova', async (req, res) => {
   if (created.length) { await syncAppointment(created[0]); syncLater(created.slice(1)); }
   const parts = [created.length > 1 ? `${created.length} sessões agendadas.` : 'Sessão agendada.'];
   // Avisos escolhidos no formulário
-  if (b.n_wa_patient) { const r1 = await WA.sendBookingToPatient(created, req.user.id); parts.push(r1.ok ? 'Paciente avisado pelo WhatsApp.' : `WhatsApp do paciente não enviado: ${r1.error}`); if (!r1.ok) warnings.push('whatsapp'); }
+  const ready = created.filter((id) => !pending.includes(id)); // as que aguardam autorização avisam o paciente depois
+  if (pending.length) { await GC.askOwner(pending, req.user.id); parts.push(`${pending.length === created.length ? (created.length > 1 ? 'Todas aguardam' : 'Aguarda') : `${pending.length} aguarda(m)`} a autorização de ${GC.proFirst(gchk.owner)} (horário ocupado na Agenda Google)${b.n_wa_patient ? '; o paciente é avisado quando for autorizada' : ''}.`); }
+  if (b.n_wa_patient && ready.length) { const r1 = await WA.sendBookingToPatient(ready, req.user.id); parts.push(r1.ok ? 'Paciente avisado pelo WhatsApp.' : `WhatsApp do paciente não enviado: ${r1.error}`); if (!r1.ok) warnings.push('whatsapp'); }
   if (b.n_wa_pro) { const r2 = await WA.sendBookingToProfessional(created, req.user.id); parts.push(r2.ok ? 'Profissional avisado pelo WhatsApp.' : `WhatsApp do profissional não enviado: ${r2.error}`); if (!r2.ok) warnings.push('whatsapp'); }
   if (b.n_push && p.owner_id) {
     const first = await one('SELECT starts_at FROM appointments WHERE id = ?', [created[0]]);
     const pn = String(p.social_name || p.name).trim().split(/\s+/);
     PUSH.notify(p.owner_id, { title: '📅 Nova sessão agendada', body: `${pn[0]}${pn.length > 1 ? ` ${pn[pn.length - 1][0]}.` : ''} — ${weekday(first.starts_at.slice(0, 10))} ${brDate(first.starts_at).slice(0, 5)} às ${first.starts_at.slice(11, 16)}${created.length > 1 ? ` (+${created.length - 1})` : ''}`, url: `/agenda/${created[0]}`, tag: `appt-${created[0]}` });
   }
-  if (skipped.length) parts.push(`Puladas por escala/bloqueio: ${skipped.join('; ')}.`);
+  if (skipped.length) parts.push(`Puladas: ${skipped.join('; ')}.`);
   // idade do paciente fora das faixas que o(a) profissional atende (só avisa; quem agenda decide)
   if (p.owner_id && p.birth_date) {
     const pro = await one('SELECT name, title, ages FROM users WHERE id = ?', [p.owner_id]); const yrs = Att.ageYears(p.birth_date);
@@ -545,7 +553,7 @@ r.post('/nova', async (req, res) => {
   }
   const conflictsW = warnings.filter((w) => w !== 'whatsapp' && w !== 'idade');
   if (conflictsW.length) parts.push(`Atenção, conflito de horário em ${conflictsW.join('; ')}.`);
-  res.flash(parts.join(' '), skipped.length || warnings.length ? 'warn' : 'ok');
+  res.flash(parts.join(' '), skipped.length || warnings.length || pending.length ? 'warn' : 'ok');
   res.redirect(`/agenda?semana=${b.date}`);
 });
 
@@ -565,6 +573,11 @@ r.get('/:id', async (req, res, next) => {
       ${can(req.user, 'prontuario') ? html`<a class="btn ghost" href="/pacientes/${a.patient_id}?aba=prontuario">Registrar evolução</a>` : ''}
       ${FEATURES.brinquedoteca && can(req.user, 'prontuario') && a.modality === 'online' && !(a.tele_used === 'propria' || /\/tc\//.test(a.meeting_link || '')) ? html`<a class="btn ghost" href="/jogos/online/${a.id}" title="Jogos da Brinquedoteca com link para a criança (sessão pelo Meet ou Zoom)">🎲 Jogos</a>` : ''}</div></header>
     ${apptForm({ ...a, plans: (await Ins.plansOf(a.patient_id, true)).map((x) => [x.id, x.insurer]), teleAllowed: Tele.allowed(await Tele.config()), escalaAtual: (await escalaMap())[a.owner_id] || '' }, await patientOptions(req, a.patient_id), `/agenda/${a.id}`, false)}
+    ${a.auth_pending ? html`<section class="card auth-box"><h2>⏳ Aguardando autorização</h2>
+      <p>Este horário está ocupado na Agenda Google de ${a.prof || 'profissional'}. A sessão só vai para a agenda Google e o paciente só é avisado depois que ${a.prof || 'a profissional'} autorizar.</p>
+      ${a.owner_id === req.user.id ? html`<div class="actions"><form method="post" action="/agenda/${a.id}/autorizar"><button class="btn">✓ Autorizar</button></form>
+        <form method="post" action="/agenda/${a.id}/recusar" data-confirm="Recusar? A sessão será cancelada."><button class="btn ghost danger">✗ Recusar</button></form></div>` : html`<p class="small muted">${a.prof || 'A profissional'} recebeu um aviso para autorizar ou recusar.</p>`}
+    </section>` : ''}
     ${await insuranceCard(req, a)}
     ${a.patient_note ? html`<section class="card"><h2>Recado para o paciente</h2><p class="pre">${a.patient_note}</p></section>` : ''}
     <section class="card"><h2>WhatsApp</h2>
@@ -590,7 +603,9 @@ r.get('/:id', async (req, res, next) => {
     ${fin ? html`<section class="card"><h2>Pagamento desta sessão</h2>
       ${pays.length ? pays.map((pay) => html`<p>${pay.description} · ${money(pay.amount)} · <b>${pay.paid_at ? `pago em ${brDate(pay.paid_at)}` : pay.origin === 'convenio' ? `a receber do convênio (previsto ${brDate(pay.due_date)})` : 'em aberto'}</b> · <a class="link" href="/financeiro/${pay.id}">abrir lançamento</a></p>`)
       : html`<p class="muted">Ao marcar a sessão como realizada, o lançamento é criado automaticamente${a.plan_id ? ' com o valor da tabela do convênio (e a coparticipação, se houver)' : ` com o valor cadastrado do paciente${a.session_fee ? '' : ' (cadastre o valor da sessão na ficha)'}`}.</p>`}
-    </section>` : ''}`,
+    </section>` : ''}
+    ${(fin ? !pays.some((x) => x.paid_at) : true) ? html`<section class="card"><h2>Excluir sessão</h2><p class="small muted">Apaga a sessão definitivamente (some da agenda, da agenda Google e dos lembretes). Para manter o histórico, prefira mudar o status para “Cancelada”.</p>
+      <form method="post" action="/agenda/${a.id}/excluir" data-confirm="Excluir definitivamente esta sessão?"><button class="btn danger">🗑 Excluir sessão</button></form></section>` : ''}`,
   }));
 });
 
@@ -608,11 +623,17 @@ r.post('/:id', async (req, res, next) => {
   const start = `${b.date} ${b.time}:00`;
   const dur = Math.min(240, Math.max(10, int(b.duration_min) || 40));
   const status = STATUSES.includes(b.status) ? b.status : a.status;
-  if (!b.encaixe && ['agendada', 'confirmada'].includes(status) && (start !== a.starts_at || dur !== a.duration_min)) {
+  let gact = 'ok';
+  if (['agendada', 'confirmada'].includes(status) && (start !== a.starts_at || dur !== a.duration_min)) {
     const owner = await one('SELECT owner_id FROM patients WHERE id = ?', [a.patient_id]);
-    const chk = await SC.checkSlot(owner?.owner_id, start, dur);
-    if (!chk.ok) return res.flash(`Não alterado — ${brDate(start)}: ${chk.reason}. Escolha outro horário ou marque “Encaixe”.`, 'err').redirect(`/agenda/${a.id}`);
+    if (!b.encaixe) {
+      const chk = await SC.checkSlot(owner?.owner_id, start, dur);
+      if (!chk.ok) return res.flash(`Não alterado — ${brDate(start)}: ${chk.reason}. Escolha outro horário ou marque “Encaixe”.`, 'err').redirect(`/agenda/${a.id}`);
+    }
+    const gchk = await GC.check(owner?.owner_id, start, dur); gact = GC.action(gchk, start, req.user.id);
+    if (gact === 'bloquear') return res.flash(`Não alterado — ${brDate(start)} às ${b.time}: horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}. Escolha outro horário.`, 'err').redirect(`/agenda/${a.id}`);
   }
+  if (gact === 'autorizar') await q('UPDATE appointments SET auth_pending = 1, auth_requested_by = ?, auth_notify = 0 WHERE id = ?', [req.user.id, a.id]);
   if (start !== a.starts_at) await q('UPDATE appointments SET wa_reminder_at = NULL, wa_reminder2_at = NULL, wa_reply = NULL, wa_reply_at = NULL WHERE id = ?', [a.id]); // novo horário → novos lembretes
   const typed = str(b.meeting_link, 500) || null;
   const prov = ['propria', 'meet', 'zoom', 'manual'].includes(b.tele_provider) ? b.tele_provider : (typed && typed !== a.meeting_link ? 'manual' : null);
@@ -634,7 +655,8 @@ r.post('/:id', async (req, res, next) => {
   const freed = ['agendada', 'confirmada'].includes(a.status) && (status === 'cancelada' || start !== a.starts_at) ? await Waitlist.slotFreed({ ...a, owner_id: p.owner_id }, req.user.id) : null;
   const c = status === 'cancelada' ? [] : await conflicts(start, dur, p.owner_id, a.id);
   await audit(req, 'agenda-editar', `appointment:${a.id}`);
-  res.flash((c.length ? `Salvo, mas há conflito com ${nm(c[0])} às ${c[0].starts_at.slice(11, 16)}.` : 'Sessão atualizada.') + freedMsg(freed), c.length ? 'warn' : 'ok').redirect(`/agenda?semana=${b.date}`);
+  if (gact === 'autorizar') { await GC.askOwner([a.id], req.user.id); return res.flash(`Salvo. O novo horário aguarda a autorização do(a) profissional (ocupado na Agenda Google).${freedMsg(freed)}`, 'warn').redirect(`/agenda?semana=${b.date}`); }
+  res.flash((gact === 'avisar' ? 'Atenção: horário ocupado na Agenda Google. ' : '') + (c.length ? `Salvo, mas há conflito com ${nm(c[0])} às ${c[0].starts_at.slice(11, 16)}.` : 'Sessão atualizada.') + freedMsg(freed), c.length ? 'warn' : 'ok').redirect(`/agenda?semana=${b.date}`);
 });
 
 // Atendimento da sessão: “0” = particular; um id = carteirinha ativa do próprio paciente; vazio = a padrão do paciente
@@ -707,11 +729,16 @@ r.post('/:id/mover', express.json({ limit: '4kb' }), async (req, res) => {
     const c = await conflicts(start, a.duration_min, a.owner_id, a.id);
     if (c.length) return res.json({ ok: false, needForce: true, error: `Conflito com ${nm(c[0])} às ${c[0].starts_at.slice(11, 16)}.` });
   }
+  const gchk = await GC.check(a.owner_id, start, a.duration_min); const gact = GC.action(gchk, start, req.user.id);
+  if (gact === 'bloquear') return res.json({ ok: false, error: `${brDate(start)} às ${time}: horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}.` });
   await q('UPDATE appointments SET starts_at = ?, wa_reminder_at = NULL, wa_reminder2_at = NULL, wa_reply = NULL, wa_reply_at = NULL WHERE id = ?', [start, a.id]);
+  if (gact === 'autorizar') { await q('UPDATE appointments SET auth_pending = 1, auth_requested_by = ?, auth_notify = ? WHERE id = ?', [req.user.id, b.notify ? 1 : 0, a.id]); await GC.askOwner([a.id], req.user.id); }
   await syncAppointment(a.id);
   await audit(req, 'agenda-remarcar', `appointment:${a.id} ${a.starts_at.slice(0, 16)} -> ${start.slice(0, 16)}`);
   let msg = `${nm(a)} remarcado(a) para ${weekday(date)}, ${brDate(date)} às ${time}.`;
-  if (b.notify) { const w = await WA.sendBookingToPatient([a.id], req.user.id); msg += w.ok ? ' Paciente avisado pelo WhatsApp.' : ` WhatsApp não enviado: ${w.error}`; }
+  if (gact === 'autorizar') msg += ` Aguarda a autorização de ${GC.proFirst(gchk.owner)} (horário ocupado na Agenda Google)${b.notify ? '; o paciente é avisado quando for autorizada' : ''}.`;
+  else if (gact === 'avisar') msg += ' Atenção: horário ocupado na Agenda Google.';
+  if (b.notify && gact !== 'autorizar') { const w = await WA.sendBookingToPatient([a.id], req.user.id); msg += w.ok ? ' Paciente avisado pelo WhatsApp.' : ` WhatsApp não enviado: ${w.error}`; }
   msg += freedMsg(await Waitlist.slotFreed(a, req.user.id)); // o horário antigo vai para a lista de espera
   res.flash(msg);
   res.json({ ok: true });
@@ -727,11 +754,29 @@ r.post('/:id/repetir', async (req, res, next) => {
   if (!chk.ok) return res.flash(`Não repetido — ${brDate(start)}: ${chk.reason}.`, 'err').redirect(back);
   const c = await conflicts(start, a.duration_min, a.owner_id);
   if (c.length) return res.flash(`Não repetido — conflito com ${nm(c[0])} às ${c[0].starts_at.slice(11, 16)} em ${brDate(start)}.`, 'err').redirect(back);
-  const ins = await q('INSERT INTO appointments (patient_id, starts_at, duration_min, modality, meeting_link, created_by) VALUES (?,?,?,?,?,?)', [a.patient_id, start, a.duration_min, a.modality, a.modality === 'online' ? a.meeting_link : null, req.user.id]);
+  const gchk = await GC.check(a.owner_id, start, a.duration_min); const gact = GC.action(gchk, start, req.user.id);
+  if (gact === 'bloquear') return res.flash(`Não repetido — ${brDate(start)} às ${start.slice(11, 16)}: horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}.`, 'err').redirect(back);
+  const pend = gact === 'autorizar';
+  const ins = await q('INSERT INTO appointments (patient_id, starts_at, duration_min, modality, meeting_link, created_by, auth_pending, auth_requested_by) VALUES (?,?,?,?,?,?,?,?)', [a.patient_id, start, a.duration_min, a.modality, a.modality === 'online' ? a.meeting_link : null, req.user.id, pend ? 1 : 0, pend ? req.user.id : null]);
   syncLater([ins.insertId]);
+  if (pend) await GC.askOwner([ins.insertId], req.user.id);
   await audit(req, 'agenda-repetir', `appointment:${a.id} -> ${ins.insertId}`);
-  res.flash(`Sessão repetida em ${weekday(start.slice(0, 10))}, ${brDate(start)} às ${start.slice(11, 16)}.`).redirect(back);
+  res.flash(`Sessão repetida em ${weekday(start.slice(0, 10))}, ${brDate(start)} às ${start.slice(11, 16)}.${pend ? ` Aguarda a autorização de ${GC.proFirst(gchk.owner)} (horário ocupado na Agenda Google).` : gact === 'avisar' ? ' Atenção: horário ocupado na Agenda Google.' : ''}`, pend || gact === 'avisar' ? 'warn' : 'ok').redirect(back);
 });
+
+// Horário ocupado na Agenda Google: o(a) profissional autoriza ou recusa (recusar cancela a sessão)
+for (const [path, ok] of [['autorizar', true], ['recusar', false]]) {
+  r.post(`/:id/${path}`, async (req, res, next) => {
+    const a = await one('SELECT a.*, p.owner_id, p.name, p.social_name FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?', [int(req.params.id)]);
+    if (!a) return next();
+    const back = safeBack(req.body.back, `/agenda/${a.id}`);
+    if (!a.auth_pending) return res.flash('Esta sessão não está aguardando autorização.', 'warn').redirect(back);
+    if (Number(a.owner_id) !== Number(req.user.id)) return res.flash('Só o(a) profissional da sessão pode autorizar ou recusar.', 'err').redirect(back);
+    await GC.answer(a, ok, req.user.id);
+    await audit(req, ok ? 'agenda-autorizar' : 'agenda-recusar', `appointment:${a.id}`);
+    res.flash(ok ? `Sessão de ${nm(a)} autorizada.${a.auth_notify ? ' Paciente avisado pelo WhatsApp.' : ''}` : `Sessão de ${nm(a)} recusada e cancelada. Quem marcou foi avisado.`).redirect(back);
+  });
+}
 
 // Excluir a sessão (não permitido se já houver pagamento recebido)
 r.post('/:id/excluir', async (req, res, next) => {
@@ -742,6 +787,7 @@ r.post('/:id/excluir', async (req, res, next) => {
   let freed = null;
   if (a.status !== 'cancelada') { await q("UPDATE appointments SET status = 'cancelada' WHERE id = ?", [a.id]); await autoPayment({ ...a, status: 'cancelada' }); }
   if (['agendada', 'confirmada'].includes(a.status)) freed = await Waitlist.slotFreed({ ...a, id: null }, req.user.id);
+  if (a.auth_pending) await q('UPDATE appointments SET auth_pending = 0 WHERE id = ?', [a.id]);
   await syncAppointment(a.id); // remove da Google Agenda
   await q('UPDATE payments SET appointment_id = NULL WHERE appointment_id = ?', [a.id]);
   await q('UPDATE wa_messages SET appointment_id = NULL WHERE appointment_id = ?', [a.id]);

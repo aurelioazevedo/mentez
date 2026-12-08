@@ -4207,3 +4207,7 @@ img.mz2-avxl{display:block}
 .wl-chip small.muted{font-weight:400;margin-left:2px}
 .bk-opt .bk-pub{display:block;margin-top:2px;color:var(--muted)}
 .wl-chip input:checked + span small.muted{color:inherit;opacity:.8}
+
+/* Sessão aguardando autorização (horário ocupado na Agenda Google do(a) profissional) */
+.auth-pend { outline: 2px dashed #c98a1b; outline-offset: -2px; opacity: .78; }
+.auth-box { border-left: 4px solid #c98a1b; }

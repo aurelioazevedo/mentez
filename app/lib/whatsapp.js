@@ -409,7 +409,7 @@ export async function processDueReminders({ maxPerRun = 25, delayMs = null } = {
     if (mainOk) {
       const minLead = c.secondReminder ? c.secondHours + 1 : 1;
       const due = await q(`SELECT a.id FROM appointments a JOIN patients p ON p.id = a.patient_id
-        WHERE a.status IN ('agendada','confirmada') AND a.wa_reminder_at IS NULL AND p.whatsapp_optin = 1 AND p.phone IS NOT NULL AND p.phone <> ''
+        WHERE a.status IN ('agendada','confirmada') AND a.wa_reminder_at IS NULL AND a.auth_pending = 0 AND p.whatsapp_optin = 1 AND p.phone IS NOT NULL AND p.phone <> ''
           AND a.starts_at > DATE_ADD(NOW(), INTERVAL ? HOUR) AND a.starts_at <= DATE_ADD(NOW(), INTERVAL ? HOUR)
         ORDER BY a.starts_at LIMIT ?`, [minLead, c.hours, maxPerRun]);
       for (const { id } of due) {
@@ -427,7 +427,7 @@ export async function processDueReminders({ maxPerRun = 25, delayMs = null } = {
     //    nem se o paciente pediu para remarcar e isso ainda não foi resolvido.
     if (noticeOk) {
       const due = await q(`SELECT a.id FROM appointments a JOIN patients p ON p.id = a.patient_id
-        WHERE a.status IN ('agendada','confirmada') AND a.wa_reminder2_at IS NULL AND p.whatsapp_optin = 1 AND p.phone IS NOT NULL AND p.phone <> ''
+        WHERE a.status IN ('agendada','confirmada') AND a.wa_reminder2_at IS NULL AND a.auth_pending = 0 AND p.whatsapp_optin = 1 AND p.phone IS NOT NULL AND p.phone <> ''
           AND a.starts_at > DATE_ADD(NOW(), INTERVAL 10 MINUTE) AND a.starts_at <= DATE_ADD(NOW(), INTERVAL ? HOUR)
           AND (a.wa_reminder_at IS NULL OR a.wa_reminder_at < DATE_SUB(NOW(), INTERVAL 3 HOUR))
           AND NOT (a.wa_reply <=> 'remarcar' AND a.wa_reschedule_done = 0)

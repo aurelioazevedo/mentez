@@ -5,7 +5,7 @@ icone: calendar
 ordem: 34
 publico: equipe
 atualizado: 2026-12-08
-palavras: google agenda, google calendar, conectar google, reconectar, agenda sessões, livre ocupado, horário ocupado, trocar conta google, desconectar google, meet, ical, privacidade google
+palavras: google agenda, autorizar sessão, bloquear horário ocupado, conflito de horário, google calendar, conectar google, reconectar, agenda sessões, livre ocupado, horário ocupado, trocar conta google, desconectar google, meet, ical, privacidade google
 ---
 # Google Agenda
 
@@ -22,9 +22,16 @@ A agenda “· Sessões” aparece na lista de agendas do Google, com cor própr
 ## Horário ocupado
 Para não marcar sessão em cima de um compromisso pessoal, a Mentez consulta só se o horário está **livre ou ocupado** na sua agenda principal do Google. Ela não lê títulos, participantes nem detalhes. Ao marcar uma sessão num horário ocupado, aparece o aviso “Google Agenda: horário ocupado”. O agendamento online e o Zelo também deixam de oferecer esses horários. Compromissos marcados como “Disponível” no Google não bloqueiam.
 
+**Quando outra pessoa marca por cima** (recepção, outra profissional), vale a sua escolha em Preferências:
+- **Só avisar** (padrão): a sessão é marcada e aparece o aviso.
+- **Bloquear**: ninguém marca nesse horário; você mesma(o) ainda pode marcar.
+- **Pedir minha autorização**: a sessão fica **aguardando autorização** (borda tracejada na agenda). Você recebe um aviso no celular (notificação e WhatsApp, se configurado) com o link. Abra a sessão e toque em **Autorizar** ou **Recusar** — ou use o botão direito sobre ela na agenda. Enquanto aguarda, a sessão não vai para o Google e o paciente não recebe aviso nem lembrete. Ao autorizar, ela vai para o Google e o paciente é avisado (se quem marcou pediu). Ao recusar, a sessão é cancelada. Quem marcou é avisado nos dois casos.
+Quando é você que marca na sua própria agenda, só aparece o aviso.
+
 ## Preferências
 - **Título dos eventos:** iniciais (padrão), primeiro nome ou nome completo do paciente.
 - **Google Meet:** cria o link do Meet sozinho para sessões on-line sem link.
+- **Quando outra pessoa marcar num horário ocupado:** só avisar, bloquear ou pedir sua autorização (veja “Horário ocupado”).
 - **Sincronizar próximas sessões agora:** reenvia tudo, útil depois de um erro.
 
 ## Aviso “A conexão com o Google ficou mais restrita”

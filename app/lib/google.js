@@ -261,7 +261,7 @@ export async function syncAppointment(id) {
   // Teleconsulta: gera/atualiza o link da plataforma escolhida (sala própria, Zoom ou Meet)
   let prov = null;
   try { prov = await (await import('./tele.js')).ensureLink(a); } catch (e) { console.error('teleconsulta', a.id, e.message); }
-  if (a.demo || !(await config())) return; // demonstração não vai para o Google Agenda
+  if (a.demo || a.auth_pending || !(await config())) return; // demonstração não vai para o Google Agenda
   try {
     // Paciente mudou de profissional: remove da agenda antiga.
     if (a.google_event_id && a.google_owner_id && a.google_owner_id !== a.owner_id) {

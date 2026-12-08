@@ -5,7 +5,7 @@ icone: calendar
 ordem: 2
 publico: equipe
 atualizado: 2026-12-08
-palavras: agendar, marcar sessão, consulta, horário, recorrente, semanal, quinzenal, remarcar, cancelar, falta, confirmada, bloqueio, férias, google agenda, cores
+palavras: agendar, excluir sessão, apagar sessão, botão direito, autorizar sessão, marcar sessão, consulta, horário, recorrente, semanal, quinzenal, remarcar, cancelar, falta, confirmada, bloqueio, férias, google agenda, cores
 ---
 # Agenda
 
@@ -19,6 +19,10 @@ palavras: agendar, marcar sessão, consulta, horário, recorrente, semanal, quin
 ## Remarcar ou cancelar
 - Clique na sessão → **Remarcar**: escolha o novo dia e horário. Em sessões recorrentes, o sistema pergunta se muda só esta ou também as seguintes.
 - **Cancelar**: informe o motivo. Se a lista de espera estiver ligada, o horário pode ser oferecido automaticamente a quem está esperando.
+- **Excluir**: botão direito sobre a sessão → **Excluir sessão**, ou abra a sessão e use **Excluir sessão** no fim da página. Apaga de vez (some da agenda, do Google Agenda e dos lembretes). Sessões com pagamento recebido não podem ser excluídas: cancele. Para manter o histórico, prefira cancelar.
+
+## Menu do botão direito
+Clique com o botão direito (no celular, toque e segure) sobre a sessão para: abrir a sessão, mudar a situação (confirmar, chegou, iniciar, realizada, falta, cancelar), remarcar, repetir na próxima semana, enviar lembrete ou abrir a conversa no WhatsApp, copiar o link da chamada, abrir a ficha, registrar evolução, registrar ou cobrar o pagamento e excluir. Em sessão aguardando autorização, a profissional vê também **Autorizar** e **Recusar**.
 
 ## Situações da sessão
 Agendada → Confirmada (o paciente respondeu ao lembrete) → Aguardando (chegou na recepção) → Em atendimento → Realizada. Também: Falta e Cancelada.
@@ -33,7 +37,7 @@ Ao marcar **Realizada**, o sistema lembra do registro da sessão (evolução) e 
 Em **Agenda → Escala e bloqueios** ([abrir](/escala)) cadastre bloqueios de horário, folgas e férias. Esses horários não aparecem para o agendamento on-line nem para o Zelo.
 
 ## Google Agenda
-Cada profissional conecta a própria conta Google em [Conta → Google Agenda](/conta#google). As sessões vão para o Google Agenda e os horários ocupados de lá bloqueiam o horário na Mentez. Detalhes em [Google Agenda](/ajuda/google-agenda). Se o acesso ao Google expirar (aparece o aviso para conectar de novo), as mudanças ficam guardadas: ao reconectar, o sistema envia as sessões novas e tira do Google as que foram canceladas nesse meio-tempo.
+Cada profissional conecta a própria conta Google em [Conta → Google Agenda](/conta#google). As sessões vão para o Google Agenda e os horários ocupados de lá bloqueiam o horário na Mentez. Se o horário estiver ocupado no Google, conforme a escolha da profissional, o sistema só avisa, bloqueia ou deixa a sessão **aguardando autorização** (com borda tracejada na agenda) até ela autorizar. Detalhes em [Google Agenda](/ajuda/google-agenda). Se o acesso ao Google expirar (aparece o aviso para conectar de novo), as mudanças ficam guardadas: ao reconectar, o sistema envia as sessões novas e tira do Google as que foram canceladas nesse meio-tempo.
 
 ## Grupos
 Encontros de grupo aparecem como um só bloco (“Grupo X · 6/8”). Clique nele para marcar a presença e fazer o registro. Veja o artigo **Atendimento em grupo**.
