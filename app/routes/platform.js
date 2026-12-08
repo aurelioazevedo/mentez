@@ -83,6 +83,7 @@ handle.get('/google/retorno', async (req, res) => {
   res.redirect(`https://${host}/conta/google/retorno?${qs}`);
 });
 handle.get('/sw.js', (_req, res) => res.set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }).type('application/javascript').sendFile(path.join(PUBLIC_DIR, 'sw.js')));
+handle.use(/^\/minha-conta\/foto$/, express.urlencoded({ extended: false, limit: '600kb', parameterLimit: 10 })); // foto do perfil recortada (base64)
 handle.use(express.urlencoded({ extended: false, limit: '50kb' }), checkOrigin, flash);
 handle.use((req, res, next) => { res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }); next(); });
 
@@ -106,7 +107,7 @@ async function ensureTables() {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await T.pq(`CREATE TABLE IF NOT EXISTS platform_settings (k VARCHAR(60) PRIMARY KEY, v TEXT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   // equipe: papel, situação e convite por link (só o hash do código fica guardado)
-  for (const [c, d] of [['role', "VARCHAR(20) NOT NULL DEFAULT 'admin'"], ['active', 'TINYINT(1) NOT NULL DEFAULT 1'], ['invite_hash', 'CHAR(64) NULL'], ['invite_expires', 'DATETIME NULL'], ['invited_by', 'VARCHAR(190) NULL'], ['phone', 'VARCHAR(40) NULL']]) {
+  for (const [c, d] of [['role', "VARCHAR(20) NOT NULL DEFAULT 'admin'"], ['active', 'TINYINT(1) NOT NULL DEFAULT 1'], ['invite_hash', 'CHAR(64) NULL'], ['invite_expires', 'DATETIME NULL'], ['invited_by', 'VARCHAR(190) NULL'], ['phone', 'VARCHAR(40) NULL'], ['photo', 'MEDIUMBLOB NULL'], ['photo_v', 'INT NOT NULL DEFAULT 0'], ['photo_orig', 'MEDIUMBLOB NULL']]) {
     try { await T.pq(`ALTER TABLE platform_users ADD COLUMN ${c} ${d}`); } catch (e) { if (!/Duplicate column/i.test(e.message)) throw e; }
   }
 }
@@ -115,7 +116,7 @@ handle.use((req, res, next) => { (ready ||= ensureTables().then(() => Billing.mi
 handle.use((req, res, next) => {
   const s = unsign(parseCookies(req)[COOKIE]);
   if (!s) return next();
-  T.pone('SELECT id, name, email, phone, role, active, session_version FROM platform_users WHERE id = ?', [s.uid]).then((u) => { if (u && u.active && u.session_version === s.sv) req.admin = u; next(); }, next);
+  T.pone('SELECT id, name, email, phone, role, active, session_version, photo_v FROM platform_users WHERE id = ?', [s.uid]).then((u) => { if (u && u.active && u.session_version === s.sv) req.admin = u; next(); }, next);
 });
 const log = (req, action, tenantId = null, detail = null) => T.pq('INSERT INTO platform_audit (actor, action, tenant_id, detail) VALUES (?,?,?,?)', [req.admin?.email || 'anônimo', action, tenantId, detail ? String(detail).slice(0, 500) : null]).catch(() => {});
 
@@ -186,6 +187,8 @@ const RULES = [
 ];
 const allowed = (role, method, path) => { const r = RULES.find(([m, re]) => (m === '*' || m === method) && re.test(path)); return !r || r[2].includes(role || 'admin'); };
 const LOGO = (dark = false) => raw(`<img class="mz2-logo" src="/static/img/mentez/${dark ? 'logo-dark' : 'logo'}.png" alt="Mentez" width="150" height="31">`);
+// foto do perfil da equipe (ou as iniciais, sem foto)
+const meAv = (u, cls = '') => (u?.photo_v ? html`<img class="mz2-avimg ${cls}" src="/minha-conta/foto/${u.id}?v=${u.photo_v}" alt="">` : null);
 const initialsOf = (n) => String(n || '').trim().split(/\s+/).filter(Boolean).map((x, i, a) => (i === 0 || i === a.length - 1 ? x[0] : '')).join('').toUpperCase().slice(0, 2);
 let counts = { at: 0, v: {} };
 async function menuCounts() {
@@ -232,7 +235,7 @@ function layout(req, title, body) {
         <a class="mz2-toplogo" href="/">${LOGO()}</a>
         <form class="mz2-search" action="/clinicas" method="get" role="search">${ICON.busca}<input type="search" name="q" placeholder="Buscar clínica, endereço ou e-mail" aria-label="Buscar clínica" value="${req.path === '/clinicas' ? str(req.query.q, 80) : ''}"><kbd>⌘ K</kbd></form>
         <div class="mz2-tools"><button type="button" class="mz2-ic" data-install hidden title="Instalar o aplicativo do Painel" aria-label="Instalar o aplicativo do Painel">${ICON.baixar}</button><a class="mz2-ic" href="/historico" title="Histórico">${ICON.sino}</a><a class="mz2-ic" href="/termos-de-uso" title="Termos de uso">${ICON.ajuda}</a>
-          <a class="mz2-me" href="/minha-conta" title="Minha conta · ${req.admin.email}"><i>${initialsOf(req.admin.name)}</i><span><b>${req.admin.name}</b><small>${ROLES[req.admin.role]?.label || 'Equipe Mentez'}</small></span></a></div>
+          <a class="mz2-me" href="/minha-conta" title="Minha conta · ${req.admin.email}">${meAv(req.admin, 'mz2-meimg') || html`<i>${initialsOf(req.admin.name)}</i>`}<span><b>${req.admin.name}</b><small>${ROLES[req.admin.role]?.label || 'Equipe Mentez'}</small></span></a></div>
       </header>
       <main class="mz2-main">${flash}${body}</main>
       <nav class="mz2-tabbar" aria-label="Atalhos">${[['/', 'Visão geral', 'geral'], ['/clinicas', 'Clínicas', 'clinicas'], ['/faturas', 'Faturas', 'faturas'], ['/testes', 'Testes', 'testes']].filter(([h]) => allowed(req.admin.role, 'GET', h)).map(([h, l, ic]) => html`<a href="${h}" class="${act === h ? 'on' : ''}">${ICON[ic]}<span>${l}</span></a>`)}<label for="mz2-menu">${SV('<path d="M4 7h16M4 12h16M4 17h16"/>')}<span>Menu</span></label></nav>
@@ -1095,7 +1098,7 @@ async function newInvite(id, by) {
 const inviteUrl = (req, code) => `https://${req.get('host')}/convite-equipe/${code}`;
 const adminsLeft = async (exceptId) => Number((await T.pone("SELECT COUNT(*) n FROM platform_users WHERE role = 'admin' AND active = 1 AND id <> ?", [exceptId])).n);
 handle.get('/equipe', need, async (req, res) => {
-  const list = await T.pq('SELECT id, name, email, phone, role, active, last_login_at, created_at, invite_expires, password_hash FROM platform_users ORDER BY active DESC, name');
+  const list = await T.pq('SELECT id, name, email, phone, role, active, last_login_at, created_at, invite_expires, password_hash, photo_v FROM platform_users ORDER BY active DESC, name');
   const link = str(req.query.link, 300);
   const pending = (u) => !String(u.password_hash || '').startsWith('$2');
   send(res, layout(req, 'Equipe e usuários', html`<div class="mz2-hello"><div><h1>Equipe e usuários</h1><p>Quem acessa o Painel da Mentez e o que cada pessoa pode fazer. Os usuários das clínicas são cadastrados por cada clínica, no sistema dela.</p></div></div>
@@ -1104,7 +1107,7 @@ handle.get('/equipe', need, async (req, res) => {
       <div class="copy"><input readonly value="${link}" id="invlink"><button class="btn" type="button" data-copy="#invlink">Copiar</button></div></section>` : ''}
     <section class="mz2-card mz2-table"><header><span class="mz2-cardic">${ICON.equipe}</span><h2>Usuários do painel</h2><span class="mz2-pill sm">${list.filter((u) => u.active).length} ativo(s)</span></header>
       <div class="mz2-tw"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Último acesso</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
-      ${list.map((u) => { const me = u.id === req.admin.id; return html`<tr><td><span class="mz2-av">${initialsOf(u.name)}</span>${u.name}${me ? html` <small class="muted">(você)</small>` : ''}</td><td class="mz2-mono">${u.email}</td>
+      ${list.map((u) => { const me = u.id === req.admin.id; return html`<tr><td>${meAv(u, 'mz2-av') || html`<span class="mz2-av">${initialsOf(u.name)}</span>`}${u.name}${me ? html` <small class="muted">(você)</small>` : ''}</td><td class="mz2-mono">${u.email}</td>
         <td>${me ? (ROLES[u.role]?.label || u.role) : html`<form method="post" action="/equipe/${u.id}/papel" class="inline"><select name="role" data-autosubmit aria-label="Papel de ${u.name}">${Object.entries(ROLES).map(([k, r]) => html`<option value="${k}" ${k === u.role ? raw('selected') : ''}>${r.label}</option>`)}</select><noscript><button class="chip">Salvar</button></noscript></form>`}</td>
         <td>${u.last_login_at ? brDateTime(u.last_login_at) : '—'}</td>
         <td>${!u.active ? html`<span class="mz2-chip err">Desativado</span>` : pending(u) ? html`<span class="mz2-chip warn">Convite enviado${u.invite_expires ? ` · até ${brDate(u.invite_expires)}` : ''}</span>` : html`<span class="mz2-chip ok">Ativo</span>`}</td>
@@ -1180,8 +1183,21 @@ handle.post('/convite-equipe/:code', RL.limit({ name: 'painel-convite', windowMs
 // minha conta
 handle.get('/minha-conta', need, async (req, res) => {
   const u = req.admin;
-  const [vapidKey, prefs, devs] = await Promise.all([PlatPush.keys().then((k) => k.publicKey), PlatPush.prefsOf(u), PlatPush.devices(u.id)]);
+  const [vapidKey, prefs, devs, orig] = await Promise.all([PlatPush.keys().then((k) => k.publicKey), PlatPush.prefsOf(u), PlatPush.devices(u.id), T.pone('SELECT photo_orig IS NOT NULL o FROM platform_users WHERE id = ?', [u.id])]);
+  const hasOrig = !!orig?.o;
   send(res, layout(req, 'Minha conta', html`<div class="mz2-hello"><div><h1>Minha conta</h1><p>${u.email} · ${ROLES[u.role]?.label || u.role}</p></div></div>
+    <section class="mz2-card photo-card" id="foto">
+      <div class="photo-prev">${meAv(u, 'mz2-avxl') || html`<span class="mz2-avxl mz2-avini">${initialsOf(u.name)}</span>`}</div>
+      <div class="photo-body"><h2>Foto do perfil</h2>
+        <p class="muted small">Aparece no topo do Painel e na lista da equipe. Use uma foto de rosto. Ao escolher, você ajusta o enquadramento: arraste, aproxime e gire (JPG, PNG ou WebP até 10 MB).</p>
+        <form method="post" action="/minha-conta/foto" class="photo-actions" data-photo-form data-photo-original="/minha-conta/foto/original">
+          <input type="hidden" name="photo">
+          <label class="btn">${u.photo_v ? 'Trocar foto' : 'Escolher foto'}<input type="file" accept="image/jpeg,image/png,image/webp" data-photo-file hidden></label>
+          ${u.photo_v ? html`<button class="btn ghost" type="button" data-photo-reframe="${hasOrig ? '/minha-conta/foto/original' : `/minha-conta/foto/${u.id}?v=${u.photo_v}`}">Reenquadrar foto atual</button>` : ''}
+        </form>
+        ${u.photo_v ? html`<form method="post" action="/minha-conta/foto/remover"><button class="btn ghost danger-text" data-confirm="Remover sua foto?">Remover foto</button></form>` : ''}
+      </div>
+    </section>
     <div class="mz2-grid2">
       <section class="mz2-card"><header><span class="mz2-cardic">${ICON.equipe}</span><h2>Dados</h2></header>
         <form method="post" action="/minha-conta" class="stack"><label class="fld"><span>Nome</span><input name="name" required maxlength="120" value="${u.name}"></label>
@@ -1212,6 +1228,36 @@ handle.post('/minha-conta/push/cancelar', need, express.json({ limit: '10kb' }),
 handle.post('/minha-conta/push/teste', need, async (req, res) => { const n = await PlatPush.test(req.admin.id).catch(() => 0); res.json({ ok: n > 0, sent: n }); });
 handle.post('/minha-conta/push/remover', need, async (req, res) => { await PlatPush.unsubscribe(req.admin.id, int(req.body.id)); res.flash('Aparelho removido.').redirect('/minha-conta#push'); });
 handle.post('/minha-conta/push/preferencias', need, async (req, res) => { await PlatPush.savePrefs(req.admin.id, req.body); res.flash('Preferências de notificação salvas.').redirect('/minha-conta#push'); });
+// ---------- foto do perfil (mesmo editor do sistema das clínicas) ----------
+const isJpeg = (b, min = 200) => Buffer.isBuffer(b) && b.length >= min && b[0] === 0xff && b[1] === 0xd8;
+handle.get('/minha-conta/foto/original', need, async (req, res) => {
+  const row = await T.pone('SELECT photo_orig FROM platform_users WHERE id = ?', [req.admin.id]);
+  if (!row?.photo_orig) return res.sendStatus(404);
+  res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(row.photo_orig);
+});
+handle.get('/minha-conta/foto/:id', need, async (req, res) => {
+  const row = await T.pone('SELECT photo FROM platform_users WHERE id = ?', [int(req.params.id)]);
+  if (!row?.photo) return res.sendStatus(404);
+  res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }).send(row.photo);
+});
+handle.post('/minha-conta/foto', need, async (req, res) => {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body.photo || ''));
+  const buf = m ? Buffer.from(m[1], 'base64') : null;
+  // JPEG válido (FF D8 … FF D9), até 300 KB — o navegador já envia a foto recortada e reduzida.
+  if (!isJpeg(buf) || buf.length > 300 * 1024 || buf[buf.length - 2] !== 0xff || buf[buf.length - 1] !== 0xd9) return res.flash('Não foi possível usar essa imagem. Escolha outra foto (JPG, PNG ou WebP).', 'err').redirect('/minha-conta#foto');
+  await T.pq('UPDATE platform_users SET photo = ?, photo_v = photo_v + 1 WHERE id = ?', [buf, req.admin.id]);
+  await log(req, 'conta-foto');
+  res.flash('Foto atualizada.').redirect('/minha-conta#foto');
+});
+handle.post('/minha-conta/foto/original', need, express.raw({ type: 'image/jpeg', limit: '3mb' }), async (req, res) => {
+  if (!isJpeg(req.body)) return res.status(400).json({ ok: false, error: 'Imagem inválida.' });
+  await T.pq('UPDATE platform_users SET photo_orig = ? WHERE id = ?', [req.body, req.admin.id]);
+  res.json({ ok: true });
+});
+handle.post('/minha-conta/foto/remover', need, async (req, res) => {
+  await T.pq('UPDATE platform_users SET photo = NULL, photo_orig = NULL, photo_v = 0 WHERE id = ?', [req.admin.id]);
+  res.flash('Foto removida.').redirect('/minha-conta#foto');
+});
 handle.post('/minha-conta', need, async (req, res) => {
   const name = str(req.body.name, 120).trim(); if (!name) return res.redirect('/minha-conta');
   await T.pq('UPDATE platform_users SET name = ?, phone = ? WHERE id = ?', [name, str(req.body.phone, 40) || null, req.admin.id]);
