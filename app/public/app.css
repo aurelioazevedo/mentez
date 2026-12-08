@@ -4039,10 +4039,13 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 @keyframes bq-turn-glow { 50% { box-shadow: 0 0 0 7px var(--gl, rgba(0, 0, 0, .08)); transform: scale(1.03); } }
 .bq-turnbar.who-C { --gl: color-mix(in srgb, var(--bq-C) 25%, transparent); } .bq-turnbar.who-T { --gl: color-mix(in srgb, var(--bq-T) 25%, transparent); }
 @media (prefers-reduced-motion: reduce) { .bq-turnbar.me:not(.both) { animation: none; } }
-/* modo ajustado: o jogo ocupa e centraliza a área disponível (o zoom é calculado no script) */
+/* modo ajustado: o jogo ocupa a área disponível, alinhado ao topo e centralizado só na horizontal;
+   se não couber, rola na vertical. --bq-kb é a altura do teclado do celular (definida no script). */
 .bq-fitmode > .bq { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.bq-fitmode .bq-body { flex: 1; min-height: 0; display: flex; overflow: auto; }
-.bq-fitmode .bq-fit { margin: auto; flex: none; width: 100%; }
+.bq-fitmode .bq-body { flex: 1; min-height: 0; display: flex; align-items: flex-start; overflow: auto; }
+.bq-fitmode .bq-fit { margin: 0 auto; flex: none; width: 100%; align-content: start; padding-top: 4px; }
+/* teclado aberto: reserva o espaço dele no fim do jogo (a área do jogo encolhe e o campo não fica coberto) */
+.bq::after { content: ''; display: block; flex: none; height: var(--bq-kb, 0px); }
 .bq-fitmode .bq-body.bq-fluid { container-type: size; }
 .bq-fitmode .bq-fluid .bq-canvas { width: min(100cqw, (100cqh - 170px) * 1000 / 680); max-width: none; }
 .bq-fitmode .bq-fluid .bq-mascot { margin-top: 0; }

@@ -616,6 +616,23 @@
       });
     }
     if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(root);
+    // teclado do celular: mede a altura que ele cobre, reserva esse espaço no fim do jogo (--bq-kb)
+    // e traz o campo em foco para a área visível
+    const vv = window.visualViewport;
+    const typing = (el) => !!el && root.contains(el) && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select');
+    const reveal = () => { const a = document.activeElement; if (typing(a)) a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+    function kbd() {
+      const h = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      const v = h > 80 ? h : 0; // abaixo disso é só a barra do navegador
+      if (root.style.getPropertyValue('--bq-kb') !== `${v}px`) root.style.setProperty('--bq-kb', `${v}px`);
+      return v;
+    }
+    if (vv) {
+      vv.addEventListener('resize', () => { kbd(); requestAnimationFrame(reveal); });
+      vv.addEventListener('scroll', kbd);
+    }
+    root.addEventListener('focusin', (e) => { if (typing(e.target)) { setTimeout(() => { kbd(); reveal(); }, 300); } });
+    root.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) kbd(); }, 250));
     function panelHtml() {
       if (!S || role === 'pac') return '';
       const g = meta[S.id] || {};
