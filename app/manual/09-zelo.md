@@ -4,7 +4,7 @@ resumo: Como ligar e configurar o Zelo no WhatsApp, no site e no portal; o que e
 icone: bot
 ordem: 9
 publico: equipe
-atualizado: 2026-12-04
+atualizado: 2026-12-08
 palavras: zelo, atendente virtual, ia, robô, chatbot, inteligência artificial, whatsapp, agendar automático, transferir, humano, simulador, provedor, chave api, claude, groq, painel do zelo, conversas, chat do site, valor social, gratuito, desconto
 ---
 # Zelo, o atendente virtual
@@ -27,6 +27,9 @@ O Zelo conversa com pacientes e interessados pelo WhatsApp (e pelo chat do site 
 - Registra contatos novos no CRM (sem detalhes clínicos).
 - Retoma com gentileza, uma única vez, quem viu horários e não marcou.
 - Agenda para outra pessoa (cônjuge, familiar), com o nome completo de quem será atendido.
+
+## Público de cada profissional
+O Zelo respeita a faixa etária (crianças, adolescentes, adultos, pessoas idosas) e o gênero (homens e mulheres, somente mulheres, somente homens) que cada profissional atende, definidos em [Usuários](/usuarios) → o profissional → **Atendimento a pacientes**. Se a idade de quem vai ser atendido não está clara, ele pergunta antes de oferecer horários; se ninguém atende aquele público, explica e oferece falar com a equipe. Veja [Usuários e permissões](/ajuda/usuarios-e-permissoes).
 
 ## Valor social e atendimento gratuito
 Por padrão o Zelo **nunca** oferece nem aceita valor social ou atendimento gratuito: se a pessoa pedir, ele diz que vai verificar e transfere para a equipe. O próprio sistema recusa o agendamento, mesmo que a IA tente.

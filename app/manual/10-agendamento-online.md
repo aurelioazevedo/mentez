@@ -4,7 +4,7 @@ resumo: Página pública para o paciente escolher o horário e confirmar com có
 icone: calendar-plus
 ordem: 10
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-08
 palavras: agendamento online, link de agendamento, página pública, paciente marca sozinho, código, confirmação, site, widget, wordpress
 ---
 # Agendamento online
@@ -19,6 +19,9 @@ palavras: agendamento online, link de agendamento, página pública, paciente ma
 1. Escolhe o profissional, a modalidade e um horário livre.
 2. Informa nome e WhatsApp e recebe um código no WhatsApp.
 3. Digita o código e a sessão fica marcada; a equipe é avisada.
+
+## Público de cada profissional
+Abaixo do nome de cada profissional aparece o público que ele atende, quando não é todo mundo (por exemplo, “Crianças e adolescentes · atende mulheres”). Isso é definido em [Usuários](/usuarios) → o profissional → **Atendimento a pacientes**.
 
 ## No seu site
 - Site feito na Mentez: a seção **Agende** usa esta mesma página.

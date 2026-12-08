@@ -1,4 +1,5 @@
 // Agendamento online: página pública (/agendar) e Configurações → Agendamento online.
+import * as Att from '../lib/attend.js';
 import * as Brand from '../lib/brand.js';
 import * as Tenancy from '../lib/tenancy.js';
 import QRCode from 'qrcode';
@@ -64,7 +65,7 @@ publicBooking.get('/', async (req, res) => {
   send(res, shell(req, 'Agendar sessão', html`<h1>Agendar sessão</h1><p class="muted">${c.intro}</p>
     ${req.query.aviso ? html`<div class="flash warn">Você já é paciente desta profissional: escolha um horário na agenda dela.</div>` : ''}
     <ol class="bk-steps"><li class="on">Horário</li><li>Seus dados</li><li>Código</li></ol>
-    ${pros.length > 1 ? html`<section class="bk-block"><h2>Com quem?</h2><div class="bk-opts">${pros.map((u) => html`<a class="bk-opt ${prof?.id === u.id ? 'on' : ''}" href="/agendar?${qs({ prof: u.id, mod: u.mods.includes(mod) ? mod : null })}"><b>${u.display}</b><small>${u.crp ? `CRP ${u.crp} · ` : ''}${u.mods.map((m) => (m === 'online' ? 'on-line' : 'presencial')).join(' e ')}</small></a>`)}</div></section>` : html`<p><b>${prof.display}</b>${prof.crp ? html` <small class="muted">· CRP ${prof.crp}</small>` : ''}</p>`}
+    ${pros.length > 1 ? html`<section class="bk-block"><h2>Com quem?</h2><div class="bk-opts">${pros.map((u) => html`<a class="bk-opt ${prof?.id === u.id ? 'on' : ''}" href="/agendar?${qs({ prof: u.id, mod: u.mods.includes(mod) ? mod : null })}"><b>${u.display}</b><small>${u.crp ? `CRP ${u.crp} · ` : ''}${u.mods.map((m) => (m === 'online' ? 'on-line' : 'presencial')).join(' e ')}</small>${Att.publicText(u) ? html`<small class="bk-pub">${Att.publicText(u)}</small>` : ''}</a>`)}</div></section>` : html`<p><b>${prof.display}</b>${prof.crp ? html` <small class="muted">· CRP ${prof.crp}</small>` : ''}${Att.publicText(prof) ? html`<br><small class="muted">${Att.publicText(prof)}</small>` : ''}</p>`}
     ${modsOf.length > 1 ? html`<section class="bk-block"><h2>Como prefere?</h2><div class="bk-opts">${[['online', 'On-line', 'por videochamada'], ['presencial', 'Presencial', (Brand.get().city ? `no consultório, em ${Brand.get().city}` : 'no consultório')]].filter(([k]) => modsOf.includes(k)).map(([k, l, d]) => html`<a class="bk-opt ${mod === k ? 'on' : ''}" href="/agendar?${qs({ prof: prof?.id, mod: k })}"><b>${l}</b><small>${d}</small></a>`)}</div></section>` : ''}
     ${few ? html`<section class="bk-block"><h2>${page ? 'Outras opções de horário' : 'Horários disponíveis'} <small class="muted">(sessões de ${g ? g.duration : c.durationEff} min)</small></h2>
       ${few.shown.length ? html`<div class="bk-few">${few.shown.map((x) => html`<a class="bk-few-opt" href="/agendar/dados?${qs({ prof: prof.id, mod, t: `${x.day} ${x.t}` })}"><span>${x.label}</span><b>${x.t}</b></a>`)}</div>`

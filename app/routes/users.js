@@ -11,6 +11,7 @@ import { ROLES, ROLE_KEYS, PERM_LABELS, isClinician, TITLES, proTitle, proName }
 import { isYmd } from '../lib/time.js';
 import { syncLater, futureIds } from '../lib/google.js';
 import * as Fee from '../lib/feetype.js';
+import * as Att from '../lib/attend.js';
 
 const r = router();
 
@@ -58,7 +59,7 @@ r.get('/', async (req, res) => {
     <section class="card flush">
       <div class="tbl-wrap"><table class="tbl hover"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>2 etapas</th><th>Pacientes</th><th>Último acesso</th><th>Situação</th></tr></thead>
       <tbody>${users.map((u) => html`<tr data-href="/usuarios/${u.id}" class="${u.active ? '' : 'off'}">
-        <td><a href="/usuarios/${u.id}"><b>${isClinician(u.role) ? proName(u) : u.name}</b></a>${u.crp ? html`<small class="muted block">CRP ${u.crp}</small>` : ''}${isClinician(u.role) ? html`<small class="muted block">${u.attends ? `atende ${String(u.modalities || '').split(',').filter(Boolean).map((m) => (m === 'online' ? 'on-line' : 'presencial')).join(' e ')}` : 'não atende pacientes'}</small>` : ''}${u.id === req.user.id ? html` <small class="muted">(você)</small>` : ''}</td>
+        <td><a href="/usuarios/${u.id}"><b>${isClinician(u.role) ? proName(u) : u.name}</b></a>${u.crp ? html`<small class="muted block">CRP ${u.crp}</small>` : ''}${isClinician(u.role) ? html`<small class="muted block">${u.attends ? `atende ${String(u.modalities || '').split(',').filter(Boolean).map((m) => (m === 'online' ? 'on-line' : 'presencial')).join(' e ')}${Att.restrictText(u) ? ` · ${Att.restrictText(u)}` : ''}` : 'não atende pacientes'}</small>` : ''}${u.id === req.user.id ? html` <small class="muted">(você)</small>` : ''}</td>
         <td>${u.email}</td><td>${roleBadge(u.role)}</td>
         <td>${u.totp_enabled ? html`<span class="badge b-realizada">Ativa</span>` : html`<span class="badge b-agendada">Não</span>`}</td>
         <td>${isClinician(u.role) ? u.pacientes : '—'}</td>
@@ -86,6 +87,11 @@ function form(u, action, isNew) {
       <label class="check"><input type="checkbox" name="attends" value="1" ${(u.attends ?? 1) ? raw('checked') : ''} data-attend> <span><b>Atende pacientes</b> <small class="muted">— aparece na agenda, na escala, no agendamento online, no atendente virtual e como responsável por pacientes. Desmarque para administradores que só gerenciam.</small></span></label>
       <div class="wl-chips" data-attend-mods>${[['online', 'On-line'], ['presencial', 'Presencial']].map(([k, l]) => html`<label class="wl-chip"><input type="checkbox" name="modalities" value="${k}" ${String(u.modalities ?? 'online,presencial').split(',').includes(k) ? raw('checked') : ''}><span>${l}</span></label>`)}</div>
       <small class="muted">Modalidades em que atende: o agendamento online, o atendente virtual e a agenda só oferecem o que estiver marcado.</small>
+      <p class="us-attend-t"><b>Faixa etária</b></p>
+      <div class="wl-chips">${Object.entries(Att.AGES).map(([k, x]) => html`<label class="wl-chip"><input type="checkbox" name="ages" value="${k}" ${Att.agesOf(u).includes(k) ? raw('checked') : ''}><span>${x.label} <small class="muted">${x.hint}</small></span></label>`)}</div>
+      <p class="us-attend-t"><b>Atende</b></p>
+      <div class="wl-chips">${Object.entries(Att.GENDERS).map(([k, l]) => html`<label class="wl-chip"><input type="radio" name="genders" value="${k}" ${Att.genderOf(u) === k ? raw('checked') : ''}><span>${l}</span></label>`)}</div>
+      <small class="muted">O atendente virtual e o agendamento online mostram e respeitam esse público; a agenda avisa quando a idade do paciente fica fora das faixas marcadas.</small>
     </fieldset>
     ${isNew ? html`<p class="span2 muted small">Uma senha provisória será gerada e mostrada uma única vez. A pessoa precisará trocá-la no primeiro acesso.</p>` : ''}
     <div class="span2 actions"><button class="btn">${isNew ? 'Criar usuário' : 'Salvar alterações'}</button><a class="btn ghost" href="/usuarios">Cancelar</a></div>
@@ -98,6 +104,7 @@ function readBody(b) {
     role: ROLE_KEYS.includes(b.role) ? b.role : null, title: TITLES.includes(b.title) ? b.title : null,
     attends: isClinician(b.role) && b.attends ? 1 : 0,
     modalities: [].concat(b.modalities || []).filter((m) => m === 'online' || m === 'presencial').sort().join(','),
+    ...Att.read(b),
   };
 }
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -126,11 +133,12 @@ r.post('/novo', async (req, res) => {
   if (!d.name || !validEmail(d.email) || !d.role) return res.flash('Preencha nome, e-mail válido e perfil.', 'err').redirect('/usuarios/novo');
   if (isClinician(d.role) && !d.title) return res.flash('Escolha o tratamento (Dr. ou Dra.) para perfis clínicos.', 'err').redirect('/usuarios/novo');
   if (d.attends && !d.modalities) return res.flash('Marque em quais modalidades o profissional atende (on-line e/ou presencial).', 'err').redirect('/usuarios/novo');
+  if (d.attends && ![].concat(req.body.ages || []).length) return res.flash('Marque pelo menos uma faixa etária que o profissional atende.', 'err').redirect('/usuarios/novo');
   if (d.attends && await planBlock(res, '/usuarios/novo')) return;
   if (await one('SELECT id FROM users WHERE email = ?', [d.email])) return res.flash('Já existe um usuário com este e-mail.', 'err').redirect('/usuarios/novo');
   const pwd = tempPassword();
-  const out = await q('INSERT INTO users (name, email, phone, crp, title, role, attends, modalities, password_hash, must_change_password) VALUES (?,?,?,?,?,?,?,?,?,1)',
-    [d.name, d.email, d.phone, d.crp, d.title, d.role, d.attends, d.modalities || 'online,presencial', await bcrypt.hash(pwd, 12)]);
+  const out = await q('INSERT INTO users (name, email, phone, crp, title, role, attends, modalities, ages, genders, password_hash, must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,1)',
+    [d.name, d.email, d.phone, d.crp, d.title, d.role, d.attends, d.modalities || 'online,presencial', d.ages, d.genders, await bcrypt.hash(pwd, 12)]);
   await audit(req, 'usuario-criar', `user:${out.insertId} (${d.role})`);
   showPassword(req, res, { ...d, id: out.insertId }, pwd, 'Usuário criado');
 });
@@ -192,14 +200,15 @@ r.post('/:id', async (req, res, next) => {
   if (!d.name || !validEmail(d.email) || !d.role) return res.flash('Preencha nome, e-mail válido e perfil.', 'err').redirect(`/usuarios/${u.id}`);
   if (isClinician(d.role) && !d.title) return res.flash('Escolha o tratamento (Dr. ou Dra.) para perfis clínicos.', 'err').redirect(`/usuarios/${u.id}`);
   if (d.attends && !d.modalities) return res.flash('Marque em quais modalidades o profissional atende (on-line e/ou presencial).', 'err').redirect(`/usuarios/${u.id}`);
+  if (d.attends && ![].concat(req.body.ages || []).length) return res.flash('Marque pelo menos uma faixa etária que o profissional atende.', 'err').redirect(`/usuarios/${u.id}`);
   if (await one('SELECT id FROM users WHERE email = ? AND id <> ?', [d.email, u.id])) return res.flash('Já existe outro usuário com este e-mail.', 'err').redirect(`/usuarios/${u.id}`);
   if (u.role === 'admin' && d.role !== 'admin' && (await activeAdmins(u.id)) === 0) return res.flash('É preciso manter pelo menos um(a) administrador(a) ativo(a).', 'err').redirect(`/usuarios/${u.id}`);
   if (d.attends && !(u.attends && u.active)) {
     if (await planBlock(res, `/usuarios/${u.id}`)) return;
   }
   const roleChanged = d.role !== u.role;
-  await q(`UPDATE users SET name = ?, email = ?, phone = ?, crp = ?, title = ?, role = ?, attends = ?, modalities = ?${roleChanged ? ', session_version = session_version + 1' : ''} WHERE id = ?`,
-    [d.name, d.email, d.phone, d.crp, d.title, d.role, d.attends, d.modalities || u.modalities || 'online,presencial', u.id]);
+  await q(`UPDATE users SET name = ?, email = ?, phone = ?, crp = ?, title = ?, role = ?, attends = ?, modalities = ?, ages = ?, genders = ?${roleChanged ? ', session_version = session_version + 1' : ''} WHERE id = ?`,
+    [d.name, d.email, d.phone, d.crp, d.title, d.role, d.attends, d.modalities || u.modalities || 'online,presencial', d.ages, d.genders, u.id]);
   await audit(req, roleChanged ? 'usuario-perfil' : 'usuario-editar', `user:${u.id}${roleChanged ? ` ${u.role}→${d.role}` : ''}`);
   if (roleChanged && u.id === req.user.id) return res.flash('Seu perfil foi alterado. Entre novamente.').redirect('/login');
   res.flash(roleChanged ? 'Perfil alterado. As sessões abertas deste usuário foram encerradas.' : 'Dados atualizados.').redirect(`/usuarios/${u.id}`);

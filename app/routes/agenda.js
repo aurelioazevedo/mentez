@@ -1,3 +1,4 @@
+import * as Att from '../lib/attend.js';
 import * as Brand from '../lib/brand.js';
 import express from 'express';
 import * as Notify from '../lib/notify.js';
@@ -487,7 +488,7 @@ async function conflicts(start, dur, ownerId, ignoreId = 0) {
 
 r.post('/nova', async (req, res) => {
   const b = req.body;
-  const p = await one('SELECT id, name, social_name, owner_id FROM patients WHERE id = ?', [int(b.patient_id)]);
+  const p = await one('SELECT id, name, social_name, owner_id, birth_date FROM patients WHERE id = ?', [int(b.patient_id)]);
   if (p && !canSeePatient(req.user, p)) throw forbidden();
   if (!p || !isYmd(b.date) || !isHm(b.time)) return res.flash('Preencha paciente, data e horário.', 'err').redirect('/agenda/nova');
   const dur = Math.min(240, Math.max(10, int(b.duration_min) || 40));
@@ -498,7 +499,7 @@ r.post('/nova', async (req, res) => {
   const repeat = [1, 2, 4, 8, 12, 24].includes(int(b.repeat)) ? int(b.repeat) : 1;
   const planId = await planFor(p.id, b.plan_id);
   if (p.owner_id) {
-    const pro = await one('SELECT name, title, modalities FROM users WHERE id = ?', [p.owner_id]);
+    const pro = await one('SELECT name, title, modalities, ages, genders FROM users WHERE id = ?', [p.owner_id]);
     const mods = String(pro?.modalities || 'online,presencial').split(',');
     if (pro && !mods.includes(modality)) return res.flash(`${proName(pro)} não atende ${modality === 'online' ? 'on-line' : 'presencial'} (atende só ${mods.map((m) => (m === 'online' ? 'on-line' : 'presencial')).join(' e ')}). Escolha a outra modalidade ou ajuste o cadastro em Usuários.`, 'err').redirect(`/agenda/nova?paciente=${p.id}`);
   }
@@ -537,7 +538,12 @@ r.post('/nova', async (req, res) => {
     PUSH.notify(p.owner_id, { title: '📅 Nova sessão agendada', body: `${pn[0]}${pn.length > 1 ? ` ${pn[pn.length - 1][0]}.` : ''} — ${weekday(first.starts_at.slice(0, 10))} ${brDate(first.starts_at).slice(0, 5)} às ${first.starts_at.slice(11, 16)}${created.length > 1 ? ` (+${created.length - 1})` : ''}`, url: `/agenda/${created[0]}`, tag: `appt-${created[0]}` });
   }
   if (skipped.length) parts.push(`Puladas por escala/bloqueio: ${skipped.join('; ')}.`);
-  const conflictsW = warnings.filter((w) => w !== 'whatsapp');
+  // idade do paciente fora das faixas que o(a) profissional atende (só avisa; quem agenda decide)
+  if (p.owner_id && p.birth_date) {
+    const pro = await one('SELECT name, title, ages FROM users WHERE id = ?', [p.owner_id]); const yrs = Att.ageYears(p.birth_date);
+    if (pro && Att.agesFit(pro, yrs) === false) { parts.push(`Atenção: ${proName(pro)} atende ${Att.agesText(pro)}, e o paciente tem ${yrs} anos.`); warnings.push('idade'); }
+  }
+  const conflictsW = warnings.filter((w) => w !== 'whatsapp' && w !== 'idade');
   if (conflictsW.length) parts.push(`Atenção, conflito de horário em ${conflictsW.join('; ')}.`);
   res.flash(parts.join(' '), skipped.length || warnings.length ? 'warn' : 'ok');
   res.redirect(`/agenda?semana=${b.date}`);

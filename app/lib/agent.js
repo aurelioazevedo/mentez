@@ -23,6 +23,7 @@ import * as Waitlist from './waitlist.js';
 import * as AP from './aiproviders.js';
 import * as Slot from './aislot.js';
 import * as Fee from './feetype.js';
+import * as Att from './attend.js';
 
 // Modelos do Claude oferecidos na configuração (preço por milhão de tokens, US$).
 // O Haiku é o padrão: ~40× mais barato que o Opus e suficiente para atendimento e agenda.
@@ -437,7 +438,7 @@ function fmtBR(phone) {
 }
 const modsText = (m) => String(m || 'online,presencial').split(',').filter(Boolean).map((x) => (x === 'online' ? 'on-line' : 'presencial')).join(' e ');
 async function professionals() {
-  return (await q("SELECT id, name, title, phone, modalities FROM users WHERE active = 1 AND role IN ('admin','psicologo') AND attends = 1 ORDER BY role = 'admin' DESC, id")).map((u) => ({ ...u, display: proName(u) }));
+  return (await q("SELECT id, name, title, phone, modalities, ages, genders FROM users WHERE active = 1 AND role IN ('admin','psicologo') AND attends = 1 ORDER BY role = 'admin' DESC, id")).map((u) => ({ ...u, display: proName(u) }));
 }
 // O profissional atende nesta modalidade? (null = sim; senão a orientação para o atendente)
 async function modalityError(ownerId, mod) {
@@ -954,8 +955,11 @@ async function contextMessage(c, conv, extra) {
     if (rows.length) lines.push(`Sessões que este contato agendou para outras pessoas: ${rows.map((a) => `#${a.id} ${a.social_name || a.name} — ${weekday(a.starts_at.slice(0, 10))} ${brDate(a.starts_at)} ${a.starts_at.slice(11, 16)} (${a.modality})`).join('; ')}.`);
   }
   const pros = await professionals();
-  if (pros.length > 1) lines.push(`Profissionais: ${pros.map((u) => `${u.display} (id ${u.id}; atende ${modsText(u.modalities)})`).join('; ')}.`);
+  if (pros.length > 1) lines.push(`Profissionais: ${pros.map((u) => `${u.display} (id ${u.id}; atende ${modsText(u.modalities)}${Att.restrictText(u) ? `; ${Att.restrictText(u)}` : ''})`).join('; ')}.`);
   else if (pros.length === 1 && String(pros[0].modalities || '').split(',').filter(Boolean).length === 1) lines.push(`${pros[0].display} atende apenas ${modsText(pros[0].modalities)}.`);
+  if (pros.length === 1 && Att.restrictText(pros[0])) lines.push(`${pros[0].display} atende ${Att.restrictText(pros[0])}.`);
+  // público atendido: faixa etária (crianças até 11, adolescentes 12–17, adultos 18–59, pessoas idosas 60+) e gênero
+  if (pros.some((u) => Att.restrictText(u))) lines.push('Público: só agende com quem atende a faixa etária e o gênero de quem vai ser atendido (o paciente, que pode não ser quem está escrevendo). Se não souber a idade, pergunte com naturalidade antes de oferecer horários. Se nenhum profissional atende esse público, explique com gentileza e ofereça falar com a equipe.');
   lines.push(await feeContext(pros));
   if (conv.last_slots) { try { const sl = JSON.parse(conv.last_slots); if (sl.length) lines.push(`Horários livres oferecidos na última consulta (confira com consultar_horarios se passou muito tempo): ${sl.join('; ')}.`); } catch { /* ignora */ } }
   if (conv.phone && !String(conv.phone).startsWith('55000')) { const wl = await Waitlist.contextFor(conv.phone); if (wl) lines.push(wl); }

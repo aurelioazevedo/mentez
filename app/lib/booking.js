@@ -67,7 +67,7 @@ export async function siteWhatsApp(c) {
 
 // Profissionais que aparecem na página (com escala configurada)
 export async function professionals(c) {
-  const rows = await q("SELECT id, name, title, crp, modalities FROM users WHERE active = 1 AND demo = 0 AND role IN ('admin','psicologo') AND attends = 1 ORDER BY role = 'admin' DESC, name");
+  const rows = await q("SELECT id, name, title, crp, modalities, ages, genders FROM users WHERE active = 1 AND demo = 0 AND role IN ('admin','psicologo') AND attends = 1 ORDER BY role = 'admin' DESC, name");
   const out = [];
   for (const u of rows) {
     if (c.pros.length && !c.pros.includes(u.id)) continue;

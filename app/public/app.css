@@ -4193,3 +4193,8 @@ img.mz2-avxl{display:block}
 .af-ct-text h3{font-size:16px;margin:4px 0 10px}.af-ct-text h4{font-size:14px;margin:14px 0 6px}.af-ct-text p{font-size:13.5px;line-height:1.55;margin:0 0 8px;text-align:justify;hyphens:auto}
 .af-ct-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .af-contract{border:1px solid var(--accent,#0f766e)}
+/* Usuários: público atendido */
+.us-attend-t{margin:14px 0 6px;font-size:13.5px}
+.wl-chip small.muted{font-weight:400;margin-left:2px}
+.bk-opt .bk-pub{display:block;margin-top:2px;color:var(--muted)}
+.wl-chip input:checked + span small.muted{color:inherit;opacity:.8}

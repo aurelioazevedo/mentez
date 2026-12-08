@@ -1609,6 +1609,8 @@ const COLUMNS = [
   ['users', 'zelo_volunteer', 'TINYINT(1) NOT NULL DEFAULT 0'],
   ['users', 'cap_social', 'SMALLINT NULL'],
   ['users', 'cap_volunteer', 'SMALLINT NULL'],
+  ['users', 'ages', 'VARCHAR(60) NULL'], // faixas etárias atendidas (em branco = todas)
+  ['users', 'genders', "VARCHAR(10) NOT NULL DEFAULT 'todos'"], // todos | mulheres | homens
   ['patients', 'fee_type', "ENUM('padrao','social','voluntario') NOT NULL DEFAULT 'padrao'"],
   ['patients', 'fee_review', 'TINYINT(1) NOT NULL DEFAULT 0'],
   ['payments', 'fee_type', "ENUM('padrao','social','voluntario') NULL"],
