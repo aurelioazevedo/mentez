@@ -146,7 +146,17 @@ export async function pdf(ct, a) {
     if (raw.startsWith('# ')) { const ls = wrap(bold, 15, clean(bold, raw.slice(2)), TW); need(ls.length * 20 + 10); for (const l of ls) { pg.drawText(l, { x: M, y: y - 15, size: 15, font: bold, color: INK }); y -= 20; } y -= 8; continue; }
     if (raw.startsWith('## ')) { need(40); y -= 6; pg.drawText(clean(bold, raw.slice(3)), { x: M, y: y - 11, size: 11, font: bold, color: ACC }); y -= 20; continue; }
     const ls = wrap(reg, 10, clean(reg, raw), TW);
-    for (const l of ls) { need(15); pg.drawText(l, { x: M, y: y - 10, size: 10, font: reg, color: INK }); y -= 14.5; }
+    for (const [i, l] of ls.entries()) {
+      need(15);
+      const words = l.split(/\s+/).filter(Boolean);
+      // justificado: distribui o espaço que sobra entre as palavras (a última linha do parágrafo fica alinhada à esquerda)
+      const gap = words.length > 1 ? (TW - words.reduce((w, x) => w + reg.widthOfTextAtSize(x, 10), 0)) / (words.length - 1) : 0;
+      // linha que ficaria esticada demais (palavra longa, como um link, na linha seguinte) fica alinhada à esquerda
+      if (i < ls.length - 1 && words.length > 1 && gap <= reg.widthOfTextAtSize(' ', 10) * 4) {
+        let x = M; for (const w of words) { pg.drawText(w, { x, y: y - 10, size: 10, font: reg, color: INK }); x += reg.widthOfTextAtSize(w, 10) + gap; }
+      } else pg.drawText(l, { x: M, y: y - 10, size: 10, font: reg, color: INK });
+      y -= 14.5;
+    }
     y -= 6;
   }
   // bloco do aceite

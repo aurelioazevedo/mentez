@@ -4190,6 +4190,6 @@ img.mz2-avxl{display:block}
 .af-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-self:end}
 .af-pair label{display:flex;flex-direction:column;gap:4px}.af-pair span{font-size:12px;color:var(--muted)}
 .af-ct-text{max-height:420px;overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:14px 18px;background:var(--paper,#fafafa);margin:10px 0}
-.af-ct-text h3{font-size:16px;margin:4px 0 10px}.af-ct-text h4{font-size:14px;margin:14px 0 6px}.af-ct-text p{font-size:13.5px;line-height:1.55;margin:0 0 8px}
+.af-ct-text h3{font-size:16px;margin:4px 0 10px}.af-ct-text h4{font-size:14px;margin:14px 0 6px}.af-ct-text p{font-size:13.5px;line-height:1.55;margin:0 0 8px;text-align:justify;hyphens:auto}
 .af-ct-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .af-contract{border:1px solid var(--accent,#0f766e)}
