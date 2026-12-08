@@ -7,7 +7,7 @@ import * as T from './tenancy.js';
 
 export const TOPICS = { chamados: 'Chamados novos e respostas das clínicas', conversas: 'Mensagens no WhatsApp da Mentez', cadastros: 'Novas clínicas em teste grátis', pagamentos: 'Pagamentos e atrasos das mensalidades', anuncios: 'Alertas dos anúncios no Google' };
 // quem recebe cada assunto por padrão (dá para ligar/desligar em Minha conta)
-const DEFAULT_ROLES = { chamados: ['admin', 'suporte', 'financeiro'], conversas: ['admin', 'suporte'], cadastros: ['admin', 'suporte'], pagamentos: ['admin', 'financeiro'] };
+const DEFAULT_ROLES = { chamados: ['admin', 'suporte', 'financeiro'], conversas: ['admin', 'suporte'], cadastros: ['admin', 'suporte'], pagamentos: ['admin', 'financeiro'], anuncios: ['admin'] };
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 
 let ready = null;
@@ -44,7 +44,7 @@ export async function devices(userId) { await migrate(); return T.pq('SELECT id,
 export async function prefsOf(user) {
   await migrate();
   let p = null; try { p = JSON.parse((await T.pone('SELECT push_prefs FROM platform_users WHERE id = ?', [user.id]))?.push_prefs || 'null'); } catch { p = null; }
-  return Object.fromEntries(Object.keys(TOPICS).map((k) => [k, p && k in p ? !!p[k] : DEFAULT_ROLES[k].includes(user.role)]));
+  return Object.fromEntries(Object.keys(TOPICS).map((k) => [k, p && k in p ? !!p[k] : (DEFAULT_ROLES[k] || []).includes(user.role)]));
 }
 export async function savePrefs(userId, body) {
   await migrate();
