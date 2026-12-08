@@ -429,7 +429,7 @@ async function patientOptions(req, selected, prof = null) {
 }
 
 function apptForm(a, opts, action, isNew) {
-  return html`<form method="post" action="${action}" class="card form-grid">
+  return html`<form method="post" action="${action}" class="card form-grid" data-conflict-check="${isNew ? '' : a.id}">
     <label class="fld span2"><span>Paciente *</span><select name="patient_id" required ${isNew ? raw(`data-patient-combo data-quick="${a.quickNew ? 1 : 0}" data-prof="${a.prof || ''}"`) : raw('disabled')}><option value="">Selecione…</option>${opts}</select></label>
     <label class="fld"><span>Data *</span><input type="date" name="date" required value="${a.starts_at ? a.starts_at.slice(0, 10) : a.date || todayLocal()}"></label>
     <label class="fld"><span>Horário *</span><input type="time" name="time" required step="300" value="${a.starts_at ? a.starts_at.slice(11, 16) : a.time || ''}"></label>
@@ -487,6 +487,28 @@ async function conflicts(start, dur, ownerId, ignoreId = 0) {
   const g = await Groups.busyAt(ownerId, start, dur);
   return g ? [...rows, { starts_at: start, name: `grupo ${g.name}`, social_name: null }] : rows;
 }
+
+// Pré-checagem do formulário (nova sessão / edição): conflitos com sessões e com a Agenda Google, para perguntar antes de salvar.
+r.get('/conflito', async (req, res) => {
+  const b = req.query; const id = int(b.id);
+  const cur = id ? await one('SELECT a.id, a.patient_id, a.starts_at, a.duration_min FROM appointments a WHERE a.id = ?', [id]) : null;
+  const p = await one('SELECT id, owner_id FROM patients WHERE id = ?', [cur ? cur.patient_id : int(b.patient_id)]);
+  if (!p || !canSeePatient(req.user, p) || !isYmd(b.date) || !isHm(b.time)) return res.json({ items: [] });
+  const dur = Math.min(240, Math.max(10, int(b.duration_min) || cur?.duration_min || 40));
+  const repeat = !id && [1, 2, 4, 8, 12, 24].includes(int(b.repeat)) ? int(b.repeat) : 1;
+  const starts = Array.from({ length: repeat }, (_, i) => `${addDays(b.date, i * 7)} ${b.time}:00`);
+  if (cur && starts[0] === cur.starts_at && dur === cur.duration_min) return res.json({ items: [] }); // horário não mudou
+  const gchk = await GC.check(p.owner_id, starts, dur).catch(() => ({ busy: new Set(), owner: null }));
+  const items = [];
+  for (const st of starts) {
+    const when = `${brDate(st)} às ${b.time}`;
+    const c = await conflicts(st, dur, p.owner_id, id || 0);
+    if (c.length) items.push({ when, kind: 'sessao', action: 'avisar', text: `${when}: já tem sessão com ${nm(c[0])}` });
+    const g = GC.action(gchk, st, req.user.id);
+    if (g !== 'ok') items.push({ when, kind: 'google', action: g, text: `${when}: horário ocupado na Agenda Google` });
+  }
+  res.json({ items, pro: gchk.owner ? GC.proFirst(gchk.owner) : '' });
+});
 
 r.post('/nova', async (req, res) => {
   const b = req.body;
@@ -731,6 +753,9 @@ r.post('/:id/mover', express.json({ limit: '4kb' }), async (req, res) => {
   }
   const gchk = await GC.check(a.owner_id, start, a.duration_min); const gact = GC.action(gchk, start, req.user.id);
   if (gact === 'bloquear') return res.json({ ok: false, error: `${brDate(start)} às ${time}: horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}.` });
+  // horário ocupado no Google: pergunta antes (o botão “mesmo assim” reenvia como encaixe)
+  if (gact === 'avisar' && !b.encaixe) return res.json({ ok: false, needForce: true, force: 'Remarcar mesmo assim', error: `Conflito com a Agenda Google${gchk.owner ? ` de ${GC.proFirst(gchk.owner)}` : ''}: ${brDate(start)} às ${time} está ocupado. Deseja remarcar assim mesmo?` });
+  if (gact === 'autorizar' && !b.encaixe) return res.json({ ok: false, needForce: true, force: 'Remarcar e pedir autorização', error: `Horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}. A sessão ficará aguardando a autorização dela(e). Deseja continuar?` });
   await q('UPDATE appointments SET starts_at = ?, wa_reminder_at = NULL, wa_reminder2_at = NULL, wa_reply = NULL, wa_reply_at = NULL WHERE id = ?', [start, a.id]);
   if (gact === 'autorizar') { await q('UPDATE appointments SET auth_pending = 1, auth_requested_by = ?, auth_notify = ? WHERE id = ?', [req.user.id, b.notify ? 1 : 0, a.id]); await GC.askOwner([a.id], req.user.id); }
   await syncAppointment(a.id);

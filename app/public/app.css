@@ -1121,7 +1121,7 @@ td.pos, b.pos { color: var(--ok-ink); }
 /* ---------- Janela de confirmação ---------- */
 .cf-box { width: min(440px, 100%); }
 .cf-box h2 { display: flex; align-items: center; gap: 8px; }
-.cf-msg { font-size: 15px; line-height: 1.5; margin: 6px 0 14px !important; }
+.cf-msg { white-space: pre-line; font-size: 15px; line-height: 1.5; margin: 6px 0 14px !important; }
 .cf-check { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); cursor: pointer; font-weight: 600; }
 .cf-check input { width: 18px; height: 18px; accent-color: var(--terracota); }
 .cf-danger .cf-check input { accent-color: var(--err); }

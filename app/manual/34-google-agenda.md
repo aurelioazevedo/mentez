@@ -20,7 +20,7 @@ Liga a agenda da Mentez à conta Google de cada profissional. As sessões dos pa
 A agenda “· Sessões” aparece na lista de agendas do Google, com cor própria. Ela é só das sessões: não apague nem edite os eventos por lá; mude a sessão pela Mentez.
 
 ## Horário ocupado
-Para não marcar sessão em cima de um compromisso pessoal, a Mentez consulta só se o horário está **livre ou ocupado** na sua agenda principal do Google. Ela não lê títulos, participantes nem detalhes. Ao marcar uma sessão num horário ocupado, aparece o aviso “Google Agenda: horário ocupado”. O agendamento online e o Zelo também deixam de oferecer esses horários. Compromissos marcados como “Disponível” no Google não bloqueiam.
+Para não marcar sessão em cima de um compromisso pessoal, a Mentez consulta só se o horário está **livre ou ocupado** na sua agenda principal do Google. Ela não lê títulos, participantes nem detalhes. Ao marcar ou remarcar uma sessão num horário ocupado, antes de salvar aparece a pergunta **“Conflito com a Agenda Google — deseja agendar assim mesmo?”**: escolha **Agendar assim mesmo** ou **Cancelar** para trocar o horário. O agendamento online e o Zelo também deixam de oferecer esses horários. Compromissos marcados como “Disponível” no Google não bloqueiam.
 
 **Quando outra pessoa marca por cima** (recepção, outra profissional), vale a sua escolha em Preferências:
 - **Só avisar** (padrão): a sessão é marcada e aparece o aviso.

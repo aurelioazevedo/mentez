@@ -102,8 +102,26 @@ const mzAsk = (m, o = {}) => askConfirm(m, { simple: true, ...o }); // pergunta 
 window.MZConfirm = askConfirm; // usado pelos jogos e pela sala de vídeo
 window.MZAlert = mzAlert;
 const nativeConfirm = () => navigator.webdriver && !window.__lmRealConfirm; // testes automatizados: confirmação nativa e síncrona
+// Agenda: antes de salvar a sessão, confere conflito com outras sessões e com a Agenda Google e pergunta.
+async function conflictAsk(f) {
+  const v = (n) => f.elements[n]?.value || '';
+  const qs = new URLSearchParams({ id: f.dataset.conflictCheck || '', patient_id: v('patient_id'), date: v('date'), time: v('time'), duration_min: v('duration_min'), repeat: v('repeat') });
+  let r; try { r = await fetch(`/agenda/conflito?${qs}`, { credentials: 'same-origin' }).then((x) => x.json()); } catch { return true; } // sem resposta: o servidor decide e avisa
+  const items = r.items || []; if (!items.length) return true;
+  const pro = r.pro || 'o(a) profissional';
+  const blocked = items.filter((x) => x.action === 'bloquear'); const auth = items.filter((x) => x.action === 'autorizar'); const others = items.filter((x) => x.action === 'avisar');
+  const google = items.some((x) => x.kind === 'google');
+  if (blocked.length && blocked.length === items.length) { await mzAlert(`${blocked.map((x) => x.when).join('; ')}: horário ocupado na Agenda Google de ${pro}. ${pro} não permite agendar por cima de compromissos — escolha outro horário.`, { title: 'Horário ocupado' }); return false; }
+  const lines = [...others.map((x) => x.text), ...auth.map((x) => `${x.text} — vai aguardar a autorização de ${pro}`), ...blocked.map((x) => `${x.text} — não será agendada (bloqueado por ${pro})`)];
+  return mzAsk(`${lines.join('\n')}\n\n${auth.length && !others.length ? `Deseja agendar e pedir a autorização de ${pro}?` : 'Deseja agendar assim mesmo?'}`, { title: google ? 'Conflito com a Agenda Google' : 'Conflito de horário', ok: auth.length && !others.length ? 'Agendar e pedir autorização' : 'Agendar assim mesmo' });
+}
 document.addEventListener('submit', (e) => {
   const f = e.target;
+  if (f.dataset && 'conflictCheck' in f.dataset && !f.__ccOk) {
+    e.preventDefault(); const sub = e.submitter;
+    conflictAsk(f).then((yes) => { if (yes) { f.__ccOk = true; if (f.requestSubmit) f.requestSubmit(sub && sub.form === f ? sub : undefined); else f.submit(); f.__ccOk = false; } });
+    return;
+  }
   const msg = f.dataset.confirm || (e.submitter && e.submitter.dataset && e.submitter.dataset.confirm) || ''; // no formulário ou só num botão
   if (msg && nativeConfirm()) { if (!window.confirm(msg)) { e.preventDefault(); return; } }
   else if (msg && !f.__lmOk) {
@@ -1045,7 +1063,7 @@ document.querySelectorAll('[data-side-toggle]').forEach((b) => b.addEventListene
         const r = await fetch(`/agenda/${it.id}/mover`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, time, encaixe: !!encaixe, notify: !!dlg.querySelector('[name=notify]')?.checked }) }).then((x) => x.json());
         if (r.ok) { done(); location.reload(); return; }
         const er = dlg.querySelector('.mv-err'); er.textContent = r.error || 'Não foi possível remarcar.'; er.hidden = false;
-        if (r.needForce) dlg.querySelector('[data-force]').hidden = false;
+        if (r.needForce) { const fb = dlg.querySelector('[data-force]'); fb.hidden = false; fb.textContent = r.force || 'Remarcar mesmo assim (encaixe)'; }
       } catch { const er = dlg.querySelector('.mv-err'); er.textContent = 'Sem conexão. Tente de novo.'; er.hidden = false; }
       dlg.querySelectorAll('button').forEach((b) => { b.disabled = false; });
     };
