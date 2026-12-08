@@ -1,11 +1,11 @@
 ---
 titulo: Programa de afiliados da Mentez
-resumo: Como funciona o programa de afiliados (comissão em dinheiro por clínicas que assinam) e a diferença para o Indique e ganhe.
+resumo: Como funciona o programa de afiliados (comissão em dinheiro por clínicas que assinam), a condição especial por afiliado, o contrato com aceite eletrônico e a diferença para o Indique e ganhe.
 icone: megaphone
 ordem: 31
 publico: equipe
-atualizado: 2026-12-07
-palavras: afiliado, afiliados, comissão, ganhar dinheiro indicando, parceria, link de afiliado, influenciador, split, pix, seja afiliado, residual
+atualizado: 2026-12-08
+palavras: afiliado, afiliados, comissão, ganhar dinheiro indicando, parceria, link de afiliado, influenciador, split, pix, seja afiliado, residual, condição especial, tratativa diferente, valor fixo, comissão fixa, residual vitalício, contrato de afiliado, aceite do contrato, contrato de parceria
 ---
 # Programa de afiliados da Mentez
 
@@ -25,6 +25,7 @@ Programa para pessoas que falam com psicólogos — professores, supervisores, m
 - **Residual:** 5% das mensalidades pagas nos 12 meses seguintes, enquanto a clínica pagar.
 - A comissão é calculada sobre o valor efetivamente pago, já com descontos e sem as taxas do meio de pagamento.
 - Os percentuais podem mudar; os que valem para você aparecem na área do afiliado.
+- Alguns afiliados têm uma **condição especial** combinada com a Mentez (veja abaixo). Nesse caso valem as regras do contrato de cada um.
 
 ## Regras
 - Vale para clínicas novas que se cadastram pelo seu link. O link fica guardado 60 dias no navegador de quem clicou.
@@ -36,5 +37,28 @@ Programa para pessoas que falam com psicólogos — professores, supervisores, m
 - **Pix:** quando o saldo liberado chega a R$ 50, a Mentez paga por Pix na chave cadastrada e avisa por e-mail e WhatsApp. Saldo menor passa para o fechamento seguinte.
 - **Split do Asaas:** se você tem conta no Asaas e a Mentez ligou o split no seu cadastro, a sua parte cai direto na sua conta Asaas a cada mensalidade paga (clínicas que pagam pelo Asaas). Clínicas que pagam pelo Mercado Pago entram sempre no Pix, porque o Mercado Pago não tem split em assinaturas.
 
+## Condição especial para alguns afiliados (Painel)
+Para combinar uma tratativa diferente com um afiliado: Painel → [Afiliados](/afiliados) → clique no afiliado → **Condição especial** (no fim da página). Em branco, vale a regra geral. Dá para definir:
+- **Venda (1ª mensalidade):** **Percentual (%)** ou **Valor fixo (R$)** por clínica.
+- **Residual:** percentual ou valor fixo por mensalidade, por quantos meses ou marcando **Residual enquanto a clínica pagar**.
+- **Carência (dias)** e **Pagamento mínimo por Pix (R$)** próprios.
+- **Condição especial válida até:** depois dessa data, as mensalidades seguem as regras gerais.
+- **Outros combinados:** texto livre que entra no contrato (por exemplo, um bônus por meta). O sistema não calcula esses combinados: registre-os à parte.
+
+Clique em **Salvar**. A condição vale para as próximas mensalidades pagas. Valor fixo nunca passa do que a clínica pagou na mensalidade e é pago sempre por Pix (o split do Asaas só funciona com percentual). Na lista de afiliados aparece a etiqueta **condição especial**.
+
+## Contrato do afiliado
+**Antes do primeiro uso:** em Painel → [Afiliados](/afiliados) → **Contrato dos afiliados**, preencha razão social, CNPJ, endereço, cidade e UF (o foro) da Mentez, o prazo de aviso e, se quiser, cláusulas adicionais. Vale pedir a revisão de um advogado.
+
+**Gerar e enviar:**
+1. Abra o afiliado → **Contrato**. O afiliado precisa ter CPF ou CNPJ no cadastro.
+2. Deixe marcado **Enviar para o aceite agora** e clique em **Gerar contrato**. O contrato traz os dados das partes e as regras que valem para ele (gerais ou a condição especial, com a data de fim e os outros combinados).
+3. O afiliado recebe aviso por e-mail e WhatsApp, entra na área do afiliado, lê o contrato, digita o nome completo e clica em **Aceitar contrato**.
+4. No Painel a versão aparece como **Aceito**, com data, hora e IP. O **PDF** de cada versão traz o código de verificação e o registro do aceite.
+
+Mudou a condição especial? Gere um novo contrato: a versão que ainda não foi aceita fica **Substituída**, e a aceita continua valendo até o novo aceite. Sem marcar o envio, o contrato fica como **Rascunho** para conferir o PDF; depois use **Enviar para aceite**.
+
 ## Área do afiliado
 Em **app.mentez.com.br/afiliado**: informe o e-mail do cadastro e digite o código de 6 números enviado por e-mail e WhatsApp (vale 10 minutos). Lá ficam o seu link para copiar e compartilhar, os cliques, as clínicas cadastradas e assinantes, o extrato de comissões (em carência, liberadas, pagas) e os Pix recebidos. Em **Dados para pagamento** você atualiza WhatsApp, CPF/CNPJ e chave Pix; para trocar e-mail ou nome, fale com a Mentez.
+
+Quando a Mentez envia um contrato, ele aparece no topo da área do afiliado em **Seu contrato para aceite**: leia, digite o seu nome completo como no cadastro, marque **Li e aceito** e clique em **Aceitar contrato**. Depois, o link **baixar PDF** fica disponível no topo da página.

@@ -6,6 +6,7 @@ import { send, str } from '../lib/router.js';
 import { parseCookies } from '../lib/auth.js';
 import * as T from '../lib/tenancy.js';
 import * as A from '../lib/affiliates.js';
+import * as AC from '../lib/affcontract.js';
 import * as Billing from '../lib/billing.js';
 import * as PlatComm from '../lib/platcomm.js';
 import * as PlatPush from '../lib/platpush.js';
@@ -16,7 +17,7 @@ const pctTxt = (v) => `${String(Number(v)).replace('.', ',')}%`;
 const chip = (map, k) => { const [c, l] = map[k] || ['agendada', k]; return html`<span class="badge b-${c}">${l}</span>`; };
 const KIND = { venda: 'Venda (1ª mensalidade)', residual: 'Residual', ajuste: 'Ajuste' };
 const CL_STATE = { ativa: ['realizada', 'Assinante'], teste: ['confirmada', 'Em teste grátis'], pendente: ['agendada', 'Aguardando o 1º pagamento'], atrasada: ['falta', 'Mensalidade em aberto'], cancelada: ['cancelada', 'Cancelou'], cortesia: ['cancelada', 'Cortesia'] };
-const rulesTxt = (R, c) => `${pctTxt(R.pctFirst)} da 1ª mensalidade paga e ${pctTxt(R.pctRec)} das mensalidades dos ${R.months} meses seguintes. Comissões ficam ${c.holdDays} dias em carência (estornos) e são pagas por Pix a partir de ${money(c.minPayout)}.`;
+const rulesTxt = (R) => `${A.describe(R).text}. Comissões ficam ${R.holdDays} dias em carência (estornos) e são pagas por Pix a partir de ${money(R.minPayout)}.`;
 const pixOpts = (sel) => Object.entries(A.PIX_TYPES).map(([k, l]) => html`<option value="${k}" ${sel === k ? raw('selected') : ''}>${l}</option>`);
 
 // ---------- números (cartões) ----------
@@ -28,7 +29,7 @@ const tiles = (s) => html`<div class="af-tiles">
   <div class="af-tile"><small>Já recebido</small><b>${money(s.paid)}</b><span>Pix e split</span></div></div>`;
 const commTable = (rows, { admin = false } = {}) => (rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Clínica</th><th>Tipo</th><th class="num">Base</th><th class="num">%</th><th class="num">Comissão</th><th>Situação</th></tr></thead><tbody>
   ${rows.map((c) => html`<tr><td>${brDate(c.ref_date)}</td><td>${admin ? html`<a href="/clinicas/${c.tenant_id}">${c.tenant_name || '—'}</a>` : c.tenant_name || '—'}</td><td>${KIND[c.kind] || c.kind}${c.note ? html`<br><small class="muted">${c.note}</small>` : ''}</td>
-    <td class="num">${money(c.base_value)}</td><td class="num">${pctTxt(c.pct)}</td><td class="num"><b>${money(c.value)}</b></td><td>${chip(A.CSTATUS, c.status)}${c.status === 'pendente' && c.release_at ? html`<br><small class="muted">libera em ${brDate(c.release_at)}</small>` : ''}</td></tr>`)}</tbody></table></div>`
+    <td class="num">${money(c.base_value)}</td><td class="num">${c.mode === 'fixo' ? 'fixo' : pctTxt(c.pct)}</td><td class="num"><b>${money(c.value)}</b></td><td>${chip(A.CSTATUS, c.status)}${c.status === 'pendente' && c.release_at ? html`<br><small class="muted">libera em ${brDate(c.release_at)}</small>` : ''}</td></tr>`)}</tbody></table></div>`
   : html`<p class="pad muted">Nenhuma comissão ainda.</p>`);
 const payTable = (rows) => (rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th class="num">Valor</th><th>Observação</th></tr></thead><tbody>
   ${rows.map((p) => html`<tr><td>${brDateTime(p.created_at)}</td><td class="num"><b>${money(p.total)}</b></td><td>${p.note || ''}</td></tr>`)}</tbody></table></div>` : html`<p class="pad muted">Nenhum pagamento ainda.</p>`);
@@ -38,13 +39,13 @@ export function mountAdmin(handle, { layout, need, log }) {
     const c = await A.config(true); const rows = await A.list(); const close = await A.closing();
     const pend = rows.filter((r) => r.status === 'pendente');
     send(res, layout(req, 'Afiliados', html`<header class="ph"><div><p class="eyebrow">Painel</p><h1>Afiliados</h1>
-        <p class="muted">Pessoas aprovadas pela Mentez divulgam um link próprio e ganham comissão em dinheiro pelas clínicas que assinam: ${rulesTxt(c, c)}</p></div>
+        <p class="muted">Pessoas aprovadas pela Mentez divulgam um link próprio e ganham comissão em dinheiro pelas clínicas que assinam: ${rulesTxt(c)} Afiliados com condição especial têm regras próprias, no cadastro de cada um.</p></div>
         <div class="ph-actions"><a class="btn ghost" href="/afiliados/fechamento">Fechamento${close.length ? ` (${close.length})` : ''}</a><a class="btn" href="/afiliados/novo">Novo afiliado</a></div></header>
       ${!c.enabled ? html`<p class="flash warn">O programa está desligado: links não registram clínicas novas e não há comissões novas.</p>` : ''}
       ${pend.length ? html`<p class="flash info">${pend.length} inscrição(ões) aguardando aprovação.</p>` : ''}
       <section class="card flush"><h2 class="pad">Afiliados</h2>
         ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Afiliado</th><th>Código</th><th>Situação</th><th class="num">Clínicas</th><th class="num">Assinantes</th><th class="num">Em carência</th><th class="num">Liberado</th><th class="num">Pago</th></tr></thead><tbody>
-          ${rows.map((a) => html`<tr><td><a href="/afiliados/${a.id}"><b>${a.name}</b></a><br><small class="muted">${a.email}</small></td><td><code>${a.code}</code>${a.split_on ? html` <span class="badge b-confirmada">split</span>` : ''}</td><td>${chip(A.STATUS, a.status)}</td>
+          ${rows.map((a) => html`<tr><td><a href="/afiliados/${a.id}"><b>${a.name}</b></a><br><small class="muted">${a.email}</small></td><td><code>${a.code}</code>${a.split_on ? html` <span class="badge b-confirmada">split</span>` : ''}${A.hasDeal(a) ? html` <span class="badge b-realizada">condição especial</span>` : ''}</td><td>${chip(A.STATUS, a.status)}</td>
             <td class="num">${a.n_clinics}</td><td class="num">${a.n_paying}</td><td class="num">${money(a.pending)}</td><td class="num"><b>${money(a.available)}</b></td><td class="num">${money(a.paid)}</td></tr>`)}</tbody></table></div>`
         : html`<p class="pad muted">Nenhum afiliado ainda. As inscrições chegam por <a class="link" href="/seja-afiliado" target="_blank">app.${T.baseDomain()}/seja-afiliado</a>, ou cadastre em “Novo afiliado”.</p>`}
       </section>
@@ -58,7 +59,13 @@ export function mountAdmin(handle, { layout, need, log }) {
         <label class="fld"><span>Pagamento mínimo por Pix (R$)</span><input name="minPayout" inputmode="decimal" value="${String(c.minPayout).replace('.', ',')}"></label>
         <label class="fld"><span>Validade do link no navegador (dias)</span><input type="number" name="cookieDays" min="1" max="365" value="${c.cookieDays}"></label>
         <label class="fld check span2"><input type="checkbox" name="split" value="1" ${c.split ? raw('checked') : ''}><span><b>Permitir split automático do Asaas</b> <small class="muted">— para afiliados com conta Asaas (walletId) e split ligado no cadastro deles, a comissão sai direto de cada cobrança, sem Pix manual. No Mercado Pago não existe split em assinaturas: essas comissões vão para o Pix.</small></span></label>
-        <div class="span2 actions"><button class="btn">Salvar regras</button></div></form>`));
+        <div class="span2 actions"><button class="btn">Salvar regras</button></div></form>
+      ${contractCfg(await AC.config())}`));
+  });
+  handle.post('/afiliados/contrato-config', need, async (req, res) => {
+    const k = await AC.saveConfig(req.body);
+    await log(req, 'afiliados-contrato-config', null, `${k.company} ${k.cnpj}`);
+    res.flash('Dados do contrato salvos.').redirect('/afiliados#contrato');
   });
   handle.post('/afiliados/regras', need, async (req, res) => {
     const c = await A.saveConfig(req.body);
@@ -78,10 +85,7 @@ export function mountAdmin(handle, { layout, need, log }) {
     ${admin && a.id ? html`<h3 class="span2">Split do Asaas</h3>
       <label class="fld"><span>Carteira Asaas do afiliado (walletId)</span><input name="asaas_wallet" value="${a.asaas_wallet || ''}" maxlength="60" placeholder="00000000-0000-0000-0000-000000000000"><small class="muted">Fica na conta Asaas do afiliado: Integrações → Chave da API → walletId.</small></label>
       <label class="fld check"><input type="checkbox" name="split_on" value="1" ${a.split_on ? raw('checked') : ''}><span><b>Receber pelo split do Asaas</b><small class="muted"> (precisa do split permitido nas regras gerais)</small></span></label>
-      <h3 class="span2">Regras próprias <small class="muted">(em branco = regras gerais)</small></h3>
-      <label class="fld"><span>Venda, %</span><input name="pct_first" inputmode="decimal" value="${a.pct_first != null ? String(Number(a.pct_first)).replace('.', ',') : ''}"></label>
-      <label class="fld"><span>Residual, %</span><input name="pct_rec" inputmode="decimal" value="${a.pct_rec != null ? String(Number(a.pct_rec)).replace('.', ',') : ''}"></label>
-      <label class="fld"><span>Residual por (meses)</span><input type="number" name="months" min="0" max="120" value="${a.months ?? ''}"></label>
+      ${dealForm(a)}
       <label class="fld span2"><span>Anotações internas</span><textarea name="notes" rows="2" maxlength="1000">${a.notes || ''}</textarea></label>` : ''}
     <div class="span2 actions"><button class="btn">${a.id ? 'Salvar' : 'Cadastrar e aprovar'}</button></div></form>`;
 
@@ -120,10 +124,10 @@ export function mountAdmin(handle, { layout, need, log }) {
   handle.get('/afiliados/:id(\\d+)', need, async (req, res) => {
     const a = await A.get(Number(req.params.id)); if (!a) return res.redirect('/afiliados');
     const c = await A.config(); const R = A.rulesOf(c, a);
-    const [s, cl, cm, py] = await Promise.all([A.stats(a.id), A.clinicsOf(a.id), A.commissionsOf(a.id), A.payoutsOf(a.id)]);
+    const [s, cl, cm, py, cts, kc] = await Promise.all([A.stats(a.id), A.clinicsOf(a.id), A.commissionsOf(a.id), A.payoutsOf(a.id), AC.list(a.id), AC.config()]);
     send(res, layout(req, a.name, html`<header class="ph"><div><p class="eyebrow">Afiliado · ${chip(A.STATUS, a.status)}</p><h1>${a.name}</h1>
         <p class="muted">${a.email}${a.phone ? ` · ${a.phone}` : ''} · inscrito em ${brDate(a.created_at)}${a.approved_at ? ` · aprovado em ${brDate(a.approved_at)}` : ''}</p>
-        <p class="small">Regras: ${rulesTxt(R, c)}${a.pct_first != null || a.pct_rec != null || a.months != null ? ' (regras próprias)' : ''}</p></div>
+        <p class="small">Regras: ${rulesTxt(R)}${R.special ? html` <span class="badge b-realizada">condição especial${R.until ? ` até ${brDate(R.until)}` : ''}</span>` : R.expired ? html` <span class="badge b-cancelada">condição especial vencida: valem as regras gerais</span>` : ''}</p></div>
         <div class="ph-actions"><a class="btn ghost" href="/afiliados">Voltar</a></div></header>
       <section class="card"><div class="af-status">
         ${a.status !== 'aprovado' ? html`<form method="post" action="/afiliados/${a.id}/situacao"><input type="hidden" name="s" value="aprovado"><button class="btn">${a.status === 'pendente' ? 'Aprovar' : 'Reativar'}</button></form>` : ''}
@@ -134,13 +138,14 @@ export function mountAdmin(handle, { layout, need, log }) {
         ${a.channel ? html`<p class="small"><b>Onde divulga:</b> ${a.channel}</p>` : ''}</section>
       ${tiles(s)}
       ${s.available > 0 ? html`<form method="post" action="/afiliados/${a.id}/pagar" class="card form-grid" data-confirm="Confirmar o Pix de ${money(s.available)} para ${a.name}?"><h2 class="span2">Pagar ${money(s.available)} por Pix</h2>
-        <p class="span2 small">${a.pix_key ? html`Chave ${A.PIX_TYPES[a.pix_type] || ''}: <code>${a.pix_key}</code> <button type="button" class="btn ghost sm" data-copy-text="${a.pix_key}">Copiar</button>` : html`<span class="muted">O afiliado ainda não informou a chave Pix.</span>`}${s.available < c.minPayout ? html` <span class="muted">(abaixo do mínimo de ${money(c.minPayout)})</span>` : ''}</p>
+        <p class="span2 small">${a.pix_key ? html`Chave ${A.PIX_TYPES[a.pix_type] || ''}: <code>${a.pix_key}</code> <button type="button" class="btn ghost sm" data-copy-text="${a.pix_key}">Copiar</button>` : html`<span class="muted">O afiliado ainda não informou a chave Pix.</span>`}${s.available < R.minPayout ? html` <span class="muted">(abaixo do mínimo de ${money(R.minPayout)})</span>` : ''}</p>
         <label class="fld span2"><span>Identificação do Pix (opcional)</span><input name="note" maxlength="300"></label>
         <div class="span2 actions"><button class="btn">Registrar pagamento</button></div></form>` : ''}
       <section class="card flush"><h2 class="pad">Clínicas que vieram pelo link</h2>
         ${cl.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Clínica</th><th>Desde</th><th>Situação</th></tr></thead><tbody>${cl.map((t) => { const st = t.status !== 'ativa' ? ['cancelada', 'Inativa'] : CL_STATE[t.billing_status] || ['agendada', t.billing_status]; return html`<tr><td><a href="/clinicas/${t.id}">${t.name}</a></td><td>${brDate(t.affiliate_at || t.created_at)}</td><td><span class="badge b-${st[0]}">${st[1]}</span></td></tr>`; })}</tbody></table></div>` : html`<p class="pad muted">Nenhuma clínica ainda.</p>`}</section>
       <section class="card flush"><h2 class="pad">Comissões</h2>${commTable(cm, { admin: true })}</section>
       <section class="card flush"><h2 class="pad">Pagamentos por Pix</h2>${payTable(py)}</section>
+      ${contractCard(a, cts, kc)}
       ${form(a, { action: `/afiliados/${a.id}` })}`));
   });
   handle.post('/afiliados/:id(\\d+)', need, async (req, res) => {
@@ -176,12 +181,85 @@ export function mountAdmin(handle, { layout, need, log }) {
     Billing.notifyAffiliate(a, `A Mentez enviou um Pix de R$ ${r.total.toFixed(2).replace('.', ',')} referente a ${r.n} comissão(ões) do programa de afiliados.`).catch(() => {});
     res.flash(`Pagamento de ${money(r.total)} registrado. O afiliado foi avisado.`).redirect(back);
   });
+  // ---------- contrato ----------
+  handle.post('/afiliados/:id(\\d+)/contrato', need, async (req, res) => {
+    const a = await A.get(Number(req.params.id)); if (!a) return res.redirect('/afiliados');
+    const send = req.body.enviar === '1' && a.status === 'aprovado';
+    const r = await AC.generate(a, { by: req.admin.email, send });
+    if (r.error) return res.flash(r.error, 'err').redirect(`/afiliados/${a.id}#contrato`);
+    await log(req, 'afiliado-contrato', null, `${a.code} v${r.version} ${AC.codeOf(r.hash)}`);
+    if (send) contractNotice(a).catch(() => {});
+    res.flash(send ? `Contrato v${r.version} gerado e enviado para o aceite do afiliado (e-mail e WhatsApp).` : `Contrato v${r.version} gerado como rascunho. Confira o PDF e envie para o aceite.`).redirect(`/afiliados/${a.id}#contrato`);
+  });
+  handle.post('/afiliados/:id(\\d+)/contrato/:cid(\\d+)/enviar', need, async (req, res) => {
+    const a = await A.get(Number(req.params.id)); const ct = a && await AC.get(Number(req.params.cid), a.id);
+    if (!ct || !['rascunho', 'enviado'].includes(ct.status)) return res.flash('Este contrato não pode mais ser enviado.', 'err').redirect(`/afiliados/${req.params.id}#contrato`);
+    if (a.status !== 'aprovado') return res.flash('Aprove o afiliado antes de enviar o contrato: o aceite é feito na área do afiliado.', 'err').redirect(`/afiliados/${a.id}#contrato`);
+    await AC.markSent(ct.id); await log(req, 'afiliado-contrato-enviar', null, `${a.code} v${ct.version}`);
+    contractNotice(a).catch(() => {});
+    res.flash('Contrato enviado para o aceite (e-mail e WhatsApp).').redirect(`/afiliados/${a.id}#contrato`);
+  });
+  handle.get('/afiliados/:id(\\d+)/contrato/:cid(\\d+).pdf', need, async (req, res) => {
+    const a = await A.get(Number(req.params.id)); const ct = a && await AC.get(Number(req.params.cid), a.id); if (!ct) return res.sendStatus(404);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="contrato-afiliado-${a.code}-v${ct.version}.pdf"`, 'Cache-Control': 'private, no-store' }).send(await AC.pdf(ct, a));
+  });
+}
+
+// ---------- condição especial e contrato (Painel) ----------
+const num = (v) => (v != null ? String(Number(v)).replace('.', ',') : '');
+function dealForm(a) {
+  const fm = a.first_fixed != null ? 'fixo' : 'pct'; const rm = a.rec_fixed != null ? 'fixo' : 'pct';
+  return html`<h3 class="span2">Condição especial <small class="muted">(em branco = regras gerais)</small></h3>
+    <p class="span2 small muted">Use para combinar uma tratativa diferente com este afiliado: valor fixo em vez de percentual, residual enquanto a clínica pagar, carência ou pagamento mínimo próprios e uma data de fim. Vale para as próximas mensalidades pagas. Depois de mudar, gere um novo contrato.</p>
+    <label class="fld"><span>Venda (1ª mensalidade)</span><select name="first_mode"><option value="pct" ${fm === 'pct' ? raw('selected') : ''}>Percentual (%)</option><option value="fixo" ${fm === 'fixo' ? raw('selected') : ''}>Valor fixo (R$)</option></select></label>
+    <div class="fld af-pair"><label><span>%</span><input name="pct_first" inputmode="decimal" value="${num(a.pct_first)}" placeholder="geral"></label><label><span>R$</span><input name="first_fixed" inputmode="decimal" value="${num(a.first_fixed)}" placeholder="0,00"></label></div>
+    <label class="fld"><span>Residual (mensalidades seguintes)</span><select name="rec_mode"><option value="pct" ${rm === 'pct' ? raw('selected') : ''}>Percentual (%)</option><option value="fixo" ${rm === 'fixo' ? raw('selected') : ''}>Valor fixo (R$)</option></select></label>
+    <div class="fld af-pair"><label><span>%</span><input name="pct_rec" inputmode="decimal" value="${num(a.pct_rec)}" placeholder="geral"></label><label><span>R$</span><input name="rec_fixed" inputmode="decimal" value="${num(a.rec_fixed)}" placeholder="0,00"></label></div>
+    <label class="fld"><span>Residual por (meses)</span><input type="number" name="months" min="0" max="120" value="${a.months ?? ''}" placeholder="geral"></label>
+    <label class="fld check"><input type="checkbox" name="rec_life" value="1" ${a.rec_life ? raw('checked') : ''}><span><b>Residual enquanto a clínica pagar</b><small class="muted"> (sem limite de meses)</small></span></label>
+    <label class="fld"><span>Carência (dias)</span><input type="number" name="hold_days" min="0" max="120" value="${a.hold_days ?? ''}" placeholder="geral"></label>
+    <label class="fld"><span>Pagamento mínimo por Pix (R$)</span><input name="min_payout" inputmode="decimal" value="${num(a.min_payout)}" placeholder="geral"></label>
+    <label class="fld"><span>Condição especial válida até <small class="muted">(opcional)</small></span><input type="date" name="deal_until" value="${a.deal_until ? String(a.deal_until).slice(0, 10) : ''}"><small class="muted">Depois dessa data, valem as regras gerais.</small></label>
+    <label class="fld span2"><span>Outros combinados <small class="muted">(entram no contrato)</small></span><textarea name="deal_terms" rows="3" maxlength="2000" placeholder="Ex.: bônus de R$ 300 ao atingir 10 clínicas assinantes, pago no fechamento seguinte.">${a.deal_terms || ''}</textarea></label>
+    <p class="span2 small muted">Valor fixo nunca passa do que a clínica pagou na mensalidade e é pago sempre por Pix (o split do Asaas só funciona com percentual). Outros combinados não são calculados pelo sistema: registre-os à parte no pagamento.</p>`;
+}
+function contractCfg(k) {
+  const miss = AC.missing(k);
+  return html`<form method="post" action="/afiliados/contrato-config" class="card form-grid" id="contrato"><h2 class="span2">Contrato dos afiliados</h2>
+    <p class="span2 muted small">Dados da Mentez que entram no contrato gerado para cada afiliado (no cadastro do afiliado → Contrato). O contrato traz as regras que valem para ele, gerais ou a condição especial, e o afiliado aceita na área do afiliado.${miss.length ? html` <b>Falta: ${miss.join(', ')}.</b>` : ''}</p>
+    <label class="fld span2"><span>Razão social</span><input name="company" value="${k.company}" maxlength="160"></label>
+    <label class="fld"><span>CNPJ</span><input name="cnpj" value="${k.cnpj}" maxlength="20" inputmode="numeric"></label>
+    <label class="fld"><span>Aviso para encerrar ou mudar regras (dias)</span><input type="number" name="notice" min="0" max="180" value="${k.notice}"></label>
+    <label class="fld span2"><span>Endereço</span><input name="address" value="${k.address}" maxlength="240" placeholder="Rua, número, bairro, CEP"></label>
+    <label class="fld"><span>Cidade (e foro)</span><input name="city" value="${k.city}" maxlength="80"></label>
+    <label class="fld"><span>UF</span><input name="uf" value="${k.uf}" maxlength="2"></label>
+    <label class="fld span2"><span>Cláusulas adicionais <small class="muted">(opcional; um parágrafo por linha)</small></span><textarea name="extra" rows="4" maxlength="6000">${k.extra}</textarea></label>
+    <p class="span2 small muted">Modelo preparado pela Mentez. Vale pedir a revisão de um advogado antes do primeiro uso.</p>
+    <div class="span2 actions"><button class="btn">Salvar dados do contrato</button></div></form>`;
+}
+function contractCard(a, cts, k) {
+  const miss = AC.missing(k);
+  return html`<section class="card" id="contrato"><h2>Contrato</h2>
+    <p class="small muted">Gera o contrato com as regras que valem hoje para ${a.name.split(' ')[0]}${A.hasDeal(a) ? ' (condição especial)' : ' (regras gerais)'}. O afiliado lê e aceita na área do afiliado; o aceite registra data, hora, IP e o código do texto. Gerar uma nova versão substitui a que ainda não foi aceita.</p>
+    ${miss.length ? html`<p class="flash warn">Antes, preencha os dados da Mentez em <a class="link" href="/afiliados#contrato">Afiliados → Contrato dos afiliados</a> (${miss.join(', ')}).</p>` : ''}
+    ${!a.doc ? html`<p class="flash warn">O afiliado ainda não tem CPF ou CNPJ no cadastro.</p>` : ''}
+    <form method="post" action="/afiliados/${a.id}/contrato" class="af-status">
+      ${a.status === 'aprovado' ? html`<label class="check"><input type="checkbox" name="enviar" value="1" checked> <span>Enviar para o aceite agora (e-mail e WhatsApp)</span></label>` : html`<span class="small muted">O envio para aceite fica disponível depois da aprovação.</span>`}
+      <button class="btn">Gerar contrato</button></form>
+    ${cts.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Versão</th><th>Gerado</th><th>Situação</th><th>Código</th><th></th></tr></thead><tbody>
+      ${cts.map((ct) => html`<tr><td>v${ct.version}</td><td>${brDateTime(ct.created_at)}${ct.created_by ? html`<br><small class="muted">${ct.created_by}</small>` : ''}</td>
+        <td>${chip(AC.CSTATUS, ct.status)}${ct.status === 'aceito' ? html`<br><small class="muted">${brDateTime(ct.accepted_at)} · IP ${ct.accepted_ip || '—'}</small>` : ct.sent_at && ct.status === 'enviado' ? html`<br><small class="muted">enviado em ${brDateTime(ct.sent_at)}</small>` : ''}</td>
+        <td><code>${AC.codeOf(ct.hash)}</code></td>
+        <td class="af-ct-act"><a class="btn ghost sm" href="/afiliados/${a.id}/contrato/${ct.id}.pdf" target="_blank">PDF</a>${['rascunho', 'enviado'].includes(ct.status) && a.status === 'aprovado' ? html`<form method="post" action="/afiliados/${a.id}/contrato/${ct.id}/enviar" class="inline"><button class="btn ghost sm">${ct.status === 'enviado' ? 'Reenviar' : 'Enviar para aceite'}</button></form>` : ''}</td></tr>`)}</tbody></table></div>` : html`<p class="small muted">Nenhum contrato gerado ainda.</p>`}</section>`;
+}
+async function contractNotice(a) {
+  await Billing.notifyAffiliate(a, `A Mentez preparou o seu contrato do programa de afiliados, com as condições combinadas.\n\nPara ler e aceitar, entre na área do afiliado: https://app.${T.baseDomain()}/afiliado (use este e-mail: ${a.email}; enviamos um código de acesso na hora).`);
 }
 
 // Boas-vindas com o link do afiliado e o endereço da área
 async function welcome(a) {
   const c = await A.config(); const R = A.rulesOf(c, a);
-  await Billing.notifyAffiliate(a, `Sua inscrição no programa de afiliados da Mentez foi aprovada! 🎉\n\nSeu link para divulgar: ${A.shortUrl(a.code)}\n\nVocê ganha ${rulesTxt(R, c)}\n\nPara entrar na área do afiliado, use este e-mail (${a.email}): enviamos um código de acesso na hora.`);
+  await Billing.notifyAffiliate(a, `Sua inscrição no programa de afiliados da Mentez foi aprovada! 🎉\n\nSeu link para divulgar: ${A.shortUrl(a.code)}\n\nVocê ganha ${rulesTxt(R)}\n\nPara entrar na área do afiliado, use este e-mail (${a.email}): enviamos um código de acesso na hora.`);
 }
 
 // ---------- páginas públicas ----------
@@ -227,11 +305,21 @@ export function mountPublic(handle, { layout }) {
           <p class="small muted">Ainda não é afiliado? <a class="link" href="/seja-afiliado">Faça a sua inscrição</a>.</p>`}</section>`));
     }
     const c = await A.config(); const R = A.rulesOf(c, a);
-    const [s, cl, cm, py] = await Promise.all([A.stats(a.id), A.clinicsOf(a.id), A.commissionsOf(a.id, 100), A.payoutsOf(a.id)]);
+    const [s, cl, cm, py, ctPend, ctOk] = await Promise.all([A.stats(a.id), A.clinicsOf(a.id), A.commissionsOf(a.id, 100), A.payoutsOf(a.id), AC.pendingOf(a.id), AC.acceptedOf(a.id)]);
+    const D = A.describe(R);
     const link = A.shortUrl(a.code);
     const msg = `Conheça a Mentez, o sistema para psicólogos com agenda, prontuário, financeiro e atendente no WhatsApp. Teste grátis: ${link}`;
-    send(res, layout(req, 'Área do afiliado', html`<header class="ph"><div><p class="eyebrow">Programa de afiliados da Mentez</p><h1>Olá, ${a.name.split(' ')[0]}!</h1><p class="muted">${rulesTxt(R, c)}</p></div>
+    send(res, layout(req, 'Área do afiliado', html`<header class="ph"><div><p class="eyebrow">Programa de afiliados da Mentez</p><h1>Olá, ${a.name.split(' ')[0]}!</h1><p class="muted">${rulesTxt(R)}</p></div>
         <div class="ph-actions"><form method="post" action="/afiliado/sair"><button class="btn ghost">Sair</button></form></div></header>
+      ${ctPend ? html`<section class="card af-contract" id="contrato"><h2>Seu contrato para aceite</h2>
+        <p class="small">A Mentez preparou o contrato do programa${R.special ? ' com as condições especiais combinadas com você' : ''}. Leia com atenção; para aceitar, digite o seu nome completo e confirme.</p>
+        <div class="af-ct-text">${String(ctPend.body).split('\n').map((l) => (l.startsWith('# ') ? html`<h3>${l.slice(2)}</h3>` : l.startsWith('## ') ? html`<h4>${l.slice(3)}</h4>` : html`<p>${l}</p>`))}</div>
+        <p class="small muted">Versão ${ctPend.version} · código de verificação <code>${AC.codeOf(ctPend.hash)}</code> · <a class="link" href="/afiliado/contrato/${ctPend.id}.pdf" target="_blank">baixar PDF</a></p>
+        <form method="post" action="/afiliado/contrato/${ctPend.id}/aceitar" class="form-grid">
+          <label class="fld span2"><span>Seu nome completo</span><input name="name" required maxlength="120" autocomplete="name" placeholder="${a.name}"></label>
+          <label class="fld check span2"><input type="checkbox" name="ok" value="1" required><span>Li e aceito o contrato de parceria do programa de afiliados da Mentez.</span></label>
+          <div class="span2 actions"><button class="btn">Aceitar contrato</button></div></form></section>`
+      : ctOk ? html`<p class="small muted">Contrato aceito em ${brDateTime(ctOk.accepted_at)} (versão ${ctOk.version}) · <a class="link" href="/afiliado/contrato/${ctOk.id}.pdf" target="_blank">baixar PDF</a></p>` : ''}
       <section class="card"><h2>Seu link</h2>
         <div class="ref-link"><input id="af-link" value="${link}" readonly aria-label="Seu link de afiliado"><button type="button" class="btn" data-copy="#af-link">Copiar</button></div>
         <p class="muted small">Também funciona: ${A.shareUrl(a.code)} · código <b>${a.code}</b>. O link fica guardado ${c.cookieDays} dias no navegador de quem clicou.</p>
@@ -251,10 +339,11 @@ export function mountPublic(handle, { layout }) {
         <div class="span2 actions"><button class="btn">Salvar</button></div></form>
       <section class="card"><h2>Regras</h2><ul class="ref-rules">
         <li>Vale para clínicas novas que se cadastram pelo seu link. O primeiro link usado vale: quem chegou pela indicação de outra clínica não conta.</li>
-        <li>Venda: ${pctTxt(R.pctFirst)} da primeira mensalidade paga. Residual: ${pctTxt(R.pctRec)} das mensalidades pagas nos ${R.months} meses seguintes, enquanto a clínica pagar.</li>
+        <li>Venda: ${D.first}. Residual: ${D.rec}.${R.special && R.until ? ` Condição especial válida para mensalidades pagas até ${brDate(R.until)}; depois, valem as regras gerais.` : ''}</li>
+        ${R.terms ? html`<li>Combinado com você: ${R.terms}</li>` : ''}
         <li>A comissão é calculada sobre o valor efetivamente pago, já com descontos e sem as taxas do meio de pagamento.</li>
-        <li>Cada comissão fica ${c.holdDays} dias em carência. Estornos e contestações cancelam a comissão; se ela já tiver sido paga, o valor é descontado do próximo pagamento.</li>
-        <li>Pagamento por Pix quando o saldo liberado chega a ${money(c.minPayout)}. Saldo menor passa para o fechamento seguinte.</li>
+        <li>Cada comissão fica ${R.holdDays} dias em carência. Estornos e contestações cancelam a comissão; se ela já tiver sido paga, o valor é descontado do próximo pagamento.</li>
+        <li>Pagamento por Pix quando o saldo liberado chega a ${money(R.minPayout)}. Saldo menor passa para o fechamento seguinte.</li>
         <li>Não vale indicar a própria clínica. É proibido anunciar usando a marca “Mentez” (Google, Meta e outras plataformas).</li></ul></section>`));
   });
   handle.post('/afiliado/codigo', RL.limit({ name: 'afiliado-codigo', windowMs: 600e3, max: 8 }), async (req, res) => {
@@ -277,6 +366,20 @@ export function mountPublic(handle, { layout }) {
     res.redirect('/afiliado');
   });
   handle.post('/afiliado/sair', (req, res) => { setS(res, '', 0); res.redirect('/afiliado'); });
+  handle.get('/afiliado/contrato/:cid(\\d+).pdf', async (req, res) => {
+    const a = await me(req); const ct = a && await AC.get(Number(req.params.cid), a.id);
+    if (!ct || !['enviado', 'aceito', 'substituido'].includes(ct.status) || (ct.status === 'substituido' && !ct.accepted_at)) return res.sendStatus(404);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="contrato-afiliado-mentez-v${ct.version}.pdf"`, 'Cache-Control': 'private, no-store' }).send(await AC.pdf(ct, a));
+  });
+  handle.post('/afiliado/contrato/:cid(\\d+)/aceitar', RL.limit({ name: 'afiliado-contrato', windowMs: 600e3, max: 10 }), async (req, res) => {
+    const a = await me(req); if (!a) return res.redirect('/afiliado');
+    if (!req.body.ok) return res.flash('Marque que leu e aceita o contrato.', 'err').redirect('/afiliado#contrato');
+    const r = await AC.accept(a, req.params.cid, { name: str(req.body.name, 120), ip: req.ip, ua: req.get('user-agent') });
+    if (r.error) return res.flash(r.error, 'err').redirect('/afiliado#contrato');
+    await T.pq('INSERT INTO platform_audit (actor, action, tenant_id, detail) VALUES (?,?,?,?)', [a.email, 'afiliado-contrato-aceite', null, `${a.code} v${r.contract.version} ${AC.codeOf(r.contract.hash)} IP ${req.ip}`]).catch(() => {});
+    PlatPush.notify('cadastros', { title: 'Contrato de afiliado aceito', body: `${a.name} · v${r.contract.version}`, url: `/afiliados/${a.id}#contrato` });
+    res.flash('Contrato aceito. Obrigado! Você pode baixar o PDF quando quiser.').redirect('/afiliado');
+  });
   handle.post('/afiliado/dados', async (req, res) => {
     const a = await me(req); if (!a) return res.redirect('/afiliado');
     const r = await A.updateSelf(a.id, req.body);

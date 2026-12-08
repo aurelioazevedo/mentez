@@ -44,6 +44,19 @@ export async function migrate() {
   for (const [c, def] of [['affiliate_id', 'INT NULL'], ['affiliate_at', 'DATETIME NULL'], ['affiliate_split', 'DECIMAL(5,2) NULL']]) {
     if (!(await hasCol('tenants', c))) await T.pq(`ALTER TABLE tenants ADD COLUMN ${c} ${def}`);
   }
+  // condição especial por afiliado: valor fixo em vez de %, residual enquanto a clínica pagar, carência e mínimo próprios, vigência e combinados
+  for (const [c, def] of [['first_fixed', 'DECIMAL(10,2) NULL'], ['rec_fixed', 'DECIMAL(10,2) NULL'], ['rec_life', 'TINYINT(1) NOT NULL DEFAULT 0'], ['hold_days', 'INT NULL'],
+    ['min_payout', 'DECIMAL(10,2) NULL'], ['deal_until', 'DATE NULL'], ['deal_terms', 'VARCHAR(2000) NULL']]) {
+    if (!(await hasCol('affiliates', c))) await T.pq(`ALTER TABLE affiliates ADD COLUMN ${c} ${def}`);
+  }
+  if (!(await hasCol('affiliate_commissions', 'mode'))) await T.pq("ALTER TABLE affiliate_commissions ADD COLUMN mode VARCHAR(5) NULL");
+  // contratos gerados para o afiliado (cópia fiel do texto e das regras de cada versão) e o aceite eletrônico
+  await T.pq(`CREATE TABLE IF NOT EXISTS affiliate_contracts (
+    id INT AUTO_INCREMENT PRIMARY KEY, affiliate_id INT NOT NULL, version INT NOT NULL, rules TEXT NOT NULL, body MEDIUMTEXT NOT NULL, hash CHAR(64) NOT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'rascunho', created_by VARCHAR(190) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, sent_at DATETIME NULL,
+    accepted_at DATETIME NULL, accepted_name VARCHAR(120) NULL, accepted_doc VARCHAR(20) NULL, accepted_ip VARCHAR(60) NULL, accepted_ua VARCHAR(300) NULL,
+    UNIQUE KEY uq_ver (affiliate_id, version), INDEX (affiliate_id, status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
 let cache = null; let at = 0;
@@ -64,9 +77,33 @@ export async function saveConfig(b) {
   await setS('affiliates', JSON.stringify(c)); cache = null;
   return c;
 }
-// Regras que valem para um afiliado (as dele, se definidas, senão as gerais)
-export function rulesOf(c, a) {
-  return { pctFirst: a?.pct_first != null ? Number(a.pct_first) : c.pctFirst, pctRec: a?.pct_rec != null ? Number(a.pct_rec) : c.pctRec, months: a?.months != null ? Number(a.months) : c.months };
+// Afiliado com condição especial (qualquer regra própria preenchida)
+export const hasDeal = (a) => !!a && (a.pct_first != null || a.pct_rec != null || a.months != null || a.first_fixed != null || a.rec_fixed != null || !!a.rec_life
+  || a.hold_days != null || a.min_payout != null || !!a.deal_terms);
+const ymd = (d) => (d ? String(d instanceof Date ? d.toISOString() : d).slice(0, 10) : null);
+// Regras que valem para um afiliado numa data (as dele, se definidas e dentro da vigência; senão as gerais).
+// firstFixed/recFixed: valor fixo em R$ por mensalidade (no lugar do %); life: residual enquanto a clínica pagar.
+export function rulesOf(c, a, date = null) {
+  const until = ymd(a?.deal_until); const day = ymd(date) || new Date().toISOString().slice(0, 10);
+  const on = hasDeal(a) && (!until || day <= until);
+  const own = (k) => on && a[k] != null;
+  return {
+    pctFirst: own('pct_first') ? Number(a.pct_first) : c.pctFirst, firstFixed: own('first_fixed') ? Number(a.first_fixed) : null,
+    pctRec: own('pct_rec') ? Number(a.pct_rec) : c.pctRec, recFixed: own('rec_fixed') ? Number(a.rec_fixed) : null,
+    months: own('months') ? Number(a.months) : c.months, life: on && !!a.rec_life,
+    holdDays: own('hold_days') ? Number(a.hold_days) : c.holdDays, minPayout: own('min_payout') ? Number(a.min_payout) : c.minPayout,
+    special: on, until: on ? until : null, expired: hasDeal(a) && !on, terms: on ? a.deal_terms || null : null,
+  };
+}
+const brl = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+const pctS = (v) => `${String(Number(v)).replace('.', ',')}%`;
+// Texto das regras (Painel, área do afiliado, mensagens e contrato)
+export function describe(R) {
+  const first = R.firstFixed != null ? `${brl(R.firstFixed)} pela 1ª mensalidade paga de cada clínica` : `${pctS(R.pctFirst)} da 1ª mensalidade paga`;
+  const recOn = R.recFixed != null ? R.recFixed > 0 : R.pctRec > 0;
+  const recV = R.recFixed != null ? `${brl(R.recFixed)} por mensalidade paga` : `${pctS(R.pctRec)} das mensalidades pagas`;
+  const rec = !recOn ? 'sem comissão residual' : R.life ? `${recV} enquanto a clínica pagar` : R.months > 0 ? `${recV} nos ${R.months} meses seguintes` : 'sem comissão residual';
+  return { first, rec, text: `${first} e ${rec}`, hold: `${R.holdDays} dias em carência`, min: brl(R.minPayout) };
 }
 
 // ---------- afiliados ----------
@@ -116,10 +153,18 @@ export async function update(id, b) {
   const wallet = String(b.asaas_wallet || '').trim() || null;
   const werr = validate({ asaas_wallet: wallet }, { partial: true }); if (werr) return { error: werr };
   const opt = (v) => (String(v ?? '').trim() === '' ? null : v);
+  const money = (v) => { if (opt(v) == null) return null; const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.min(100000, r2(n)) : null; };
+  // modo da comissão: “pct” (percentual) ou “fixo” (valor em R$ por mensalidade)
+  const fixedFirst = b.first_mode === 'fixo' ? money(b.first_fixed) : null; const fixedRec = b.rec_mode === 'fixo' ? money(b.rec_fixed) : null;
+  if (b.first_mode === 'fixo' && fixedFirst == null) return { error: 'Informe o valor fixo da venda (R$).' };
+  if (b.rec_mode === 'fixo' && fixedRec == null) return { error: 'Informe o valor fixo do residual (R$).' };
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(String(b.deal_until || '')) ? b.deal_until : null;
   await T.pq(`UPDATE affiliates SET name = ?, email = ?, phone = ?, doc = ?, pix_type = ?, pix_key = ?, channel = ?, asaas_wallet = ?, split_on = ?,
-      pct_first = ?, pct_rec = ?, months = ?, notes = ? WHERE id = ?`,
+      pct_first = ?, pct_rec = ?, months = ?, first_fixed = ?, rec_fixed = ?, rec_life = ?, hold_days = ?, min_payout = ?, deal_until = ?, deal_terms = ?, notes = ? WHERE id = ?`,
   [d.name, d.email, d.phone, d.doc, d.pix_type, d.pix_key, d.channel, wallet, b.split_on && wallet ? 1 : 0,
-    opt(b.pct_first) == null ? null : clampPct(b.pct_first, null), opt(b.pct_rec) == null ? null : clampPct(b.pct_rec, null), opt(b.months) == null ? null : clampInt(b.months, null, 0, 120),
+    b.first_mode === 'fixo' || opt(b.pct_first) == null ? null : clampPct(b.pct_first, null), b.rec_mode === 'fixo' || opt(b.pct_rec) == null ? null : clampPct(b.pct_rec, null),
+    b.rec_life || opt(b.months) == null ? null : clampInt(b.months, null, 0, 120), fixedFirst, fixedRec, b.rec_life ? 1 : 0,
+    opt(b.hold_days) == null ? null : clampInt(b.hold_days, null, 0, 120), money(b.min_payout), until, String(b.deal_terms || '').trim().slice(0, 2000) || null,
     String(b.notes || '').trim().slice(0, 1000) || null, id]);
   return { ok: true };
 }
@@ -167,24 +212,28 @@ export async function onPayment(tenantId, p) {
   if (!t?.affiliate_id || !p?.ref) return null;
   if (await T.pone('SELECT id FROM affiliate_commissions WHERE provider = ? AND payment_ref = ?', [p.provider, String(p.ref)])) return null;
   const a = await get(t.affiliate_id); if (!a) return null;
-  const c = await config(); const R = rulesOf(c, a);
+  const c = await config();
   const date = String(p.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const R = rulesOf(c, a, date);
   const first = await T.pone("SELECT MIN(ref_date) d FROM affiliate_commissions WHERE tenant_id = ? AND kind = 'venda' AND status <> 'cancelada'", [t.id]);
   const firstDate = first?.d ? String(first.d instanceof Date ? first.d.toISOString() : first.d).slice(0, 10) : null;
-  let kind; let pct;
-  if (!firstDate) { kind = 'venda'; pct = R.pctFirst; }
-  else if (date <= addMonths(firstDate, R.months)) { kind = 'residual'; pct = R.pctRec; }
+  let kind; let pct; let fixed;
+  if (!firstDate) { kind = 'venda'; pct = R.pctFirst; fixed = R.firstFixed; }
+  else if (R.life || date <= addMonths(firstDate, R.months)) { kind = 'residual'; pct = R.pctRec; fixed = R.recFixed; }
   else return null; // passou o período do residual
   // afiliado suspenso/recusado não ganha comissões novas
   if (a.status !== 'aprovado') return null;
   const base = r2(p.value);
-  if (!(base > 0) || !(pct > 0)) return null;
+  if (!(base > 0)) return null;
   const split = r2(p.splitValue || 0);
-  const value = split > 0 ? split : r2(base * pct / 100);
+  // valor fixo combinado (nunca acima do que a clínica pagou) ou % do valor pago
+  const calc = fixed != null ? r2(Math.min(fixed, base)) : r2(base * pct / 100);
+  const value = split > 0 ? split : calc;
+  if (!(value > 0)) return null;
   const status = split > 0 ? 'split' : 'pendente';
   try {
-    const r = await T.pq('INSERT INTO affiliate_commissions (affiliate_id, tenant_id, provider, payment_ref, kind, ref_date, base_value, pct, value, status, release_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-      [a.id, t.id, p.provider, String(p.ref).slice(0, 60), kind, date, base, pct, value, status, status === 'pendente' ? addDays(new Date().toISOString().slice(0, 10), c.holdDays) : null]);
+    const r = await T.pq('INSERT INTO affiliate_commissions (affiliate_id, tenant_id, provider, payment_ref, kind, ref_date, base_value, pct, value, status, release_at, mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      [a.id, t.id, p.provider, String(p.ref).slice(0, 60), kind, date, base, fixed != null ? 0 : pct, value, status, status === 'pendente' ? addDays(new Date().toISOString().slice(0, 10), R.holdDays) : null, fixed != null ? 'fixo' : 'pct']);
     return { id: r.insertId, kind, value, affiliate: a };
   } catch (e) { if (/Duplicate/.test(e.message)) return null; throw e; }
 }
@@ -214,11 +263,12 @@ export async function splitFor(tenantId) {
   const a = await get(t.affiliate_id);
   if (!a || a.status !== 'aprovado' || !a.split_on || !a.asaas_wallet) return null;
   const R = rulesOf(c, a);
+  // valor fixo combinado não usa split (o split da assinatura é percentual): essas comissões vão para o Pix
   const first = await T.pone("SELECT MIN(ref_date) d FROM affiliate_commissions WHERE tenant_id = ? AND kind = 'venda' AND status <> 'cancelada'", [tenantId]);
-  if (!first?.d) return R.pctFirst > 0 ? { walletId: a.asaas_wallet, pct: R.pctFirst } : null;
+  if (!first?.d) return R.firstFixed == null && R.pctFirst > 0 ? { walletId: a.asaas_wallet, pct: R.pctFirst } : null;
   const firstDate = String(first.d instanceof Date ? first.d.toISOString() : first.d).slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
-  return R.pctRec > 0 && today < addMonths(firstDate, R.months) ? { walletId: a.asaas_wallet, pct: R.pctRec } : null;
+  return R.recFixed == null && R.pctRec > 0 && (R.life || today < addMonths(firstDate, R.months)) ? { walletId: a.asaas_wallet, pct: R.pctRec } : null;
 }
 // Parte do pagamento que o Asaas já repassou ao afiliado (para registrar a comissão como paga pelo split)
 export async function splitValueOf(tenantId, payment) {
@@ -256,9 +306,9 @@ export async function list() {
 // Fechamento: afiliados com saldo liberado (a partir do mínimo, ou todos)
 export async function closing({ all = false } = {}) {
   const c = await config();
-  const rows = await T.pq(`SELECT a.id, a.code, a.name, a.email, a.doc, a.pix_type, a.pix_key, a.status, COALESCE(SUM(c.value),0) total, COUNT(c.id) n
+  const rows = await T.pq(`SELECT a.*, COALESCE(SUM(c.value),0) total, COUNT(c.id) n
     FROM affiliates a JOIN affiliate_commissions c ON c.affiliate_id = a.id AND c.status = 'liberada' GROUP BY a.id ORDER BY total DESC`);
-  return rows.map((r) => ({ ...r, total: r2(r.total) })).filter((r) => r.total > 0 && (all || r.total >= c.minPayout));
+  return rows.map((r) => ({ ...r, total: r2(r.total), min: rulesOf(c, r).minPayout })).filter((r) => r.total > 0 && (all || r.total >= r.min));
 }
 // Registra o pagamento (Pix) de todas as comissões liberadas do afiliado
 export async function pay(id, { note = null, by = null } = {}) {
