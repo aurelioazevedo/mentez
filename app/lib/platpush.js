@@ -5,7 +5,7 @@ import webpush from 'web-push';
 import crypto from 'node:crypto';
 import * as T from './tenancy.js';
 
-export const TOPICS = { chamados: 'Chamados novos e respostas das clínicas', conversas: 'Mensagens no WhatsApp da Mentez', cadastros: 'Novas clínicas em teste grátis', pagamentos: 'Pagamentos e atrasos das mensalidades' };
+export const TOPICS = { chamados: 'Chamados novos e respostas das clínicas', conversas: 'Mensagens no WhatsApp da Mentez', cadastros: 'Novas clínicas em teste grátis', pagamentos: 'Pagamentos e atrasos das mensalidades', anuncios: 'Alertas dos anúncios no Google' };
 // quem recebe cada assunto por padrão (dá para ligar/desligar em Minha conta)
 const DEFAULT_ROLES = { chamados: ['admin', 'suporte', 'financeiro'], conversas: ['admin', 'suporte'], cadastros: ['admin', 'suporte'], pagamentos: ['admin', 'financeiro'] };
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');

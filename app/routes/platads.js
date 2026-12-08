@@ -8,6 +8,8 @@ import * as G from '../lib/google.js';
 import * as GAA from '../lib/gadsapi.js';
 import * as PA from '../lib/platads.js';
 import * as Dash from '../lib/platadsdash.js';
+import * as Alerts from '../lib/platalerts.js';
+import * as Comm from '../lib/platcomm.js';
 
 const DEST = {
   mentez: [['Site', 'https://mentez.com.br/'], ['Preços', 'https://mentez.com.br/precos/'], ['Recursos', 'https://mentez.com.br/recursos/'], ['Teste grátis (cadastro)', `https://app.${T.baseDomain()}/criar-conta`]],
@@ -56,6 +58,7 @@ export function mount(handle, { layout, need, log }) {
       ${!ready ? html`<p class="flash warn">Falta configurar ${!cred ? html`a <a href="/google">credencial do Google da Mentez</a>` : ''}${!cred && !plat?.devToken ? ' e ' : ''}${!plat?.devToken ? html`o <a href="/google">token de desenvolvedor do Google Ads</a>` : ''}.</p>` : ''}
       ${ready && !plat.basic ? html`<p class="flash warn">O token de desenvolvedor está marcado como <b>acesso de teste</b> em <a href="/google">Google</a>: só funciona com contas de teste. Para anunciar de verdade, o Google precisa aprovar o acesso Básico.</p>` : ''}
       <div class="pads-grid">${cards}</div>
+      ${await alertsCard()}
       <section class="card"><h2>Como a origem é registrada</h2>
         <ul class="pads-how">
           <li><b>Anúncios do Google:</b> deixe a <b>marcação automática</b> ligada (o sistema liga ao configurar as conversões). O clique chega com o identificador do Google e fica guardado por 90 dias no navegador.</li>
@@ -69,6 +72,37 @@ export function mount(handle, { layout, need, log }) {
   // passo a passo de cada marca (n = passo atual) e botões de campanhas/painel sempre visíveis
   const steps = (b, n) => html`<ol class="pads-steps">${['Conectar a conta Google', 'Escolher a conta de anúncio', 'Criar as conversões', 'Criar campanhas e acompanhar o painel'].map((t, i) => html`<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}">${t}</li>`)}</ol>
     ${n < 4 ? html`<p class="actions pads-locked"><span class="btn disabled" aria-disabled="true">Campanhas de ${PA.BRANDS[b]}</span><span class="btn ghost disabled" aria-disabled="true">Painel completo</span></p><p class="muted small">Campanhas e painel liberam depois de escolher a conta de anúncio.</p>` : ''}`;
+  // ---------- alertas no WhatsApp ----------
+  async function alertsCard() {
+    const c = await Alerts.config(); const log = await Alerts.recentLog(10);
+    const wa = await Comm.waStatus().catch(() => ({ state: 'indisponivel' }));
+    const fmt = (n) => { const d = String(n); return d.length === 13 ? `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}` : d.length === 12 ? `(${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}` : d; };
+    const ST = { enviado: ['realizada', 'enviado'], parcial: ['agendada', 'parcial'], erro: ['cancelada', 'erro'] };
+    return html`<section class="card pads-alerts" id="alertas"><div class="pads-h"><h2>Alertas no WhatsApp</h2>${c.on ? chip(['realizada', 'Ligados']) : chip(['cancelada', 'Desligados'])}</div>
+      <p class="muted small">O sistema confere os anúncios a cada hora e manda aviso pelo WhatsApp da Mentez (e notificação no celular de quem ativou “Alertas dos anúncios”). Cada alerta é enviado uma vez; entre 21h e 7h nada é enviado e os avisos saem na manhã seguinte.</p>
+      ${wa.state !== 'open' ? html`<p class="flash warn">O WhatsApp da Mentez não está conectado: os alertas só saem depois de conectar em <a href="/comunicacao">WhatsApp e e-mail</a>.</p>` : ''}
+      <form method="post" action="/anuncios/alertas" class="form-grid">
+        <label class="fld check span2"><input type="checkbox" name="on" value="1" ${c.on ? raw('checked') : ''}><span><b>Ligar os alertas</b></span></label>
+        <label class="fld"><span>Números que recebem <small class="muted">(um por linha, até 5)</small></span><textarea name="phones" rows="3" placeholder="62 99999-0000">${c.phones.map(fmt).join('\n')}</textarea></label>
+        <fieldset class="fld pads-accs"><legend>Marcas</legend>${Object.entries(PA.BRANDS).map(([k, n]) => html`<label class="check"><input type="checkbox" name="b_${k}" value="1" ${c.brands[k] ? raw('checked') : ''}> <span>${n}</span></label>`)}</fieldset>
+        <fieldset class="fld span2 pads-accs"><legend>O que avisar</legend>${Object.entries(Alerts.KINDS).map(([k, x]) => html`<label class="check"><input type="checkbox" name="k_${k}" value="1" ${c.kinds[k] ? raw('checked') : ''}> <span><b>${x.label}</b> <small class="muted">· ${x.hint}</small></span></label>`)}</fieldset>
+        <div class="actions span2"><button class="btn">Salvar alertas</button><button class="btn ghost" formaction="/anuncios/alertas/teste" data-confirm="Enviar agora uma mensagem de teste e o resumo da semana para os números salvos?">Enviar teste</button></div>
+      </form>
+      <p class="muted small">O alerta de gasto fora do ritmo usa a <b>verba do mês</b> definida no Painel completo de cada marca.</p>
+      ${log.length ? html`<details class="pads-rec"><summary>Últimos alertas</summary><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quando</th><th>Marca</th><th>Alerta</th><th>Situação</th></tr></thead><tbody>
+        ${log.map((r) => html`<tr><td>${brDateTime(r.created_at)}</td><td>${PA.BRANDS[r.brand] || r.brand}</td><td>${Alerts.KINDS[r.kind]?.label || (r.kind === 'teste' ? 'Teste' : r.kind)}<br><small class="muted">${String(r.text || '').replace(/\*/g, '').split('\n')[0]}</small></td><td>${chip(ST[r.status] || ['agendada', r.status])}${r.error ? html`<br><small class="muted">${r.error}</small>` : ''}</td></tr>`)}
+      </tbody></table></div></details>` : ''}
+    </section>`;
+  }
+  handle.post('/anuncios/alertas', need, async (req, res) => {
+    try { const c = await Alerts.saveConfig(req.body || {}); await log(req, 'anuncios-alertas', null, `${c.on ? 'ligados' : 'desligados'} · ${c.phones.length} número(s)`); res.redirect(`/anuncios?ok=${encodeURIComponent(c.on ? 'Alertas salvos e ligados.' : 'Alertas salvos (desligados).')}#alertas`); }
+    catch (e) { res.redirect(`/anuncios?erro=${encodeURIComponent(e.message)}#alertas`); }
+  });
+  handle.post('/anuncios/alertas/teste', need, async (req, res) => {
+    try { await Alerts.saveConfig(req.body || {}); await Alerts.test(); await log(req, 'anuncios-alertas-teste', null, ''); res.redirect(`/anuncios?ok=${encodeURIComponent('Teste enviado. Confira o WhatsApp e a lista “Últimos alertas”.')}#alertas`); }
+    catch (e) { res.redirect(`/anuncios?erro=${encodeURIComponent(e.message)}#alertas`); }
+  });
+
   async function brandCard(b, ready, plat) {
     const c = await PA.configOf(b).catch(() => ({}));
     const name = PA.BRANDS[b]; const defs = PA.CONVS[b];
@@ -104,7 +138,7 @@ export function mount(handle, { layout, need, log }) {
     const convOk = c.conv && Object.keys(defs).every((k) => c.conv[k]);
     return html`<section class="card pads-card">${head}
       <p class="small muted">Conta de anúncio: <b>${c.customerName || ''}</b> ${GAA.fmtId(c.customerId)} · Google: ${c.email || '—'}</p>
-      ${convOk ? html`<p class="small">${chip(['realizada', 'Conversões configuradas'])} <span class="muted">em ${brDateTime(new Date(Date.parse(c.convAt) - 3 * 3600e3).toISOString().replace('T', ' ').slice(0, 16))}</span></p>`
+      ${convOk ? html`<p class="small">${chip(['realizada', 'Conversões configuradas'])} ${Number.isFinite(Date.parse(c.convAt)) ? html`<span class="muted">em ${brDateTime(new Date(Date.parse(c.convAt) - 3 * 3600e3).toISOString().replace('T', ' ').slice(0, 16))}</span>` : ''}</p>`
         : html`<p class="flash warn">Falta criar as conversões no Google Ads. Isso também liga a marcação automática dos cliques.</p>`}
       <form method="post" action="/anuncios/${b}/conversoes" class="inline"><button class="btn ${convOk ? 'ghost' : ''}">${convOk ? 'Conferir conversões' : 'Criar conversões no Google Ads'}</button></form>
       <h3>Conversões (30 dias)</h3>

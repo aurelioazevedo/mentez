@@ -177,6 +177,7 @@ export async function upload(brand) {
 // Conferência periódica (junto da cobrança, a cada hora)
 export async function tick() {
   for (const b of Object.keys(BRANDS)) await upload(b).catch((e) => console.error(`anúncios (${b}):`, e.message));
+  await (await import('./platalerts.js')).tick().catch((e) => console.error('alertas dos anúncios:', e.message));
 }
 
 // ---------- números para o Painel ----------

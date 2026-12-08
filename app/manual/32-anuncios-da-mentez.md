@@ -1,11 +1,11 @@
 ---
 titulo: Anúncios no Google da Mentez (Painel)
-resumo: Como a equipe da Mentez conecta as contas de anúncio da Mentez e do Bem-Estar Mental, cria e gerencia campanhas de pesquisa com ajuda da IA, acompanha o painel completo (funil, CAC, LTV/CAC, ritmo do mês, qualidade, coortes) e como o sistema registra a origem dos cadastros e envia as conversões ao Google.
+resumo: Como a equipe da Mentez conecta as contas de anúncio da Mentez e do Bem-Estar Mental, cria e gerencia campanhas de pesquisa com ajuda da IA, acompanha o painel completo (funil, CAC, LTV/CAC, ritmo do mês, qualidade, coortes), recebe alertas no WhatsApp e como o sistema registra a origem dos cadastros e envia as conversões ao Google.
 icone: megaphone
 ordem: 32
 publico: equipe
 atualizado: 2026-12-08
-palavras: anúncios da mentez, google ads da mentez, painel, conversões, gclid, utm, origem do cadastro, bem-estar mental anúncios, campanha, campanha de pesquisa, pausar campanha, orçamento diário, palavras-chave, títulos, campanha de marca, painel de anúncios, funil, cac, ltv, ltv/cac, coorte, índice de qualidade, ritmo de gasto, verba do mês, negativar busca, recomendações
+palavras: anúncios da mentez, google ads da mentez, painel, conversões, gclid, utm, origem do cadastro, bem-estar mental anúncios, campanha, campanha de pesquisa, pausar campanha, orçamento diário, palavras-chave, títulos, campanha de marca, painel de anúncios, funil, cac, ltv, ltv/cac, coorte, índice de qualidade, ritmo de gasto, verba do mês, negativar busca, recomendações, alertas no whatsapp, alerta de anúncio reprovado, resumo semanal, aviso de gasto
 ---
 # Anúncios no Google da Mentez (Painel)
 
@@ -79,6 +79,28 @@ Caminho: [Anúncios no Google](/anuncios) → **Painel completo** (no cartão da
 - **Campanhas:** resultado, clientes, CAC, parcela das buscas em que apareceu e ritmo de gasto de cada campanha.
 - **Índice de qualidade:** nota de 1 a 10 do Google por palavra-chave e os 3 componentes (chance de clique, anúncio e página). Botão **Pausar** em cada palavra-chave.
 - **O que as pessoas pesquisaram:** buscas reais que mostraram o anúncio, com o botão **Negativar** (vira palavra negativa na campanha).
+
+## Alertas no WhatsApp
+Caminho: [Anúncios no Google](/anuncios#alertas) → **Alertas no WhatsApp** (no fim da página).
+
+1. Marque **Ligar os alertas**.
+2. Em **Números que recebem**, coloque até 5 celulares, um por linha (DDD + número).
+3. Escolha as **marcas** e **o que avisar** e clique em **Salvar alertas**.
+4. Clique em **Enviar teste**: chega uma mensagem de confirmação e o resumo da semana de cada marca conectada.
+
+Os avisos saem pelo **WhatsApp da Mentez** (Painel → Integrações → [WhatsApp e e-mail](/comunicacao)), que precisa estar conectado. Quem ativou o assunto **Alertas dos anúncios no Google** nas notificações do Painel também recebe no celular.
+
+| Alerta | Quando chega |
+|---|---|
+| Gasto fora do ritmo | O mês vai fechar mais de 10% acima da **verba do mês** (definida no Painel completo). No máximo 1 por semana. |
+| Campanha gastando sem resultado | Campanha ativa com 7 dias de gasto alto (a partir de R$ 100 ou 3 dias de orçamento) e 20 cliques, sem nenhum cadastro, perfil ou contato. No máximo 1 por semana por campanha. |
+| Anúncio reprovado pelo Google | Anúncio ativo reprovado, com o motivo. 1 vez por anúncio e motivo. |
+| Problema na conta | Conexão com o Google caiu, conta do Google Ads suspensa ou cancelada, ou conversões recusadas pelo Google nas últimas 24h. No máximo 1 por dia de cada tipo. |
+| Novo cliente vindo de anúncio | Assinatura da Mentez ou destaque do Bem-Estar Mental de quem chegou por anúncio (só os que chegaram depois de ligar os alertas). |
+| Resumo semanal | Toda segunda, a partir das 8h: investimento, cliques, resultados, clientes, CAC, LTV/CAC, ritmo do mês e a principal recomendação. |
+
+- A conferência é feita a cada hora. Entre 21h e 7h nada é enviado: o que ficou pendente sai na manhã seguinte.
+- Cada alerta é enviado uma vez só. **Últimos alertas** mostra o que saiu e se algum número falhou (situação “parcial” ou “erro”, com o motivo).
 
 ## Problemas comuns
 - **Não aparecem os botões Campanhas e Painel completo (aparecem apagados):** falta escolher a conta de anúncio. O cartão mostra o passo a passo: conectar a conta Google → escolher a conta de anúncio → criar as conversões → campanhas e painel.
