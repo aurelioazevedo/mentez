@@ -17,8 +17,9 @@ export async function accountCard(req) {
   const u = await one('SELECT * FROM users WHERE id = ?', [req.user.id]);
   const cfg = await G.config();
   const isConnected = !!u.google_refresh_enc;
+  const narrow = G.isNarrow(u); const narrowOn = await G.narrowMode().catch(() => false);
   let calendars = [];
-  if (isConnected && !u.google_error) { try { calendars = await G.listCalendars(u); } catch { /* mostra só a atual */ } }
+  if (isConnected && !u.google_error && !narrow) { try { calendars = await G.listCalendars(u); } catch { /* mostra só a atual */ } }
   const stats = isConnected ? await one(`SELECT SUM(google_event_id IS NOT NULL) ok, SUM(google_error IS NOT NULL) err FROM appointments a JOIN patients p ON p.id = a.patient_id
     WHERE p.owner_id = ? AND a.starts_at >= NOW() AND a.status <> 'cancelada'`, [u.id]) : null;
 
@@ -34,11 +35,13 @@ export async function accountCard(req) {
       ${u.google_error ? html`<p class="flash err">${u.google_error}</p><a class="btn" href="/conta/google/conectar">Reconectar</a>` : html`
       <p><span class="badge b-realizada">Conectada</span> <b>${u.google_email || ''}</b> <small class="muted">desde ${brDateTime(u.google_connected_at)}</small></p>
       <p class="small muted">Próximas sessões sincronizadas: <b>${Number(stats?.ok || 0)}</b>${Number(stats?.err) ? html` · <span class="err-t">${stats.err} com erro</span>` : ''}</p>`}
+      ${narrowOn && !narrow && !u.google_error ? html`<div class="flash warn small">A conexão com o Google ficou mais restrita: o sistema passa a usar uma agenda própria (“${G.appCalendarName()}”) e só consulta se o horário está livre ou ocupado na sua agenda principal, sem ler os seus compromissos. <a class="link" href="/conta/google/conectar">Reconectar agora →</a></div>` : ''}
       <form method="post" action="/conta/google/opcoes" class="form-grid">
+        ${narrow ? html`<div class="fld"><span>Agenda de destino</span><p class="small" style="margin:6px 0 0"><b>${G.appCalendarName()}</b> <small class="muted block">Agenda criada pelo sistema na sua conta Google, só para as sessões. Os seus outros compromissos são consultados apenas como livre/ocupado.</small></p></div>` : html`
         <label class="fld"><span>Agenda de destino</span><select name="calendar">
           ${(calendars.length ? calendars : [{ id: u.google_calendar_id || 'primary', name: u.google_calendar_id && u.google_calendar_id !== 'primary' ? u.google_calendar_id : 'Agenda principal', primary: true }])
             .map((c) => html`<option value="${c.primary ? 'primary' : c.id}" ${(c.primary ? 'primary' : c.id) === (u.google_calendar_id || 'primary') ? raw('selected') : ''}>${c.name}${c.primary ? ' (principal)' : ''}</option>`)}
-        </select></label>
+        </select></label>`}
         <label class="fld"><span>Título dos eventos</span><select name="title">${Object.entries(G.TITLE_OPTIONS).map(([k, l]) => html`<option value="${k}" ${k === u.google_title ? raw('selected') : ''}>${l}</option>`)}</select></label>
         <label class="fld check span2"><input type="checkbox" name="meet" value="1" ${u.google_meet ? raw('checked') : ''}><span>Criar link do Google Meet automaticamente para sessões on-line sem link</span></label>
         <div class="span2 actions"><button class="btn">Salvar preferências</button></div>
@@ -48,6 +51,7 @@ export async function accountCard(req) {
         <a class="btn ghost" href="/conta/google/conectar" title="Abre a tela do Google para escolher outra conta">Trocar conta Google</a>
         <form method="post" action="/conta/google/desconectar" data-confirm="Desconectar a Google Agenda? As sessões futuras serão removidas da sua agenda Google."><button class="btn danger">Desconectar</button></form>
       </div>`}
+    <p class="small muted gcal-lu">O sistema usa os dados da sua conta Google só para mostrar e manter as sessões na sua agenda e avisar conflito de horário. Não vende, não usa para publicidade e não usa para treinar inteligência artificial. <a class="link" href="https://app.${Tenancy.baseDomain()}/privacidade#google" target="_blank" rel="noopener">Política de privacidade</a><br><span lang="en">${G.LIMITED_USE}</span></p>
     <details class="ical"><summary>Alternativa: assinar por link (iCal)</summary>
       <p class="small">Para Apple Calendar, Outlook ou Google sem conectar a conta: um link privado, somente leitura, com as suas sessões. O Google atualiza agendas assinadas por link com atraso (até algumas horas).</p>
       <div class="actions">
@@ -74,6 +78,17 @@ account.all(['/google/*', '/ical/*'], (req, res, next) => (isClinician(req.user.
 
 account.get('/google/conectar', async (req, res) => {
   if (!(await G.config())) return res.flash('Integração Google ainda não configurada.', 'err').redirect('/conta');
+  // Passou a valer o modo de escopos mínimos e a conexão é antiga: tira os eventos futuros da agenda antiga
+  // (com a autorização antiga, que ainda consegue) antes de pedir a nova autorização ao Google.
+  if (await G.narrowMode()) {
+    const u = await one('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (u.google_refresh_enc && !G.isNarrow(u)) {
+      await G.removeFutureEvents(u).catch(() => 0);
+      await q('UPDATE appointments SET google_event_id = NULL, google_cal = NULL, google_owner_id = NULL, google_error = NULL WHERE google_owner_id = ?', [u.id]);
+      await q("UPDATE users SET google_refresh_enc = NULL, google_scopes = NULL, google_calendar_id = NULL, google_error = NULL WHERE id = ?", [u.id]);
+      await audit(req, 'google-migrar-escopos');
+    }
+  }
   res.redirect(await G.authUrl(req, req.user.id));
 });
 
@@ -91,24 +106,33 @@ account.get('/google/retorno', async (req, res) => {
       await G.removeFutureEvents(prev).catch(() => 0);
       await G.revoke(prev);
       await q('UPDATE appointments SET google_event_id = NULL, google_cal = NULL, google_owner_id = NULL, google_error = NULL WHERE google_owner_id = ?', [req.user.id]);
-      await q("UPDATE users SET google_calendar_id = 'primary' WHERE id = ?", [req.user.id]);
+      await q('UPDATE users SET google_calendar_id = NULL WHERE id = ?', [req.user.id]);
     }
-    await q(`UPDATE users SET google_refresh_enc = ?, google_email = ?, google_connected_at = NOW(), google_error = NULL, google_calendar_id = COALESCE(google_calendar_id, 'primary') WHERE id = ?`,
-      [encrypt(t.refreshToken), t.email, req.user.id]);
+    const narrow = t.scope.includes('calendar.app.created');
+    if (await G.narrowMode() && !narrow) throw new Error('A permissão de criar a agenda das sessões não foi concedida. Conecte de novo e marque as caixas na tela do Google.');
+    if (narrow && !t.scope.includes('calendar.freebusy')) throw new Error('A permissão de ver horários livres/ocupados não foi concedida. Conecte de novo e marque as duas caixas na tela do Google.');
+    await q(`UPDATE users SET google_refresh_enc = ?, google_email = ?, google_scopes = ?, google_connected_at = NOW(), google_error = NULL, google_calendar_id = ${narrow ? 'google_calendar_id' : "COALESCE(google_calendar_id, 'primary')"} WHERE id = ?`,
+      [encrypt(t.refreshToken), t.email, t.scope.slice(0, 500) || null, req.user.id]);
+    if (narrow) {
+      // cria (ou confere) a agenda “<app> · Sessões” na conta Google da pessoa
+      const u = await one('SELECT * FROM users WHERE id = ?', [req.user.id]);
+      if (u.google_calendar_id === 'primary') u.google_calendar_id = null;
+      await G.ensureAppCalendar(u);
+    }
     await audit(req, 'google-conectar', t.email);
     // inclui as canceladas que ainda têm evento no Google (canceladas enquanto o acesso estava expirado)
     G.syncLater(await G.futureIds('p.owner_id = ? AND (a.status <> ? OR a.google_event_id IS NOT NULL)', [req.user.id, 'cancelada']));
     G.cleanupGroups(req.user.id).catch((e) => console.error('google grupos', e.message));
-    res.flash('Google Agenda conectada! Suas próximas sessões estão sendo enviadas.').redirect('/conta#google');
+    res.flash(narrow ? `Google Agenda conectada! Suas próximas sessões estão sendo enviadas para a agenda “${G.appCalendarName()}”.` : 'Google Agenda conectada! Suas próximas sessões estão sendo enviadas.').redirect('/conta#google');
   } catch (e) {
     res.flash(`Falha ao conectar: ${e.message}`, 'err').redirect('/conta#google');
   }
 });
 
 account.post('/google/opcoes', async (req, res) => {
-  const cal = str(req.body.calendar, 255) || 'primary';
+  const before = await one('SELECT google_calendar_id, google_title, google_scopes FROM users WHERE id = ?', [req.user.id]);
+  const cal = G.isNarrow(before) ? before.google_calendar_id : (str(req.body.calendar, 255) || 'primary');
   const title = Object.keys(G.TITLE_OPTIONS).includes(req.body.title) ? req.body.title : 'iniciais';
-  const before = await one('SELECT google_calendar_id, google_title FROM users WHERE id = ?', [req.user.id]);
   await q('UPDATE users SET google_calendar_id = ?, google_title = ?, google_meet = ? WHERE id = ?', [cal, title, req.body.meet ? 1 : 0, req.user.id]);
   if (before.google_calendar_id !== cal) {
     // Agenda trocada: tira da antiga e recria na nova.
@@ -182,6 +206,7 @@ export const admin = router();
 
 admin.get('/', async (req, res) => {
   const cfg = await G.config();
+  const narrowOn = await G.narrowMode().catch(() => false);
   const pros = await q(`SELECT u.id, u.name, u.role, u.active, u.google_email, u.google_connected_at, u.google_error, u.google_refresh_enc IS NOT NULL conectado, u.ical_token_hash IS NOT NULL ical,
     (SELECT COUNT(*) FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE p.owner_id = u.id AND a.starts_at >= NOW() AND a.google_error IS NOT NULL) erros
     FROM users u WHERE u.role IN ('admin','psicologo') AND u.attends = 1 ORDER BY u.active DESC, u.name`);
@@ -208,7 +233,7 @@ admin.get('/', async (req, res) => {
         <ol class="bullets small">
           <li>Acesse <b>console.cloud.google.com</b> com a conta Google do consultório e crie um projeto (ex.: “${Brand.get().appName}”).</li>
           <li>Em <b>APIs e serviços → Biblioteca</b>, ative a <b>Google Calendar API</b>.</li>
-          <li>Em <b>Tela de consentimento OAuth</b>: tipo <b>Externo</b>, nome do app “${Brand.get().appName}”, seu e-mail de suporte. Em escopos, adicione <code>calendar.events</code> e <code>calendar.calendarlist.readonly</code>. Depois clique em <b>Publicar app</b> (status “Em produção”) — no modo teste o acesso expira a cada 7 dias.</li>
+          <li>Em <b>Tela de consentimento OAuth</b>: tipo <b>Externo</b>, nome do app “${Brand.get().appName}”, seu e-mail de suporte. Em escopos, adicione ${narrowOn ? html`<code>calendar.app.created</code> e <code>calendar.freebusy</code>` : html`<code>calendar.events</code> e <code>calendar.calendarlist.readonly</code>`}. Depois clique em <b>Publicar app</b> (status “Em produção”) — no modo teste o acesso expira a cada 7 dias.</li>
           <li>Em <b>Credenciais → Criar credenciais → ID do cliente OAuth</b>: tipo <b>Aplicativo da Web</b>; em “URIs de redirecionamento autorizados” cole exatamente:
             <div class="copy"><input readonly value="${redirect}" id="redir"><button class="btn ghost" type="button" data-copy="#redir">Copiar</button></div>
             ${allRedirects.length ? html`<p class="small" style="margin:8px 0 4px">A clínica também abre por ${allRedirects.length === 1 ? 'outro endereço' : 'outros endereços'}. Cadastre ${allRedirects.length === 1 ? 'este também' : 'estes também'} (um por linha), para o Google funcionar de qualquer um deles:</p>
@@ -233,7 +258,9 @@ admin.get('/', async (req, res) => {
         <td>${p.ical ? 'Ativo' : '—'}</td><td>${p.erros ? html`<span class="err-t">${p.erros}</span>` : '—'}</td></tr>`)}</tbody></table></div>
       <p class="muted small pad-h" style="padding-bottom:18px">Cada profissional conecta a própria conta em <b>Conta → Google Agenda</b>. A administradora não tem acesso às agendas pessoais.</p>
     </section>
-    <section class="card"><h2>Privacidade (LGPD)</h2><p class="small">O Google passa a ser operador dos dados enviados: data, horário, duração, modalidade e o identificador escolhido (iniciais por padrão). Nenhuma informação clínica, telefone ou CPF é enviada. Os eventos são marcados como privados.</p></section>
+    <section class="card"><h2>Privacidade (LGPD) e uso dos dados do Google</h2><p class="small">O Google passa a ser operador dos dados enviados: data, horário, duração, modalidade e o identificador escolhido (iniciais por padrão). Nenhuma informação clínica, telefone ou CPF é enviada. Os eventos são marcados como privados.</p>
+      <p class="small">Da conta Google, o sistema recebe só o e-mail e ${narrowOn ? 'os intervalos livres/ocupados da agenda principal (sem títulos nem detalhes)' : 'os compromissos que batem com os horários das sessões, apenas para avisar conflito'}. Esses dados não são vendidos, não são usados para publicidade e não são usados para treinar modelos de inteligência artificial.</p>
+      <p class="small muted" lang="en">${G.LIMITED_USE}</p></section>
     ${cfg?.own ? html`<form method="post" action="/configuracoes/google/remover" class="danger-zone" data-confirm="Remover as credenciais? Todas as conexões deixam de sincronizar."><button class="btn danger">Remover credenciais</button></form>` : ''}`,
   }));
 });

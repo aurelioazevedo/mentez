@@ -17,6 +17,14 @@ const SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
 ];
+// Escopos mínimos (verificação do Google): o sistema só mexe numa agenda criada por ele (“<app> · Sessões”)
+// e só consulta horários livres/ocupados da agenda principal — nunca lê títulos nem detalhes dos eventos pessoais.
+const APP_CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+const FREEBUSY_SCOPE = 'https://www.googleapis.com/auth/calendar.freebusy';
+export const NARROW_SCOPES = ['openid', 'email', APP_CAL_SCOPE, FREEBUSY_SCOPE];
+export const LEGACY_SCOPES = SCOPES;
+// Declaração exigida pelo Google (Limited Use) — mostrada na tela da integração e na política de privacidade
+export const LIMITED_USE = "Mentez's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.";
 const TZ = 'America/Sao_Paulo';
 export const TITLE_OPTIONS = { iniciais: 'Iniciais (ex.: “Sessão · M. S.”)', primeiro_nome: 'Primeiro nome (ex.: “Sessão · Maria”)', nome_completo: 'Nome completo' };
 
@@ -45,9 +53,31 @@ export async function centralConfig(fresh = false) {
 export async function saveCentral(clientId, secret) {
   const cur = await centralConfig(true);
   const s = String(secret || '').trim() || cur?.clientSecret || '';
-  await Tenancy.pq("INSERT INTO platform_settings (k, v) VALUES ('plat_google', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [JSON.stringify({ clientId: String(clientId).trim(), secret_sealed: s ? Tenancy.seal({ s }) : null })]);
+  const narrow = await narrowMode().catch(() => false);
+  await Tenancy.pq("INSERT INTO platform_settings (k, v) VALUES ('plat_google', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [JSON.stringify({ clientId: String(clientId).trim(), secret_sealed: s ? Tenancy.seal({ s }) : null, ...(narrow && !narrowForced() ? { narrow: true } : {}) })]);
   central = null;
 }
+// Modo de escopos mínimos: GOOGLE_NARROW_SCOPES=1/0 no ambiente manda; senão vale a chave do Painel → Google.
+let narrowC = null;
+export async function narrowMode() {
+  const env = process.env.GOOGLE_NARROW_SCOPES;
+  if (env === '1' || env === '0') return env === '1';
+  if (narrowC && narrowC.at > Date.now() - 60e3) return narrowC.v;
+  let v = false;
+  try { const raw = (await Tenancy.pone("SELECT v FROM platform_settings WHERE k = 'plat_google'"))?.v; v = !!(raw && JSON.parse(raw).narrow); } catch { v = false; }
+  narrowC = { at: Date.now(), v };
+  return v;
+}
+export const narrowForced = () => ['0', '1'].includes(process.env.GOOGLE_NARROW_SCOPES);
+export async function setNarrow(on) {
+  const raw = (await Tenancy.pone("SELECT v FROM platform_settings WHERE k = 'plat_google'"))?.v;
+  const o = raw ? JSON.parse(raw) : {};
+  o.narrow = !!on;
+  await Tenancy.pq("INSERT INTO platform_settings (k, v) VALUES ('plat_google', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [JSON.stringify(o)]);
+  narrowC = null;
+}
+// A conexão desta pessoa usa os escopos mínimos?
+export const isNarrow = (u) => String(u?.google_scopes || '').includes(APP_CAL_SCOPE);
 export async function clearCentral() { await Tenancy.pq("DELETE FROM platform_settings WHERE k = 'plat_google'"); central = null; }
 export const centralRedirect = () => `https://app.${Tenancy.baseDomain()}/google/retorno`;
 export async function saveConfig(clientId, clientSecret) {
@@ -95,9 +125,10 @@ export function readState(state) {
 
 export async function authUrl(req, uid) {
   const c = await config();
+  const narrow = await narrowMode();
   const p = new URLSearchParams({
-    client_id: c.clientId, redirect_uri: redirectUri(req), response_type: 'code', scope: SCOPES.join(' '),
-    access_type: 'offline', prompt: 'select_account consent', include_granted_scopes: 'true', state: makeState(uid, req),
+    client_id: c.clientId, redirect_uri: redirectUri(req), response_type: 'code', scope: (narrow ? NARROW_SCOPES : SCOPES).join(' '),
+    access_type: 'offline', prompt: 'select_account consent', ...(narrow ? {} : { include_granted_scopes: 'true' }), state: makeState(uid, req),
   });
   return `${AUTH}/o/oauth2/v2/auth?${p}`;
 }
@@ -120,7 +151,7 @@ export async function exchangeCode(req, code) {
   const t = await tokenRequest({ code, grant_type: 'authorization_code', redirect_uri: redirectUri(req) });
   let email = null;
   if (t.id_token) { try { email = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64url').toString()).email; } catch { /* ignore */ } }
-  return { refreshToken: t.refresh_token, accessToken: t.access_token, expiresIn: t.expires_in, email };
+  return { refreshToken: t.refresh_token, accessToken: t.access_token, expiresIn: t.expires_in, email, scope: String(t.scope || '') };
 }
 
 const tokens = new Tenancy.TMap(); // uid → { token, exp } (separado por clínica)
@@ -162,13 +193,29 @@ export async function revoke(user) {
   await fetch(`${OAUTH}/revoke?token=${encodeURIComponent(decrypt(user.google_refresh_enc))}`, { method: 'POST', signal: AbortSignal.timeout(8000) }).catch(() => {});
 }
 
+// Agenda secundária criada pelo sistema (modo de escopos mínimos). Confere se ainda existe; senão cria de novo.
+export const appCalendarName = () => `${Brand.get().appName || 'Mentez'} · Sessões`;
+const calOk = new Tenancy.TMap(); // uid → { id, at }: agenda conferida há pouco
+export async function ensureAppCalendar(user) {
+  if (user.google_calendar_id && user.google_calendar_id !== 'primary') {
+    const c = calOk.get(user.id); if (c && c.id === user.google_calendar_id && c.at > Date.now() - 10 * 60e3) return c.id;
+    try { await gapi(user, 'GET', `/calendar/v3/calendars/${encodeURIComponent(user.google_calendar_id)}`); calOk.set(user.id, { id: user.google_calendar_id, at: Date.now() }); return user.google_calendar_id; } catch (e) { if (e.status !== 404 && e.status !== 403 && e.status !== 410) throw e; }
+  }
+  const cal = await gapi(user, 'POST', '/calendar/v3/calendars', { body: { summary: appCalendarName(), description: 'Sessões enviadas pelo sistema do consultório. Altere as sessões pelo sistema.', timeZone: TZ } });
+  await q('UPDATE users SET google_calendar_id = ? WHERE id = ?', [cal.id, user.id]);
+  user.google_calendar_id = cal.id; calOk.set(user.id, { id: cal.id, at: Date.now() });
+  return cal.id;
+}
+// Agenda onde o sistema grava os eventos desta pessoa
+async function calOf(user) { return isNarrow(user) ? ensureAppCalendar(user) : (user.google_calendar_id || 'primary'); }
+
 export async function listCalendars(user) {
   const data = await gapi(user, 'GET', '/calendar/v3/users/me/calendarList', { query: { minAccessRole: 'writer' } });
   return (data.items || []).map((c) => ({ id: c.id, name: c.summaryOverride || c.summary, primary: !!c.primary }));
 }
 
 // ---------- eventos ----------
-const USER_COLS = 'id, name, google_refresh_enc, google_email, google_calendar_id, google_meet, google_title, google_error';
+const USER_COLS = 'id, name, google_refresh_enc, google_email, google_calendar_id, google_scopes, google_meet, google_title, google_error';
 export const connected = (u) => !!(u && u.google_refresh_enc && !u.google_error);
 const COLORS = { agendada: '6', confirmada: '7', realizada: '10', falta: '11' };
 
@@ -225,7 +272,12 @@ export async function syncAppointment(id) {
     }
     const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [a.owner_id]);
     if (!connected(owner)) return;
-    const cal = a.google_cal || owner.google_calendar_id || 'primary';
+    let cal = a.google_cal || owner.google_calendar_id || 'primary';
+    if (isNarrow(owner)) {
+      // escopos mínimos: só a agenda criada pelo sistema; evento antigo em outra agenda vira um novo
+      const own = await calOf(owner);
+      if (cal !== own) { a.google_event_id = null; cal = own; }
+    }
     if (a.status === 'cancelada') {
       if (a.google_event_id) await deleteEvent(owner, cal, a.google_event_id);
       await q('UPDATE appointments SET google_event_id = NULL, google_cal = NULL, google_owner_id = NULL, google_synced_at = NOW(), google_error = NULL WHERE id = ?', [a.id]);
@@ -264,7 +316,8 @@ export async function groupMeet(g, start, { renew = false } = {}) {
       if (connected(old)) await deleteEvent(old, g.google_cal || 'primary', g.google_event_id).catch(() => {});
       g.google_event_id = null;
     }
-    const cal = (g.google_event_id && g.google_cal) || owner.google_calendar_id || 'primary';
+    let cal = (g.google_event_id && g.google_cal) || owner.google_calendar_id || 'primary';
+    if (isNarrow(owner)) { const own = await calOf(owner); if (cal !== own) { g.google_event_id = null; cal = own; } }
     const path = `/calendar/v3/calendars/${encodeURIComponent(cal)}/events`;
     if (renew && g.google_event_id) { await deleteEvent(owner, cal, g.google_event_id).catch(() => {}); g.google_event_id = null; }
     const base = Tenancy.env('PUBLIC_URL') || '';
@@ -304,8 +357,8 @@ export async function groupMeetRemove(g) {
   const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [g.google_owner_id || g.owner_id]);
   if (!connected(owner)) return; // fica pendente até reconectar
   try {
-    if (g.google_event_id) await deleteEvent(owner, g.google_cal || owner.google_calendar_id || 'primary', g.google_event_id);
-    const cals = [...new Set([g.google_cal, owner.google_calendar_id, 'primary'].filter(Boolean))];
+    if (g.google_event_id && (!isNarrow(owner) || g.google_cal === owner.google_calendar_id)) await deleteEvent(owner, g.google_cal || owner.google_calendar_id || 'primary', g.google_event_id);
+    const cals = isNarrow(owner) ? [owner.google_calendar_id].filter((c) => c && c !== 'primary') : [...new Set([g.google_cal, owner.google_calendar_id, 'primary'].filter(Boolean))];
     for (const cal of cals) {
       const r = await gapi(owner, 'GET', `/calendar/v3/calendars/${encodeURIComponent(cal)}/events`, { query: { privateExtendedProperty: `lm_group=${g.id}`, maxResults: 20 } }).catch(() => null);
       for (const ev of r?.items || []) if (ev.status !== 'cancelled') await deleteEvent(owner, cal, ev.recurringEventId || ev.id);
@@ -354,6 +407,12 @@ export async function busyBlocks(ownerId, from, to, { stale = false } = {}) {
       const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [ownerId]);
       if (!connected(owner)) return [];
       try {
+        if (isNarrow(owner)) {
+          const v = (await freeBusy(owner, from, to)).filter((b) => b.end > from && b.start < to).map((b) => ({ ...b, owner: ownerId }));
+          busyCache.set(key, { at: Date.now(), v });
+          if (busyCache.size > 300) busyCache.delete(busyCache.keys().next().value);
+          return v;
+        }
         const data = await gapi(owner, 'GET', `/calendar/v3/calendars/${encodeURIComponent(owner.google_calendar_id || 'primary')}/events`, {
           query: { timeMin: `${rfc(from)}-03:00`, timeMax: `${rfc(to)}-03:00`, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' },
         });
@@ -374,6 +433,14 @@ export async function busyBlocks(ownerId, from, to, { stale = false } = {}) {
   if (stale && hit && hit.at > Date.now() - 6 * 3600e3) { fetchNow().catch(() => {}); return hit.v; }
   return fetchNow();
 }
+// Escopos mínimos: pergunta ao Google só os intervalos ocupados da agenda principal (sem títulos nem detalhes).
+// A agenda do sistema não entra, então as próprias sessões não aparecem como conflito.
+async function freeBusy(owner, from, to) {
+  const data = await gapi(owner, 'POST', '/calendar/v3/freeBusy', { body: { timeMin: `${rfc(from)}-03:00`, timeMax: `${rfc(to)}-03:00`, timeZone: TZ, items: [{ id: 'primary' }] } });
+  const cal = data.calendars?.primary || Object.values(data.calendars || {})[0] || {};
+  if (cal.errors?.length) throw new Error(cal.errors[0].reason || 'freeBusy');
+  return (cal.busy || []).map((b) => ({ start: toLocal(b.start), end: toLocal(b.end), allDay: false }));
+}
 export const overlaps = (blocks, start, dur) => { const end = addMinutes(start, dur); return blocks.some((b) => b.start < end && b.end > start); };
 export function clearBusyCache() { busyCache.clear(); }
 
@@ -382,6 +449,7 @@ export async function googleBusy(ownerId, start, dur) {
   const owner = await one(`SELECT ${USER_COLS} FROM users WHERE id = ?`, [ownerId]);
   if (!connected(owner)) return [];
   try {
+    if (isNarrow(owner)) { const end = addMinutes(start, dur); return (await freeBusy(owner, start, end)).some((b) => b.start < end && b.end > start) ? ['horário ocupado'] : []; }
     const data = await gapi(owner, 'GET', `/calendar/v3/calendars/${encodeURIComponent(owner.google_calendar_id || 'primary')}/events`, {
       query: { timeMin: `${rfc(start)}-03:00`, timeMax: `${rfc(addMinutes(start, dur))}-03:00`, singleEvents: 'true', maxResults: '10' },
     });

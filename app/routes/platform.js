@@ -797,6 +797,7 @@ handle.get('/google', need, async (req, res) => {
   const own = []; for (const t of await T.all()) { const id = await T.run(t, () => getSettingTenant('google_client_id')).catch(() => null); if (id) own.push(t.name); }
   const redirect = G.centralRedirect();
   const gaa = await GAA.platConfig(true).catch(() => null);
+  const narrow = await G.narrowMode(); const forced = G.narrowForced();
   send(res, layout(req, 'Google', html`<header class="ph"><div><p class="eyebrow">Painel</p><h1>Google (Agenda e Drive)</h1><p class="muted">Uma credencial da Mentez no Google Cloud para todas as clínicas: cada profissional só clica em “Conectar” — sem criar credenciais por clínica.</p></div></header>
     <div class="grid2">
       <form method="post" action="/google" class="card form-grid"><h2 class="span2">Credencial da Mentez</h2>
@@ -809,12 +810,17 @@ handle.get('/google', need, async (req, res) => {
       <section class="card"><h2>Como configurar no Google Cloud (uma vez)</h2><ol class="small" style="padding-left:18px;line-height:1.7">
         <li>Em <b>console.cloud.google.com</b>, crie o projeto <b>Mentez</b>.</li>
         <li><b>APIs e serviços → Biblioteca</b>: ative <b>Google Calendar API</b> e <b>Google Drive API</b>.</li>
-        <li><b>Tela de consentimento OAuth</b>: tipo Externo; nome <b>Mentez</b>, logo, e-mail de suporte; domínio autorizado <b>${T.baseDomain()}</b>; política de privacidade <b>https://${T.baseDomain()}/seguranca/</b>; escopos: <i>calendar.events</i>, <i>calendar.calendarlist.readonly</i>, <i>drive.file</i>, <i>openid</i>, <i>email</i>.</li>
+        <li><b>Tela de consentimento OAuth</b>: tipo Externo; nome <b>Mentez</b>, logo, e-mail de suporte; domínio autorizado <b>${T.baseDomain()}</b>; política de privacidade <b>https://app.${T.baseDomain()}/privacidade</b>; escopos: ${narrow ? html`<i>calendar.app.created</i>, <i>calendar.freebusy</i>` : html`<i>calendar.events</i>, <i>calendar.calendarlist.readonly</i>`}, <i>drive.file</i>, <i>openid</i>, <i>email</i>.</li>
         <li><b>Credenciais → Criar credenciais → ID do cliente OAuth</b> → tipo <b>Aplicativo da Web</b>. Em <b>URIs de redirecionamento autorizados</b>, cole:
           <div class="copy"><input readonly value="${redirect}" id="gredir"><button class="btn ghost" type="button" data-copy="#gredir">Copiar</button></div></li>
         <li>Copie o <b>ID do cliente</b> e a <b>chave secreta</b> para o formulário ao lado.</li>
         <li>Na tela de consentimento, clique em <b>Publicar app</b> e peça a <b>verificação</b> (a Agenda usa um escopo sensível). Até a aprovação, aparece “o Google não verificou este app” (dá para continuar em “Avançado”) e o limite é de 100 usuários.</li></ol>
       </section></div>
+    <form method="post" action="/google/escopos" class="card" id="escopos"><h2>Permissões pedidas pela Google Agenda</h2>
+      <p>${narrow ? html`<span class="badge b-realizada">Escopos mínimos</span> O sistema cria a agenda “Mentez · Sessões” na conta de cada profissional e só consulta livre/ocupado da agenda principal (<i>calendar.app.created</i> + <i>calendar.freebusy</i>).` : html`<span class="badge b-agendada">Escopos antigos</span> O sistema grava na agenda escolhida e lê os compromissos para avisar conflito (<i>calendar.events</i> + <i>calendar.calendarlist.readonly</i>).`}</p>
+      <p class="small muted">Ligue os escopos mínimos só depois que o Google aprovar esses escopos na verificação do app. Com eles ligados, quem já está conectado vê um aviso para reconectar; ao reconectar, os eventos futuros saem da agenda antiga e vão para a agenda “Mentez · Sessões”.</p>
+      ${forced ? html`<p class="flash warn small">Definido pelo servidor (variável GOOGLE_NARROW_SCOPES) — não dá para mudar por aqui.</p>` : html`<div class="actions"><button class="btn ${narrow ? 'ghost' : ''}" name="narrow" value="${narrow ? '0' : '1'}" data-confirm="${narrow ? 'Voltar aos escopos antigos?' : 'Ligar os escopos mínimos? Só faça isso depois da aprovação do Google.'}">${narrow ? 'Voltar aos escopos antigos' : 'Ligar escopos mínimos'}</button></div>`}
+    </form>
     <div class="grid2" id="ads">
       <form method="post" action="/google/ads" class="card form-grid"><h2 class="span2">Google Ads API (campanhas das clínicas)</h2>
         <p class="span2">${gaa?.devToken ? html`<span class="badge b-realizada">Ativa</span> ${gaa.basic ? 'acesso básico aprovado: as clínicas já criam campanhas.' : 'token em modo de teste: só funciona com contas de teste do Google Ads.'}` : html`<span class="badge b-falta">Não configurada</span> As clínicas veem só a Etapa 1 (tag, conversões e assistente).`}</p>
@@ -844,6 +850,11 @@ handle.post('/google/ads', need, async (req, res) => {
   try { await GAA.savePlat({ devToken: req.body.dev_token, mcc: req.body.mcc, version: str(req.body.version, 4), basic: !!req.body.basic }); } catch (e) { return res.flash(e.message, 'err').redirect('/google#ads'); }
   await log(req, 'google-ads-api');
   res.flash('Configuração da API do Google Ads salva.').redirect('/google#ads');
+});
+handle.post('/google/escopos', need, async (req, res) => {
+  if (G.narrowForced()) return res.redirect('/google#escopos');
+  await G.setNarrow(req.body.narrow === '1'); await log(req, 'google-escopos', req.body.narrow === '1' ? 'minimos' : 'antigos');
+  res.flash(req.body.narrow === '1' ? 'Escopos mínimos ligados.' : 'Escopos antigos de volta.').redirect('/google#escopos');
 });
 handle.post('/google/remover', need, async (req, res) => { await G.clearCentral(); await log(req, 'google-credencial-mentez-remover'); res.flash('Credencial removida.').redirect('/google'); });
 // ---------- indicações ----------

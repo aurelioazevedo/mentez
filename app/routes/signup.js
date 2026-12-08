@@ -12,6 +12,7 @@ import * as Affiliates from '../lib/affiliates.js';
 import * as PlatPush from '../lib/platpush.js';
 import { parseCookies } from '../lib/auth.js';
 import * as Brand from '../lib/brand.js';
+import * as G from '../lib/google.js';
 import { q, one, migrate, audit } from '../lib/db.js';
 import { html, raw, bare, VERSION } from '../lib/html.js';
 import { send, str } from '../lib/router.js';
@@ -255,10 +256,54 @@ export function mount(r, layout) {
     <h2>7. Disponibilidade</h2><p>A Mentez se empenha em manter o serviço disponível, com monitoramento e cópias de segurança, mas podem ocorrer interrupções para manutenção ou por falhas de terceiros.</p>
     <h2>8. Alterações</h2><p>Estes termos podem ser atualizados, com aviso prévio às clínicas.</p></article>`)));
   r.get('/privacidade', (req, res) => send(res, layout(req, 'Política de Privacidade', html`<article class="card legal-mz"><h1>Política de Privacidade da Mentez</h1>
-    <p class="muted small">Versão preliminar · novembro de 2026</p>
+    <p class="muted small">Atualizada em 8 de dezembro de 2026 · <a href="#english">English version (Google user data)</a></p>
     <p>Esta política trata dos dados de quem contrata e usa a Mentez (profissionais e equipes das clínicas). Os dados dos pacientes são tratados conforme a política de privacidade de cada clínica, que é a controladora; a Mentez atua como operadora.</p>
-    <h2>Dados que coletamos</h2><p>Nome, e-mail, telefone, CRP, dados da clínica e de cobrança (CPF ou CNPJ), registros de acesso e uso do sistema.</p>
+    <h2>Dados que coletamos</h2><p>Nome, e-mail, telefone, CRP, dados da clínica e de cobrança (CPF ou CNPJ), registros de acesso e uso do sistema. Quando a pessoa conecta serviços do Google, também os dados descritos na seção “Dados do Google”.</p>
     <h2>Para que usamos</h2><p>Criar e manter a conta, prestar o serviço, cobrar a assinatura, dar suporte, garantir a segurança e cumprir obrigações legais.</p>
-    <h2>Com quem compartilhamos</h2><p>Com prestadores necessários ao serviço: hospedagem (Hostinger, servidores no Brasil), processamento de pagamentos (Asaas) e envio de mensagens. Não vendemos dados.</p>
-    <h2>Seus direitos</h2><p>Você pode pedir acesso, correção, portabilidade ou exclusão dos seus dados pelo e-mail contato@mentez.com.br.</p></article>`)));
+    <h2>Com quem compartilhamos</h2><p>Com prestadores necessários ao serviço: hospedagem (Hostinger, servidores no Brasil), processamento de pagamentos (Asaas), envio de mensagens e o provedor de inteligência artificial do atendente virtual (Anthropic), contratado sem uso dos dados para treinamento. Não vendemos dados.</p>
+    <h2 id="google">Dados do Google</h2>
+    <p>Cada integração com o Google é opcional, ligada pela própria pessoa, e pede só a permissão necessária para a função:</p>
+    <ul>
+      <li><b>Google Agenda</b> (profissionais): o sistema cria na conta Google da pessoa uma agenda própria (“Mentez · Sessões”) e mantém nela os eventos das sessões (data, horário, duração, modalidade, link da sessão on-line e o identificador do paciente escolhido — iniciais por padrão). Para evitar marcar sessões em cima de compromissos pessoais, consulta apenas os intervalos <b>livres/ocupados</b> da agenda principal, sem acesso a títulos, participantes, descrições ou locais. Permissões: <code>calendar.app.created</code> e <code>calendar.freebusy</code>, além do e-mail da conta (<code>openid</code>, <code>email</code>) para mostrar qual conta está conectada.</li>
+      <li><b>Google Drive</b> (backup da clínica): grava e lê só os arquivos de backup criados pelo próprio sistema (<code>drive.file</code>). Não vê os outros arquivos do Drive.</li>
+      <li><b>Google Ads</b> (administração da clínica): cria e acompanha as campanhas da conta de anúncios da própria clínica (<code>adwords</code>).</li>
+      <li><b>Perfil da Empresa no Google</b> (administração da clínica): gerencia o perfil da própria clínica — avaliações, publicações e informações (<code>business.manage</code>).</li>
+    </ul>
+    <p><b>Como usamos:</b> só para oferecer essas funções à pessoa que conectou. Não vendemos dados do Google, não os usamos para publicidade nem para perfis de usuário, não os transferimos a terceiros, exceto quando necessário para a função, por exigência legal ou com a autorização da pessoa, e ninguém da Mentez os lê, salvo com o consentimento da pessoa para suporte, por segurança ou obrigação legal.</p>
+    <p><b>Inteligência artificial:</b> os dados recebidos das APIs do Google <b>não são usados para desenvolver, melhorar ou treinar modelos de inteligência artificial ou de aprendizado de máquina</b>, nossos ou de terceiros. O atendente virtual (Zelo) recebe apenas a lista de horários disponíveis calculada pelo sistema; nenhum dado de evento do Google é enviado a ele.</p>
+    <p><b>Guarda e exclusão:</b> a autorização (token) fica criptografada no banco de dados. Os intervalos livres/ocupados ficam só em memória, por poucos minutos. Ao desconectar em Conta → Google Agenda, o sistema remove os eventos futuros que criou e apaga a autorização. A pessoa também pode revogar o acesso a qualquer momento em <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>. Pedidos de exclusão: contato@mentez.com.br.</p>
+    <p><b>Uso limitado:</b> o uso e a transferência para qualquer outro aplicativo das informações recebidas das APIs do Google seguem a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de uso limitado (Limited Use).</p>
+    <h2 id="protecao">Como protegemos os dados</h2>
+    <ul>
+      <li>Conexão sempre por HTTPS (TLS), com certificados renovados automaticamente.</li>
+      <li>Dados sensíveis (evoluções, documentos, anotações, dados fiscais e as autorizações do Google) criptografados com AES-256-GCM no banco de dados; chaves guardadas fora do banco.</li>
+      <li>Um banco de dados separado para cada clínica; servidores no Brasil.</li>
+      <li>Acesso por função (administração, financeiro, recepção, profissional) e prontuário visível só a quem o escreveu; login em duas etapas.</li>
+      <li>Registro de acessos (quem abriu cada ficha ou documento, e quando).</li>
+      <li>Cópias de segurança cifradas e, em caso de incidente, aviso às clínicas e à ANPD conforme a LGPD.</li>
+      <li>Equipe da Mentez com acesso mínimo e registrado; senhas guardadas com hash forte.</li>
+    </ul>
+    <h2>Seus direitos</h2><p>Você pode pedir acesso, correção, portabilidade ou exclusão dos seus dados pelo e-mail contato@mentez.com.br.</p>
+    <hr>
+    <section lang="en" id="english">
+    <h2>English version — Google user data</h2>
+    <p>Mentez is a practice-management system for psychology clinics in Brazil. Each Google integration is optional, turned on by the user, and requests only the permission its feature needs.</p>
+    <h2>Data we access and why</h2>
+    <ul>
+      <li><b>Google Calendar</b> (clinicians): Mentez creates its own secondary calendar (“Mentez · Sessões”) in the user's Google account and keeps the therapy-session events in it (date, time, duration, modality, online-session link and the patient identifier the user chooses — initials by default). To avoid booking sessions over personal commitments, it reads only the <b>free/busy</b> intervals of the primary calendar — never titles, attendees, descriptions or locations. Scopes: <code>calendar.app.created</code>, <code>calendar.freebusy</code>, plus <code>openid</code> and <code>email</code> to show which account is connected.</li>
+      <li><b>Google Drive</b> (clinic backup): reads and writes only the backup files Mentez itself creates (<code>drive.file</code>).</li>
+      <li><b>Google Ads</b> (clinic administrator): creates and reports on campaigns in the clinic's own ads account (<code>adwords</code>).</li>
+      <li><b>Google Business Profile</b> (clinic administrator): manages the clinic's own profile — reviews, posts and business information (<code>business.manage</code>).</li>
+    </ul>
+    <h2>How we use, share, store and delete it</h2>
+    <p>Google user data is used only to provide these user-facing features. We do not sell it, do not use it for advertising or user profiling, and do not transfer it to third parties except as necessary to provide the feature, to comply with law, or with the user's consent. Mentez staff do not read it unless the user consents for support, for security purposes, or to comply with law.</p>
+    <p>OAuth tokens are encrypted at rest with AES-256-GCM. Free/busy intervals are kept only in memory for a few minutes. When the user disconnects, Mentez deletes the future events it created and erases the token; access can also be revoked at any time at myaccount.google.com/permissions. Deletion requests: contato@mentez.com.br.</p>
+    <h2>AI / ML</h2>
+    <p>Data obtained through Google Workspace APIs is <b>not used to develop, improve, or train generalized or non-personalized AI and/or ML models</b>, ours or any third party's. The virtual assistant (Zelo) only receives the list of available time slots computed by Mentez; no Google event data is sent to it.</p>
+    <h2>Data protection</h2>
+    <p>HTTPS/TLS for all traffic; AES-256-GCM encryption for sensitive data and OAuth tokens, with keys stored outside the database; one isolated database per clinic, hosted in Brazil; role-based access and two-factor login; access logs; encrypted backups; incident notification to clinics and to Brazil's data protection authority (ANPD) under the LGPD; least-privilege, logged staff access.</p>
+    <h2>Limited Use</h2>
+    <p>${G.LIMITED_USE} The use of raw or derived user data received from Google Workspace APIs adheres to the Google User Data Policy, including the Limited Use requirements. <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>.</p>
+    <p>Contact: contato@mentez.com.br</p>
+    </section></article>`)));
 }

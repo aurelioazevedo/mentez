@@ -1420,6 +1420,7 @@ const COLUMNS = [
   ['users', 'google_refresh_enc', 'TEXT NULL'],
   ['users', 'google_email', 'VARCHAR(190) NULL'],
   ['users', 'google_calendar_id', 'VARCHAR(255) NULL'],
+  ['users', 'google_scopes', 'VARCHAR(500) NULL'],
   ['users', 'google_meet', 'TINYINT(1) NOT NULL DEFAULT 1'],
   ['users', 'google_title', "ENUM('iniciais','primeiro_nome','nome_completo') NOT NULL DEFAULT 'iniciais'"],
   ['users', 'google_connected_at', 'DATETIME NULL'],

@@ -12,6 +12,7 @@ services:
     env_file: /opt/mentez-dev/.env
     environment:
       MENTEZ_ENV: dev
+      GOOGLE_NARROW_SCOPES: "1" # Google Agenda com escopos mínimos (agenda criada pelo app + livre/ocupado), para a verificação do Google
       MENTEZ_DB_HOST: db-dev
       MENTEZ_DB_PORT: "3306"
       PORT: "3000"

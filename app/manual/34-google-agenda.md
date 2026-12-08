@@ -1,0 +1,45 @@
+---
+titulo: Google Agenda
+resumo: Como conectar a Google Agenda, para onde vão as sessões, o aviso de horário ocupado, reconectar, trocar de conta e desconectar.
+icone: calendar
+ordem: 34
+publico: equipe
+atualizado: 2026-12-08
+palavras: google agenda, google calendar, conectar google, reconectar, agenda sessões, livre ocupado, horário ocupado, trocar conta google, desconectar google, meet, ical, privacidade google
+---
+# Google Agenda
+
+## O que é
+Liga a agenda da Mentez à conta Google de cada profissional. As sessões dos pacientes aparecem sozinhas no Google Agenda, inclusive as marcadas pela recepção, e a Mentez avisa quando um horário bate com um compromisso seu. Cada profissional conecta a própria conta; ninguém da clínica vê a agenda pessoal de outra pessoa.
+
+## Conectar
+1. Abra [Conta](/conta#google) e, no cartão **Google Agenda**, clique em **Conectar minha Google Agenda**.
+2. Escolha a conta Google e marque **todas as caixas** de permissão na tela do Google.
+3. Pronto: a Mentez cria na sua conta Google a agenda **“<nome do sistema> · Sessões”** e envia para ela as próximas sessões.
+
+A agenda “· Sessões” aparece na lista de agendas do Google, com cor própria. Ela é só das sessões: não apague nem edite os eventos por lá; mude a sessão pela Mentez.
+
+## Horário ocupado
+Para não marcar sessão em cima de um compromisso pessoal, a Mentez consulta só se o horário está **livre ou ocupado** na sua agenda principal do Google. Ela não lê títulos, participantes nem detalhes. Ao marcar uma sessão num horário ocupado, aparece o aviso “Google Agenda: horário ocupado”. O agendamento online e o Zelo também deixam de oferecer esses horários. Compromissos marcados como “Disponível” no Google não bloqueiam.
+
+## Preferências
+- **Título dos eventos:** iniciais (padrão), primeiro nome ou nome completo do paciente.
+- **Google Meet:** cria o link do Meet sozinho para sessões on-line sem link.
+- **Sincronizar próximas sessões agora:** reenvia tudo, útil depois de um erro.
+
+## Aviso “A conexão com o Google ficou mais restrita”
+Quem conectou antes da mudança vê esse aviso no cartão. Clique em **Reconectar agora**: as sessões futuras saem da agenda antiga e passam para a agenda “· Sessões”.
+
+## Trocar de conta ou desconectar
+- **Trocar conta Google:** abre a tela do Google para escolher outra conta; as sessões futuras saem da conta anterior.
+- **Desconectar:** tira as sessões futuras do Google e apaga a autorização. Você também pode remover o acesso em myaccount.google.com/permissions.
+- **Acesso expirou:** aparece o aviso para conectar de novo. As mudanças ficam guardadas e são enviadas ao reconectar.
+
+## Privacidade
+Vão para o Google só data, horário, duração, modalidade, link da sessão on-line e o identificador escolhido do paciente. Nada clínico, telefone ou CPF. Os eventos são privados. Os dados do Google não são vendidos, não são usados para publicidade nem para treinar inteligência artificial. Veja a [política de privacidade](https://app.mentez.com.br/privacidade#google).
+
+## Para a administração da clínica
+[Configurações → Google Agenda](/configuracoes/google) mostra quem conectou e quem tem erro. Com a conexão da Mentez não há nada a configurar. Com credencial própria do Google Cloud, os escopos a cadastrar aparecem na própria tela.
+
+## Para a equipe da Mentez
+No Painel, em **Google → Permissões pedidas pela Google Agenda**, fica a chave entre os escopos antigos e os **escopos mínimos** (agenda criada pelo app + livre/ocupado). Ligue os mínimos na produção só depois que o Google aprovar a verificação. No ambiente de testes eles já ficam ligados.
