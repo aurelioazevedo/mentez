@@ -4,7 +4,7 @@ resumo: Como a equipe da Mentez conecta as contas de anúncio da Mentez e do Bem
 icone: megaphone
 ordem: 32
 publico: equipe
-atualizado: 2026-12-07
+atualizado: 2026-12-08
 palavras: anúncios da mentez, google ads da mentez, painel, conversões, gclid, utm, origem do cadastro, bem-estar mental anúncios, campanha, campanha de pesquisa, pausar campanha, orçamento diário, palavras-chave, títulos, campanha de marca, painel de anúncios, funil, cac, ltv, ltv/cac, coorte, índice de qualidade, ritmo de gasto, verba do mês, negativar busca, recomendações
 ---
 # Anúncios no Google da Mentez (Painel)
@@ -45,7 +45,7 @@ Na tabela **Conversões (30 dias)** você vê quantas foram enviadas, quantas ag
 Qualquer página do site ou do portal funciona como destino. Os principais aparecem em **Endereços para usar nos anúncios**, no cartão de cada marca: site, preços, recursos e cadastro do teste grátis (Mentez); início, busca, para profissionais e cadastro (Bem-Estar Mental).
 
 ## Campanhas de pesquisa
-Com a conta escolhida, o cartão da marca mostra o botão **Campanhas de Mentez** (ou **Campanhas de Bem-Estar Mental**). Caminho: [Anúncios no Google](/anuncios) → **Campanhas de …**.
+Com a conta escolhida, o cartão da marca libera o botão **Campanhas de Mentez** (ou **Campanhas de Bem-Estar Mental**). Caminho: [Anúncios no Google](/anuncios) → **Campanhas de …**.
 
 **A lista** mostra, no período de 7, 30 ou 90 dias: investimento, cliques, custo por clique e conversões (as contadas pelo Google e as registradas pelo sistema). Em cada campanha:
 - **Orçamento/dia:** digite o novo valor (entre R$ 5 e R$ 5.000) e clique em **OK**.
@@ -79,6 +79,11 @@ Caminho: [Anúncios no Google](/anuncios) → **Painel completo** (no cartão da
 - **Campanhas:** resultado, clientes, CAC, parcela das buscas em que apareceu e ritmo de gasto de cada campanha.
 - **Índice de qualidade:** nota de 1 a 10 do Google por palavra-chave e os 3 componentes (chance de clique, anúncio e página). Botão **Pausar** em cada palavra-chave.
 - **O que as pessoas pesquisaram:** buscas reais que mostraram o anúncio, com o botão **Negativar** (vira palavra negativa na campanha).
+
+## Problemas comuns
+- **Não aparecem os botões Campanhas e Painel completo (aparecem apagados):** falta escolher a conta de anúncio. O cartão mostra o passo a passo: conectar a conta Google → escolher a conta de anúncio → criar as conversões → campanhas e painel.
+- **“Achei conta de anúncio, mas o Google não liberou o acesso” / “conta real: o token está em acesso de teste”:** o token de desenvolvedor da Mentez ainda está em acesso de teste e só funciona com contas de teste. Peça o **acesso Básico** no Google Ads: entre na conta de administrador (MCC) da Mentez → **Administrador → Central de API** → solicitar acesso Básico. Depois da aprovação (costuma levar de 1 a 5 dias úteis), marque “O Google aprovou o acesso básico” em [Google](/google) e recarregue a página de anúncios.
+- **“Nenhuma conta de anúncio encontrada”:** a conta Google conectada não tem conta de anúncio comum (só administradora ou nenhuma). Crie a conta em ads.google.com, de preferência dentro da conta de administrador da Mentez, e clique em **Procurar contas de novo**.
 
 ## Trocar ou desconectar
 - **Trocar conta de anúncio:** escolhe outra conta da mesma conta Google. Depois, crie as conversões de novo.

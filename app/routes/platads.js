@@ -66,6 +66,9 @@ export function mount(handle, { layout, need, log }) {
         </ul></section>`));
   });
 
+  // passo a passo de cada marca (n = passo atual) e botões de campanhas/painel sempre visíveis
+  const steps = (b, n) => html`<ol class="pads-steps">${['Conectar a conta Google', 'Escolher a conta de anúncio', 'Criar as conversões', 'Criar campanhas e acompanhar o painel'].map((t, i) => html`<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}">${t}</li>`)}</ol>
+    ${n < 4 ? html`<p class="actions pads-locked"><span class="btn disabled" aria-disabled="true">Campanhas de ${PA.BRANDS[b]}</span><span class="btn ghost disabled" aria-disabled="true">Painel completo</span></p><p class="muted small">Campanhas e painel liberam depois de escolher a conta de anúncio.</p>` : ''}`;
   async function brandCard(b, ready, plat) {
     const c = await PA.configOf(b).catch(() => ({}));
     const name = PA.BRANDS[b]; const defs = PA.CONVS[b];
@@ -74,17 +77,27 @@ export function mount(handle, { layout, need, log }) {
     if (!c.refresh_enc || c.error) return html`<section class="card pads-card">${head}
       ${c.error ? html`<p class="flash err">${c.error}</p>` : ''}
       <p class="muted small">Entre com a conta Google que administra a conta de anúncio de ${name} (pode ser a mesma para as duas marcas).</p>
-      <p><a class="btn" href="/anuncios/${b}/conectar">Conectar conta Google</a></p></section>`;
+      <p><a class="btn" href="/anuncios/${b}/conectar">Conectar conta Google</a></p>${steps(b, 1)}</section>`;
     if (!c.customerId) {
       let accs = []; let err = '';
-      try { accs = (await GAA.asPlatform(b, () => GAA.listAccounts())).filter((a) => !a.manager && !a.error && GAA.usable(a)); } catch (e) { err = e.message; }
+      let all = [];
+      try { all = await GAA.asPlatform(b, () => GAA.listAccounts()); } catch (e) { err = e.message; }
+      accs = all.filter((a) => !a.manager && !a.error && GAA.usable(a));
+      const blocked = all.filter((a) => a.error); const mgrs = all.filter((a) => a.manager && !a.error);
+      const why = (e) => (/DEVELOPER_TOKEN|developer token|test account|not approved|only approved for use with test|modo de teste|contas de teste/i.test(e) ? (plat?.basic ? 'o Google recusou o token de desenvolvedor' : 'conta real: o token está em acesso de teste') : /PERMISSION|not have permission|USER_PERMISSION/i.test(e) ? 'esta conta Google não tem permissão nela' : /CUSTOMER_NOT_ENABLED|not enabled|deactivated/i.test(e) ? 'conta desativada ou com cadastro incompleto' : e.slice(0, 140));
       const other = b === 'mentez' ? 'bem' : 'mentez'; const oc = await PA.configOf(other).catch(() => ({}));
       return html`<section class="card pads-card">${head}<p class="small muted">Conta Google: ${c.email || '—'}</p>
         ${err ? html`<p class="flash err">${err}</p>` : ''}
         ${accs.length ? html`<form method="post" action="/anuncios/${b}/conta" class="stack">
           <fieldset class="pads-accs"><legend>Conta de anúncio de ${name}</legend>${accs.map((a) => html`<label class="check"><input type="radio" name="id" value="${a.id}" required ${oc.customerId === a.id ? raw('disabled') : ''}> <span><b>${a.name}</b> <small class="muted">${GAA.fmtId(a.id)}${a.test ? ' · teste' : ''}${a.via ? ` · pela administradora ${GAA.fmtId(a.via)}` : ''}${oc.customerId === a.id ? ` · já usada em ${PA.BRANDS[other]}` : ''}</small></span></label>`)}</fieldset>
           <div class="actions"><button class="btn">Usar esta conta</button></div></form>`
-          : !err ? html`<p class="muted">Nenhuma conta de anúncio encontrada nesta conta Google. Crie em ads.google.com (de preferência dentro da conta de administrador da Mentez) e recarregue esta página.</p>` : ''}
+          : !err ? html`${blocked.length ? ''
+              : html`<p class="muted">Nenhuma conta de anúncio encontrada nesta conta Google${mgrs.length ? ` (só ${mgrs.length === 1 ? 'a conta de administrador' : 'contas de administrador'} ${mgrs.map((m) => GAA.fmtId(m.id)).join(', ')}, sem contas comuns dentro)` : ''}. Crie a conta de anúncio em ads.google.com (de preferência dentro da conta de administrador da Mentez) e recarregue esta página.</p>`}
+            <p><a class="btn ghost btn-sm" href="/anuncios">Procurar contas de novo</a></p>` : ''}
+        ${blocked.length && !err ? html`<div class="flash warn"><b>${blocked.length === 1 ? 'Achei 1 conta de anúncio, mas o Google não liberou o acesso:' : `Achei ${blocked.length} contas de anúncio, mas o Google não liberou o acesso:`}</b>
+              <ul class="pads-blocked">${blocked.map((a) => html`<li>${GAA.fmtId(a.id)} · ${why(a.error)}</li>`)}</ul>
+              ${!plat?.basic ? html`<p class="small">Com o token em <b>acesso de teste</b>, o Google só deixa usar contas de teste. Para usar estas contas, peça o <b>acesso Básico</b>: no Google Ads, entre na conta de administrador (MCC) da Mentez → <b>Administrador → Central de API</b> → solicitar acesso Básico. A aprovação costuma levar de 1 a 5 dias úteis; depois, marque “O Google aprovou o acesso básico” em <a href="/google">Google</a> e recarregue esta página.</p>` : ''}</div>` : ''}
+        ${steps(b, 2)}
         <form method="post" action="/anuncios/${b}/desconectar"><button class="btn ghost danger-text" data-confirm="Desconectar a conta Google de ${name}?">Desconectar</button></form></section>`;
     }
     const st = await PA.stats(b, 30); const rec = await PA.recent(b, 15); const orig = await PA.originSummary(b, 30);
@@ -106,7 +119,8 @@ export function mount(handle, { layout, need, log }) {
         ${rec.map((r) => html`<tr><td>${brDateTime(r.conv_at)}</td><td>${defs[r.kind]?.label || r.kind}</td><td>${r.campaign || '—'}</td><td class="num">${Number(r.value) ? money(r.value) : '—'}</td><td>${chip(PA.CSTATUS[r.status] || ['agendada', r.status])}${r.error ? html`<br><small class="muted">${r.error}</small>` : ''}</td></tr>`)}</tbody></table></div></details>` : ''}
       <details class="pads-rec"><summary>Endereços para usar nos anúncios</summary><ul class="pads-dest">${DEST[b].map(([l, u]) => html`<li><b>${l}:</b> <code>${u}</code></li>`)}</ul>
         <p class="muted small">Qualquer página do site ou do portal funciona: o identificador do clique é guardado ao chegar.</p></details>
-      ${convOk ? html`<p class="actions"><a class="btn" href="/anuncios/${b}/campanhas">Campanhas de ${name}</a><a class="btn ghost" href="/anuncios/${b}/painel">Painel completo</a></p>` : ''}
+      <p class="actions"><a class="btn" href="/anuncios/${b}/campanhas">Campanhas de ${name}</a><a class="btn ghost" href="/anuncios/${b}/painel">Painel completo</a></p>
+      ${convOk ? '' : html`<p class="muted small">Dá para criar campanhas já; sem as conversões, o Google não sabe quais cliques viraram ${b === 'mentez' ? 'cadastro' : 'perfil ou contato'}.</p>`}
       <div class="actions"><form method="post" action="/anuncios/${b}/enviar" class="inline"><button class="btn ghost">Enviar conversões agora</button></form>
         <form method="post" action="/anuncios/${b}/trocar" class="inline"><button class="btn ghost">Trocar conta de anúncio</button></form>
         <form method="post" action="/anuncios/${b}/desconectar" class="inline"><button class="btn ghost danger-text" data-confirm="Desconectar ${name}? As conversões ficam guardadas e são enviadas quando reconectar (até 90 dias do clique).">Desconectar</button></form></div>

@@ -4161,3 +4161,7 @@ form.inline input { min-width: 0; width: 180px; padding: 6px 8px; }
 .pdash-unit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px; } .pdash-unit b { display: block; font-size: 19px; margin: 2px 0; } .pdash-unit span { font-size: 12px; color: var(--muted, #667); }
 .pdash-qs { display: inline-block; min-width: 26px; text-align: center; border-radius: 6px; padding: 1px 4px; } .pdash-qs.good { background: #e3f4ec; color: #0f7a55; } .pdash-qs.warn { background: #fdf3dc; color: #8a5a00; } .pdash-qs.bad { background: #fbe4e2; color: #b3261e; }
 .pdash-pos { color: #0f7a55; font-weight: 600; }
+.pads-blocked { margin: 6px 0; padding-left: 18px; } .pads-blocked li { word-break: break-word; }
+.pads-steps { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--muted, #667); }
+.pads-steps li.done { text-decoration: line-through; } .pads-steps li.now { color: inherit; font-weight: 600; }
+.pads-locked .btn.disabled { opacity: .45; pointer-events: none; cursor: not-allowed; }
