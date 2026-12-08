@@ -610,8 +610,8 @@
     function fit() {
       cancelAnimationFrame(fitRaf);
       fitRaf = requestAnimationFrame(() => {
-        const body = root.querySelector('[data-bq-body]'); if (!body) return;
         root.classList.toggle('bq-fitmode', fitOn());
+        const body = root.querySelector('[data-bq-body]'); if (!body) return;
         body.classList.toggle('bq-fluid', !!(S && G[S.id]?.fluid));
       });
     }
@@ -694,7 +694,7 @@
     function keepInputs() { const k = {}; root.querySelectorAll('[data-keep]').forEach((i) => { k[i.name] = { v: i.value, f: document.activeElement === i }; }); return k; }
     function restoreInputs(k) { root.querySelectorAll('[data-keep]').forEach((i) => { if (k[i.name]) { i.value = k[i.name].v; if (k[i.name].f) i.focus(); } }); }
     function render() {
-      if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div>`; return; }
+      if (!S) { root.innerHTML = role === 'pac' ? '' : `${catalogHtml()}<div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div>`; fit(); return; }
       const k = keepInputs();
       root.innerHTML = `<div class="bq bq-${S.id}${S.lock && role === 'pac' ? ' locked' : ''}">${header()}${panelHtml()}${turnbar()}<div class="bq-body" data-bq-body><div class="bq-fit" data-bq-fit>${view()}</div></div><div class="bq-toast" data-bq-toast hidden role="status" aria-live="polite"></div></div>`;
       restoreInputs(k);

@@ -75,7 +75,7 @@ Dicas:
 1. Abra [Jogos](/jogos) → **Consultório**.
 2. Escolha o paciente no alto (as sessões de hoje aparecem primeiro).
 3. Escolha o jogo. Nos jogos em dupla, cada um joga na sua vez na mesma tela.
-4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet: ele fica alinhado ao topo e centralizado na horizontal, com a faixa de quem é a vez. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
+4. Clique em **⛶ Tela cheia** (no alto do jogo ou da lista) para o jogo ocupar a tela inteira do computador ou tablet: ele fica alinhado ao topo e centralizado na horizontal, com a faixa de quem é a vez. Na lista de jogos em tela cheia, role para baixo para ver todos. Para sair, clique em **Sair da tela cheia** ou aperte Esc.
 
 Da tela da sessão do paciente, o link **Abrir os Jogos** já abre com o paciente e a sessão escolhidos.
 

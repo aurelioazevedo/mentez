@@ -4046,6 +4046,8 @@ html:has(body.bq-kid-body), body.bq-kid-body { background: #fffaf2 !important; m
 .bq-fitmode .bq-fit { margin: 0 auto; flex: none; width: 100%; align-content: start; padding-top: 4px; }
 /* teclado aberto: reserva o espaço dele no fim do jogo (a área do jogo encolhe e o campo não fica coberto) */
 .bq::after { content: ''; display: block; flex: none; height: var(--bq-kb, 0px); }
+/* lista de jogos em tela cheia ou no link da criança: rola dentro da área */
+.bq-fitmode > .bq-cat { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .bq-fitmode .bq-body.bq-fluid { container-type: size; }
 .bq-fitmode .bq-fluid .bq-canvas { width: min(100cqw, (100cqh - 170px) * 1000 / 680); max-width: none; }
 .bq-fitmode .bq-fluid .bq-mascot { margin-top: 0; }
