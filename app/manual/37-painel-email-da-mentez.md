@@ -28,7 +28,7 @@ Painel da Mentez → **Integrações → WhatsApp e e-mail**, cartão **E-mail d
 6. No Painel, escolha **Brevo**, preencha **Usuário** com o login SMTP e **Senha** com a chave SMTP, e salve.
 7. Use **Enviar e-mail de teste** com cada remetente.
 
-A senha fica guardada criptografada. Para trocar, preencha o campo de novo; em branco, a senha atual continua.
+Com a Brevo, o envio só começa quando o login e a chave SMTP estão preenchidos. A senha fica guardada criptografada. Para trocar, preencha o campo de novo; em branco, a senha atual continua.
 
 ## Remetentes por tipo de e-mail
 Os dois remetentes usam o mesmo servidor SMTP.

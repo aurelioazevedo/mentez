@@ -87,7 +87,7 @@ export async function mailConfig() {
   return { provider: PROVIDERS[c.provider] ? c.provider : 'outro', host: c.host || '', port: c.port || 465, secure: SECURE[c.secure] ? c.secure : 'ssl', user: c.user || '', pass,
     fromName: sistema.name, fromEmail: sistema.email, senders: { sistema, campanhas } };
 }
-export const mailReady = (c) => !!(c.host && c.port && c.fromEmail);
+export const mailReady = (c) => !!(c.host && c.port && c.fromEmail && (c.provider !== 'brevo' || (c.user && c.pass))); // a Brevo exige login e chave SMTP
 // Remetente de um tipo de e-mail (campanhas sem endereço próprio usam o do sistema)
 export function senderOf(c, kind = 'sistema') { const s = c.senders?.[kind]; return s?.email ? s : c.senders?.sistema || { name: c.fromName, email: c.fromEmail, replyTo: '' }; }
 export async function saveMail(b, cur) {

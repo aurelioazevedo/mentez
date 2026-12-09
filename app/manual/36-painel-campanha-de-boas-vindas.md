@@ -26,7 +26,7 @@ Se o programa de indicação estiver desligado, o convite não sai.
 
 ## Quem recebe
 - **Administradores da clínica** (padrão) ou **todos os usuários ativos**, conforme escolhido na Configuração. O convite de indicação vai só para os administradores.
-- Cada e-mail sai **uma única vez** para cada pessoa.
+- Cada e-mail sai **uma única vez** para cada pessoa. Se um envio der erro, ele é tentado de novo a cada hora enquanto estiver no prazo.
 - Um e-mail atrasado mais de 2 dias não sai mais. Por isso, ligar a campanha não manda dicas antigas para clínicas antigas.
 - Os envios saem das 8h às 20h (horário de Brasília), conferidos a cada hora.
 

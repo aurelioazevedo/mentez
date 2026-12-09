@@ -252,7 +252,7 @@ export async function sendTest(step, t, toEmail, channels) {
   await deliver(t, step.key, { ...mail, subject: `[Teste] ${mail.subject}` }, toEmail, { test: true });
 }
 
-// Fila: e-mails devidos agora (dia chegou há menos de WINDOW_H horas e ainda não enviados)
+// Fila: e-mails devidos agora (dia chegou há menos de WINDOW_H horas e ainda não enviados; um envio com erro é tentado de novo na hora seguinte)
 const hoursSince = (d) => (Date.now() - new Date(d).getTime()) / 36e5;
 const addDays = (d, n) => new Date(new Date(d).getTime() + n * 864e5);
 let running = false;
@@ -281,7 +281,7 @@ export async function tick() {
         const h = hoursSince(addDays(raw.subscribed_at, c.ref.delayDays)); if (h >= 0 && h < WINDOW_H * 2) due.push([{ ...c.ref, key: REF_KEY }, 'admins']);
       }
       if (!due.length) continue;
-      const sent = new Set((await T.pq('SELECT step, email FROM onboarding_sends WHERE tenant_id = ?', [id])).map((r) => `${r.step}|${r.email}`));
+      const sent = new Set((await T.pq("SELECT step, email FROM onboarding_sends WHERE tenant_id = ? AND status = 'enviado'", [id])).map((r) => `${r.step}|${r.email}`));
       for (const [s, to] of due) {
         for (const u of await recipients(t, to)) {
           const email = String(u.email).toLowerCase();
