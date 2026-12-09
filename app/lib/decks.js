@@ -37,7 +37,7 @@ export function all() {
 // entradas do catálogo de Jogos (ficha clínica)
 export const games = () => all().map((d) => ({ id: d.id, emoji: d.emoji, title: d.title, group: 'baralhos', ages: d.ages, turn: false, goal: d.goal, how: d.how, observe: d.observe }));
 // script para o navegador
-export const script = () => `window.MZDecks=${JSON.stringify(all().map((d) => ({ id: d.id, title: d.title, cats: d.cats }))).replace(/</g, '\\u003c')};`;
+export const script = () => `window.MZDecks=${JSON.stringify(all().map((d) => ({ id: d.id, title: d.title, emoji: d.emoji, cats: d.cats }))).replace(/</g, '\\u003c')};`;
 // versão do conteúdo (vai no endereço do script: baralho novo ou carta alterada = endereço novo, sem cache antigo)
 let ver = null;
 export const version = () => (ver ||= crypto.createHash('sha1').update(script()).digest('hex').slice(0, 10));

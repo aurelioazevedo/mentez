@@ -520,6 +520,9 @@
   for (const d of window.MZDecks || []) {
     const cats = Array.isArray(d.cats) ? d.cats : [];
     if (!d.id || !cats.length) continue;
+    const colOf = (c) => DECK_C[c.c % DECK_C.length];
+    const back = `<span class="bq-dk-emo">${esc(d.emoji || '🃏')}</span><b>${esc(d.title)}</b>`;
+    const front = (c, st) => `<small class="bq-deck-cat">${esc(cats[c.c]?.name || '')}</small><p>${esc(c.t)}</p><small class="bq-deck-n">${st.pos} de ${st.list.length}</small>`;
     G[d.id] = {
       options: [{ k: 'cat', label: 'Categoria', type: 'select', choices: [['', 'Todas as categorias'], ...cats.map((c, i) => [String(i), c.name])], def: '' }],
       init(o = {}) {
@@ -532,10 +535,43 @@
         const s = clone(st); s.cur = s.list[s.pos]; s.pos++; s.drawn.push(s.cur); return s;
       },
       view(st) {
-        const left = st.list.length - st.pos; const c = st.cur; const col = c ? DECK_C[c.c % DECK_C.length] : '#6B6480';
-        return `<div class="bq-deck-card${c ? ' up' : ''}" style="--dc:${col}">${c ? `<small class="bq-deck-cat">${esc(cats[c.c]?.name || '')}</small><p>${esc(c.t)}</p><small class="bq-deck-n">${st.pos} de ${st.list.length}</small>` : `<span class="bq-deck-ico">${esc(d.title)}</span><small>Vire a primeira carta</small>`}</div>
-          <p class="bq-row">${left ? `<button type="button" class="bq-btn" data-a="${A({ t: 'draw' })}">${c ? 'Próxima carta' : 'Virar carta'}</button>` : '<b>Fim do baralho. Bom trabalho!</b>'}</p>
-          <p class="bq-muted">${st.cat === null ? 'Todas as categorias' : esc(cats[st.cat]?.name || '')} · ${left} carta(s) no monte · use ⚙️ Opções para escolher a categoria</p>`;
+        const left = st.list.length - st.pos; const c = st.cur;
+        return `<div class="bq-dk-wrap"><div class="bq-dk" data-dk>
+            <div class="bq-dk-col"><div class="bq-dk-pile${left ? '' : ' empty'}" data-dk-pile ${left ? `data-a="${A({ t: 'draw' })}" role="button" tabindex="0" aria-label="Virar a próxima carta"` : ''}>
+              ${Array.from({ length: Math.min(4, left) }, (_, i) => `<div class="bq-dk-card bq-dk-back" style="--i:${Math.min(4, left) - 1 - i}">${back}</div>`).join('') || '<div class="bq-dk-slot">vazio</div>'}
+            </div><small class="bq-dk-lbl">Monte · ${left}</small></div>
+            <div class="bq-dk-col"><div class="bq-dk-up" data-dk-up>
+              ${st.pos > 2 ? '<div class="bq-dk-card bq-dk-under" style="--r:-4deg"></div>' : ''}${st.pos > 1 ? '<div class="bq-dk-card bq-dk-under" style="--r:3deg"></div>' : ''}
+              ${c ? `<div class="bq-dk-card bq-dk-front" style="--dc:${colOf(c)}">${front(c, st)}</div>` : '<div class="bq-dk-slot">Toque no monte para virar a primeira carta</div>'}
+            </div><small class="bq-dk-lbl">${st.pos ? `Viradas · ${st.pos}` : '&nbsp;'}</small></div>
+          </div></div>
+          <p class="bq-row">${left ? `<button type="button" class="bq-btn" data-a="${A({ t: 'draw' })}" data-dk-btn>${c ? 'Próxima carta' : 'Virar carta'}</button>` : '<b>Fim do baralho. Bom trabalho!</b>'}</p>
+          <p class="bq-muted">${st.cat === null ? 'Todas as categorias' : esc(cats[st.cat]?.name || '')} · use ⚙️ Opções para escolher a categoria</p>`;
+      },
+      // carta sai do monte, vira no ar e pousa no monte das viradas (nas duas telas)
+      patch(root, st, a, ctx) {
+        if (a.t !== 'draw' || !st.cur) return false;
+        const fw = root.querySelector('[data-bq-fit]'); const box = root.querySelector('[data-dk]');
+        const pile = box?.querySelector('[data-dk-pile]'); const up = box?.querySelector('[data-dk-up]');
+        if (!fw || !pile || !up || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+        fw.__dkSt = st; fw.__dkCtx = ctx;
+        const done = () => { const f = fw.__dkFly; fw.__dkFly = null; f?.remove(); fw.innerHTML = this.view(fw.__dkSt, fw.__dkCtx); };
+        if (fw.__dkFly) { fw.__dkFly.__anim?.cancel(); }
+        const b = box.getBoundingClientRect(); const p = (pile.querySelector('.bq-dk-card:last-child') || pile).getBoundingClientRect(); const u = up.getBoundingClientRect();
+        const fly = document.createElement('div'); fly.className = 'bq-dk-fly';
+        Object.assign(fly.style, { left: `${u.left - b.left}px`, top: `${u.top - b.top}px`, width: `${u.width}px`, height: `${u.height}px` });
+        fly.innerHTML = `<div class="bq-dk-in"><div class="bq-dk-card bq-dk-front bq-dk-face" style="--dc:${colOf(st.cur)}">${front(st.cur, st)}</div><div class="bq-dk-card bq-dk-back bq-dk-face bq-dk-flip">${back}</div></div>`;
+        box.appendChild(fly); fw.__dkFly = fly;
+        box.querySelectorAll('[data-dk-btn], [data-dk-pile]').forEach((x) => { x.setAttribute('aria-disabled', 'true'); if (x.tagName === 'BUTTON') x.disabled = true; });
+        const top = pile.querySelector('.bq-dk-card:last-child'); if (top) top.style.visibility = 'hidden';
+        const sx = p.width / u.width; const dx = p.left - u.left; const dy = p.top - u.top;
+        const anim = fly.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(${sx})` },
+          { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 40}px) scale(${(sx + 1) / 2 * 1.06})`, offset: 0.5 },
+          { transform: 'translate(0, 0) scale(1)' }], { duration: 720, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'forwards' });
+        fly.firstElementChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.15 }, { transform: 'rotateY(0deg)' }], { duration: 720, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'forwards' });
+        fly.__anim = anim; anim.onfinish = done; anim.oncancel = () => { if (fw.__dkFly === fly) done(); else fly.remove(); };
+        return true;
       },
       over: (st) => !!st.cur && st.pos >= st.list.length,
       summary: (st) => (st.drawn.length ? `${d.title}: ${st.drawn.length} carta(s) trabalhada(s).\n${st.drawn.map((x) => `• [${cats[x.c]?.name || ''}] ${x.t}`).join('\n')}` : ''),
