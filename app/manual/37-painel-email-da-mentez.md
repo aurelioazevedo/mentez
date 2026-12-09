@@ -46,3 +46,9 @@ Nos e-mails de campanha, o rodapé tem o link **Não quero mais receber estas di
 - **E-mail no spam**: confira se o domínio está autenticado (DKIM e DMARC) no provedor e se o remetente é do domínio mentez.com.br.
 - **Erro de login (535)**: na Brevo, o usuário é o login SMTP, que não é o seu e-mail de acesso, e a senha é a chave SMTP, que não é a senha da conta.
 - **Limite diário**: no plano grátis da Brevo, a partir de 300 e-mails no dia o envio para até o dia seguinte. Envios recusados aparecem com erro em **Últimos envios** da campanha.
+
+## Logo ao lado do remetente (Gmail)
+A bolinha com a inicial ao lado do nome do remetente não vem do sistema: o Gmail mostra a foto do perfil Google do endereço que envia.
+- **Gratuito:** crie uma Conta do Google com o endereço que já existe (em accounts.google.com, escolha **Usar meu endereço de e-mail atual**), por exemplo `ola@mentez.com.br` e `suporte@mentez.com.br`. Depois coloque como foto do perfil a imagem `https://app.mentez.com.br/static/img/mentez/avatar-email.png`. A foto aparece para quem usa Gmail.
+- **BIMI (pago):** mostra a logo verificada em Gmail, Yahoo e Apple Mail. Exige DMARC com `p=quarantine` ou `p=reject`, a logo em SVG e um certificado VMC ou CMC, que é pago por ano.
+- O texto cinza depois do assunto (a prévia) é o começo da mensagem.

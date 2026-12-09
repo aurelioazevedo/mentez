@@ -107,9 +107,12 @@ const escHtml = (s) => String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<':
 export function mailHtml(body, button, { unsubUrl = '' } = {}) {
   const paras = escHtml(body).replace(/(https?:\/\/[^\s<]+?)(?=(?:&quot;|[.,;:!?)\]])*(?:\s|<|$))/g, '<a href="$1" style="color:#04857E">$1</a>').split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${p.replace(/\n/g, '<br>')}</p>`).join('');
   const btn = button ? `<p style="margin:22px 0 8px"><a href="${escHtml(button.url)}" style="display:inline-block;background:#07C6BC;color:#071936;text-decoration:none;padding:13px 24px;border-radius:12px;font-weight:700">${escHtml(button.label)}</a></p>` : '';
+  // texto de prévia (o que o Gmail mostra ao lado do assunto): o começo da mensagem, não o texto alternativo da logo
+  const pre = escHtml(String(body).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140));
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#F5F7FC;padding:24px 12px;font-family:Helvetica,Arial,sans-serif;color:#0D2246">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${pre}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>
 <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #D9E0EC">
-<div style="background:#071936;padding:18px 24px"><a href="https://${T.baseDomain()}" style="text-decoration:none"><img src="https://app.${T.baseDomain()}/static/img/mentez/email-logo.png" width="150" height="31" alt="mentez" style="display:block;border:0;height:31px;width:150px;color:#F5F7FC;font-weight:800;font-size:20px"></a></div>
+<div style="background:#071936;padding:18px 24px"><a href="https://${T.baseDomain()}" style="text-decoration:none"><img src="https://app.${T.baseDomain()}/static/img/mentez/email-logo.png" width="150" height="31" alt="" style="display:block;border:0;height:31px;width:150px;color:#F5F7FC;font-weight:800;font-size:20px"></a></div>
 <div style="padding:24px;font-size:15.5px;line-height:1.6">${paras}${btn}</div>
 <div style="padding:14px 24px;border-top:1px solid #E9EEF7;font-size:12px;color:#4F5E74">Mentez · Inteligência para cuidar de quem cuida · mentez.com.br${unsubUrl ? `<br><a href="${escHtml(unsubUrl)}" style="color:#4F5E74">Não quero mais receber estas dicas</a>` : ''}</div></div></body></html>`;
 }
