@@ -168,6 +168,8 @@ export async function postBlog(slug) {
 export async function autoTick() {
   const c = await GBA.config();
   if (!GBA.connected(c) || !c.location || !c.autoBlog) return;
+  // módulo fora do plano da clínica (Painel → Planos): não publica
+  const t = Tenancy.current(); if (t && Tenancy.multi()) { const B = await import('./billing.js'); if (!B.has(await B.featuresOf(t), 'perfil_google')) return; }
   const seen = new Set(c.posted || []);
   const fresh = (await Blog.published(10).catch(() => [])).filter((p) => !seen.has(p.slug)).reverse();
   for (const p of fresh.slice(0, 2)) {

@@ -22,11 +22,15 @@ export const FEATURES = {
   site: 'Site profissional (Marketing → Site, com endereço próprio)',
   bem_bronze: 'Destaque Bronze no Bem-Estar Mental',
   bem_prata: 'Destaque Prata no Bem-Estar Mental',
+  google_ads: 'Anúncios no Google Ads (Marketing → Google Ads)',
+  perfil_google: 'Perfil no Google (Marketing → Perfil no Google)',
 };
 // Partes do sistema que dependem de cada recurso (rotas e telas de configuração)
 export const FEATURE_PATHS = [
   [/^\/configuracoes\/dominio(\/|$)/, 'personalizacao'],
   [/^\/marketing\/site(\/|$)/, 'site'],
+  [/^\/marketing\/google-ads(\/|$)/, 'google_ads'],
+  [/^\/marketing\/perfil-google(\/|$)/, 'perfil_google'],
   [/^\/(teleconsulta|conta\/teleconsulta|configuracoes\/teleconsulta)(\/|$)/, 'teleconsulta'],
   [/^\/(sessao-ia|configuracoes\/sessao-ia)(\/|$)/, 'ia_sessao'],
   [/^\/(atendimento|configuracoes\/agente)(\/|$)/, 'atendente'],
@@ -43,7 +47,7 @@ export const FEATURE_PATHS = [
 // Valores iniciais (editáveis no Painel → Planos). Preços a definir pela Mentez.
 const SEED = [
   ['essencial', 'Essencial', 79, 1, 0, ['portal'], 1],
-  ['profissional', 'Profissional', 129, 1, 0, ['portal', 'teleconsulta', 'ia_sessao', 'atendente', 'nfse', 'convenios', 'personalizacao', 'site', 'bem_bronze'], 2],
+  ['profissional', 'Profissional', 129, 1, 0, ['portal', 'teleconsulta', 'ia_sessao', 'atendente', 'nfse', 'convenios', 'personalizacao', 'site', 'bem_bronze', 'google_ads', 'perfil_google'], 2],
   ['clinica', 'Clínica', 249, 5, 39, Object.keys(FEATURES), 3],
   ['piloto', 'Piloto (cortesia)', 0, 10, 0, Object.keys(FEATURES), 9],
 ];
@@ -97,6 +101,15 @@ export async function migrate() {
       if (!f.includes('site')) await T.pq('UPDATE plans SET features = ? WHERE plan_key = ?', [JSON.stringify([...f, 'site']), r.plan_key]);
     }
     await T.pq("INSERT INTO platform_settings (k, v) VALUES ('feat_site_v1', '1')");
+    clearPlans();
+  }
+  // uma vez: Google Ads e Perfil no Google viram recursos de plano; entram em todos os planos já cadastrados (ninguém perde acesso — a Mentez desliga no Painel → Planos)
+  if (!(await T.pone("SELECT 1 x FROM platform_settings WHERE k = 'feat_gads_gbp_v1'"))) {
+    for (const r of await T.pq('SELECT plan_key, features FROM plans')) {
+      const f = JSON.parse(r.features || '[]'); const add = ['google_ads', 'perfil_google'].filter((k) => !f.includes(k));
+      if (add.length) await T.pq('UPDATE plans SET features = ? WHERE plan_key = ?', [JSON.stringify([...f, ...add]), r.plan_key]);
+    }
+    await T.pq("INSERT INTO platform_settings (k, v) VALUES ('feat_gads_gbp_v1', '1')");
     clearPlans();
   }
   // uma vez: destaque no Bem-Estar Mental incluído (Profissional → Bronze; Clínica e Piloto → Prata)

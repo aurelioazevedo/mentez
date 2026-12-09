@@ -4,12 +4,12 @@ resumo: Anunciar o consultório na pesquisa do Google com a própria conta, cria
 icone: megaphone
 ordem: 28
 publico: equipe
-atualizado: 2026-12-06
+atualizado: 2026-12-09
 palavras: google ads, criar campanha, conectar google ads, orçamento, custo por paciente, pausar campanha, anúncio, anunciar no google, adwords, campanha, palavra-chave, conversão, tag do google, gtag, AW-, gclid, sufixo do url final, utm, cookies, aviso de cookies, perfil da empresa, google meu negócio, google maps, avaliações, remarketing, anúncio de psicólogo, cfp publicidade
 ---
 # Google Ads e Perfil da Empresa
 
-Fica em **Marketing → Google Ads** (só administradores). A conta do Google Ads é **da clínica**: o pagamento dos anúncios vai direto ao Google, no cartão ou boleto da clínica. O Mentez instala a tag no site, mede os contatos que vieram do anúncio e mostra no CRM quem virou paciente.
+Fica em **Marketing → Google Ads** (só administradores). É um módulo do plano: se o plano da clínica não incluir, a aba mostra “Este recurso não está no seu plano atual” e o botão **Ver planos**. A conta do Google Ads é **da clínica**: o pagamento dos anúncios vai direto ao Google, no cartão ou boleto da clínica. O Mentez instala a tag no site, mede os contatos que vieram do anúncio e mostra no CRM quem virou paciente.
 
 ## Antes de começar
 - Crie a conta em ads.google.com com o e-mail Google da clínica.

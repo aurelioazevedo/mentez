@@ -4,13 +4,13 @@ resumo: Montar o Perfil da Empresa no Google (antigo Google Meu Negócio) com os
 icone: megaphone
 ordem: 29
 publico: equipe
-atualizado: 2026-12-07
+atualizado: 2026-12-09
 palavras: google meu negócio, conectar google, publicar no google, responder avaliações, avaliações do google, desempenho do perfil, google meu negocio, perfil da empresa, google maps, maps, aparecer no google, ficha do google, google business, descrição do perfil, categoria, publicações, fotos do consultório
 ---
 # Perfil no Google
 
 ## Onde fica
-[Marketing → Perfil no Google](/marketing/perfil-google). Só quem administra a clínica vê esta aba. O perfil é gratuito e é o cartão do consultório no Google Maps e na pesquisa. Há dois jeitos de usar: **copiar e colar** os textos no perfil, em **business.google.com** (botão **Abrir o Perfil da Empresa**), ou **conectar a conta Google** e o Mentez publica direto no perfil (veja [Publicar direto no Google](#publicar-direto-no-google)).
+[Marketing → Perfil no Google](/marketing/perfil-google). Só quem administra a clínica vê esta aba. É um módulo do plano: se o plano da clínica não incluir, a aba mostra “Este recurso não está no seu plano atual” e a publicação automática do blog no perfil fica parada. O perfil é gratuito e é o cartão do consultório no Google Maps e na pesquisa. Há dois jeitos de usar: **copiar e colar** os textos no perfil, em **business.google.com** (botão **Abrir o Perfil da Empresa**), ou **conectar a conta Google** e o Mentez publica direto no perfil (veja [Publicar direto no Google](#publicar-direto-no-google)).
 
 ## Dados do perfil
 A seção **Dados do perfil** mostra o que o Mentez já sabe da clínica no formato dos campos do Google: nome, categoria principal (Psicólogo), telefone, site, link de agendamento, WhatsApp, endereço, e-mail, Instagram e CRP. Cada linha tem **Copiar**. Para mudar um dado, ajuste em [Identidade da clínica](/configuracoes/identidade).
