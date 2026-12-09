@@ -78,6 +78,7 @@
   const BOX = '<svg viewBox="0 0 120 110" width="110" aria-hidden="true"><path d="M14 40l46-18 46 18v52l-46 16-46-16z" fill="#E0A96D"/><path d="M60 58v50l46-16V40z" fill="#C98A4B"/><path d="M14 40l46 18 46-18-46-18z" fill="#F2C48D"/><path d="M14 40l-8 14 46 18 8-14z" fill="#EBB678"/><path d="M106 40l8 14-46 18-8-14z" fill="#D69A5C"/><path d="M50 82q10 8 20 0" stroke="#7a4b23" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="48" cy="72" r="3" fill="#7a4b23"/><circle cx="72" cy="72" r="3" fill="#7a4b23"/><path d="M30 26q4-12 10 0M84 22q4-12 10 0" stroke="#F2675A" stroke-width="3" fill="none"/></svg>';
 
   const G = {};
+  const ageL = (g) => (!g.ages ? '' : g.ages[1] >= 99 ? `a partir de ${g.ages[0]} anos` : `${g.ages[0]}–${g.ages[1]} anos`);
 
   // ---------- Termômetro das Emoções ----------
   G.termometro = {
@@ -513,6 +514,34 @@
   // jogos do catálogo ampliado (public/brinquedoteca-jogos.js, carregado antes deste arquivo)
   for (const f of window.MZPlayExtra || []) { try { Object.assign(G, f({ esc, rnd, shuffle, other, clone, A, norm, face, animal, emo, EMO, LVL, G })); } catch (e) { console.error('Brinquedoteca:', e); } }
 
+  // ---------- Baralhos terapêuticos (conteudo/baralhos/*.md, carregados por /static/baralhos.js) ----------
+  // Adolescentes e adultos: sem mascote. Qualquer um vira a carta (a terapeuta decide se o paciente pode mexer).
+  const DECK_C = ['#4F7CDB', '#D9675B', '#3E9E74', '#9466CC', '#D98A2B', '#2F9AB0'];
+  for (const d of window.MZDecks || []) {
+    const cats = Array.isArray(d.cats) ? d.cats : [];
+    if (!d.id || !cats.length) continue;
+    G[d.id] = {
+      options: [{ k: 'cat', label: 'Categoria', type: 'select', choices: [['', 'Todas as categorias'], ...cats.map((c, i) => [String(i), c.name])], def: '' }],
+      init(o = {}) {
+        const one = o.cat !== undefined && o.cat !== '' && cats[+o.cat] ? +o.cat : null;
+        const sel = one === null ? cats.map((_, i) => i) : [one];
+        return { cat: one, list: shuffle(sel.flatMap((ci) => cats[ci].cards.map((t) => ({ c: ci, t })))), pos: 0, cur: null, drawn: [] };
+      },
+      reduce(st, a) {
+        if (a.t !== 'draw' || st.pos >= st.list.length) return null;
+        const s = clone(st); s.cur = s.list[s.pos]; s.pos++; s.drawn.push(s.cur); return s;
+      },
+      view(st) {
+        const left = st.list.length - st.pos; const c = st.cur; const col = c ? DECK_C[c.c % DECK_C.length] : '#6B6480';
+        return `<div class="bq-deck-card${c ? ' up' : ''}" style="--dc:${col}">${c ? `<small class="bq-deck-cat">${esc(cats[c.c]?.name || '')}</small><p>${esc(c.t)}</p><small class="bq-deck-n">${st.pos} de ${st.list.length}</small>` : `<span class="bq-deck-ico">${esc(d.title)}</span><small>Vire a primeira carta</small>`}</div>
+          <p class="bq-row">${left ? `<button type="button" class="bq-btn" data-a="${A({ t: 'draw' })}">${c ? 'Próxima carta' : 'Virar carta'}</button>` : '<b>Fim do baralho. Bom trabalho!</b>'}</p>
+          <p class="bq-muted">${st.cat === null ? 'Todas as categorias' : esc(cats[st.cat]?.name || '')} · ${left} carta(s) no monte · use ⚙️ Opções para escolher a categoria</p>`;
+      },
+      over: (st) => !!st.cur && st.pos >= st.list.length,
+      summary: (st) => (st.drawn.length ? `${d.title}: ${st.drawn.length} carta(s) trabalhada(s).\n${st.drawn.map((x) => `• [${cats[x.c]?.name || ''}] ${x.t}`).join('\n')}` : ''),
+    };
+  }
+
   // ======================================================================
   // Motor: catálogo, cabeçalho, sincronização e registro
   // ======================================================================
@@ -661,7 +690,7 @@
     function sheetHtml(g, card) {
       const chips = (a, cls) => (a || []).map((x) => `<span class="${cls}">${esc(x)}</span>`).join('');
       return `${card ? `<header class="bq-sh-h"><span>${esc(g.emoji)}</span><div><h3>${esc(g.title)}</h3><small>${esc(g.groupLabel || '')}</small></div></header>` : ''}
-        <p class="bq-sh-tags"><span class="bq-sh-age">${g.ages?.[0]}–${g.ages?.[1]} anos</span>${g.lvl ? `<span>Intensidade ${esc(String(g.lvl).toLowerCase())}</span>` : ''}</p>
+        <p class="bq-sh-tags"><span class="bq-sh-age">${ageL(g)}</span>${g.lvl ? `<span>Intensidade ${esc(String(g.lvl).toLowerCase())}</span>` : ''}</p>
         ${g.mod ? `<h4>🎯 Modalidade</h4><p>${esc(g.mod)}</p>` : ''}
         <h4>✨ Objetivo terapêutico</h4><p>${esc(g.goal)}</p>
         ${g.condL?.length ? `<h4>🩺 Condições em que ajuda</h4><p class="bq-sh-cond">${chips(g.condL.map((c) => c[1]), 'c')}</p>` : ''}
@@ -672,16 +701,16 @@
         ${g.tip ? `<div class="bq-sh-tip"><b>🩺 Observação clínica</b><p>${esc(g.tip)}</p></div>` : ''}`;
     }
     function catalogHtml() {
-      const fitAge = (g) => ages === 'todas' || (ages === '3' ? g.ages[0] <= 5 : ages === '6' ? g.ages[0] <= 8 && g.ages[1] >= 6 : g.ages[1] >= 9);
+      const fitAge = (g) => ages === 'todas' || (ages === '3' ? g.ages[0] <= 5 : ages === '6' ? g.ages[0] <= 8 && g.ages[1] >= 6 : ages === '9' ? g.ages[0] <= 12 && g.ages[1] >= 9 : ages === '13' ? g.ages[0] <= 17 && g.ages[1] >= 13 : g.ages[1] >= 18);
       const fit = (g) => fitAge(g) && (!cond || (g.cond || []).includes(cond));
       const conds = [...new Map(catalog.flatMap((g) => g.condL || [])).entries()];
       const groups = {}; for (const g of catalog.filter(fit)) (groups[g.groupLabel] ||= []).push(g);
       return `<div class="bq-cat"><header class="bq-h"><b class="bq-title"><span>🎲</span>Jogos</b><span class="bq-sp"></span>
-          <span class="bq-ages">${[['todas', 'Todas as idades'], ['3', '3–5'], ['6', '6–8'], ['9', '9–12']].map(([v, l]) => `<button type="button" class="${ages === v ? 'on' : ''}" data-cmd="ages" data-v="${v}">${l}</button>`).join('')}</span>
+          <span class="bq-ages">${[['todas', 'Todas as idades'], ['3', '3–5'], ['6', '6–8'], ['9', '9–12'], ['13', 'Adolescentes'], ['18', 'Adultos']].map(([v, l]) => `<button type="button" class="${ages === v ? 'on' : ''}" data-cmd="ages" data-v="${v}">${l}</button>`).join('')}</span>
           ${role !== 'pac' ? `<button type="button" class="bq-hb bq-info${showConds || cond ? ' on' : ''}" data-cmd="conds" title="Filtrar por demanda clínica" aria-label="Filtrar por demanda clínica">i</button>` : ''}${fullBtn()}${role === 'pro' ? '<button type="button" class="bq-hb" data-cmd="hide">✕ Fechar</button>' : ''}</header>
         ${conds.length && role !== 'pac' && (showConds || cond) ? `<p class="bq-conds"><span>Para:</span><button type="button" class="${cond ? '' : 'on'}" data-cmd="cond" data-v="">Todas as demandas</button>${conds.map(([k, l]) => `<button type="button" class="${cond === k ? 'on' : ''}" data-cmd="cond" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</p>` : ''}
-        ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela da criança também. Você decide se a criança pode mexer.</p>' : ''}
-        ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${g.ages[0]}–${g.ages[1]} anos</small></button>`).join('')}</div>`).join('')}</div>`;
+        ${role === 'pro' ? '<p class="bq-muted">Escolha um jogo: ele abre na tela do paciente também. Você decide se o paciente pode mexer.</p>' : ''}
+        ${Object.entries(groups).map(([gl, list]) => `<h3 class="bq-gl">${esc(gl)}</h3><div class="bq-grid">${list.map((g) => `<button type="button" class="bq-gc" data-cmd="pick" data-v="${g.id}"><span>${esc(g.emoji)}</span><b>${esc(g.title)}</b><small>${ageL(g)}</small></button>`).join('')}</div>`).join('')}</div>`;
     }
     // jogo + Zelo (o mascote só reaparece animado quando muda a fala)
     let lastSay = '';

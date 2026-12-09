@@ -7,6 +7,7 @@ import { FEATURES } from './html.js';
 import crypto from 'node:crypto';
 import * as Tenancy from './tenancy.js';
 import { sheetOf, CONDICOES } from './play-fichas.js';
+import * as Decks from './decks.js';
 
 // Módulo ligado por padrão (Configurações → Brinquedoteca para desligar)
 export async function isOn() {
@@ -17,7 +18,7 @@ export async function isOn() {
 }
 export async function setOn(on) { await setSetting('mod_brinquedoteca', on ? '1' : '0'); FEATURES.brinquedoteca = !!on; }
 
-export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', tabuleiro: 'Jogos em dupla' };
+export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', tabuleiro: 'Jogos em dupla', baralhos: 'Baralhos terapêuticos (adolescentes e adultos)' };
 // ficha clínica de cada jogo (o funcionamento está em public/brinquedoteca.js, com o mesmo id)
 export const GAMES = [
   { id: 'termometro', emoji: '🌡️', title: 'Termômetro das Emoções', group: 'emocoes', ages: [4, 12], turn: false,
@@ -227,6 +228,7 @@ export const GAMES = [
   { id: 'imaginei', emoji: '💭', title: 'Imaginei × Aconteceu', group: 'regulacao', ages: [8, 12], turn: false,
     goal: 'Testar previsões ansiosas comparando com o que aconteceu de fato.', how: 'Antes de uma situação que preocupa, escreva o que imagina e dê uma nota. Depois, registre o que aconteceu e compare as notas.',
     observe: 'Catastrofização, diferença entre as notas ao longo das sessões.' },
+  ...Decks.games(), // baralhos terapêuticos (conteudo/baralhos/*.md)
 ];
 // catálogo para o navegador (com o nome do grupo)
 export const catalog = () => GAMES.map((g) => { const f = sheetOf(g.id) || { cond: [] }; return { ...g, groupLabel: GROUPS[g.group], ...f, condL: f.cond.map((c) => [c, CONDICOES[c]]) }; });

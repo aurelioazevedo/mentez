@@ -1,15 +1,15 @@
 ---
-titulo: Jogos (jogos terapêuticos com crianças)
-resumo: Jogos terapêuticos com emojis e formas simples, na teleconsulta (na tela da criança também) e no consultório, com registro na sessão.
+titulo: Jogos (jogos terapêuticos e baralhos)
+resumo: Jogos terapêuticos para crianças e baralhos terapêuticos para adolescentes e adultos, na teleconsulta (na tela do paciente também) e no consultório, com registro na sessão.
 icone: toy
 ordem: 26
 publico: equipe
-atualizado: 2026-12-08
-palavras: jogos, teclado cobre o campo, teclado do celular, alinhar jogo ao topo, vez de quem joga, sua vez, centralizar jogo, ficha clínica, funções executivas, intensidade, demanda, condições, brinquedoteca, tabuada, sílabas, rimas, autoestima, empatia, habilidades sociais, atenção, controle inibitório, tela cheia, fullscreen, prontuário, linha do tempo, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
+atualizado: 2026-12-09
+palavras: jogos, baralho, baralhos terapêuticos, cartas, adolescentes, adultos, baralho das emoções, baralho dos pensamentos, modelo cognitivo, distorções cognitivas, o que você faria, tcc, psicoeducação, teclado cobre o campo, teclado do celular, alinhar jogo ao topo, vez de quem joga, sua vez, centralizar jogo, ficha clínica, funções executivas, intensidade, demanda, condições, brinquedoteca, tabuada, sílabas, rimas, autoestima, empatia, habilidades sociais, atenção, controle inibitório, tela cheia, fullscreen, prontuário, linha do tempo, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
 ---
-# Jogos (jogos terapêuticos com crianças)
+# Jogos (jogos terapêuticos e baralhos)
 
-O módulo **Jogos** reúne jogos terapêuticos para crianças de 3 a 12 anos, feitos com emojis e formas simples. Os jogos funcionam de quatro jeitos:
+O módulo **Jogos** reúne jogos terapêuticos para crianças de 3 a 12 anos, feitos com emojis e formas simples, e **baralhos terapêuticos** para adolescentes e adultos. Os jogos funcionam de quatro jeitos:
 - **Na teleconsulta da Mentez:** o jogo aparece na tela da criança e na sua, ao mesmo tempo, dentro da sala de vídeo.
 - **Com Meet ou Zoom:** a criança abre um link só de jogos, ao lado da chamada.
 - **No consultório:** as duas pessoas jogam na mesma tela (computador ou tablet).
@@ -18,7 +18,7 @@ O módulo **Jogos** reúne jogos terapêuticos para crianças de 3 a 12 anos, fe
 Está incluído em todos os planos. Fica no menu **Jogos**.
 
 ## Jogos disponíveis
-São 68 jogos, organizados por objetivo:
+São 68 jogos e 3 baralhos, organizados por objetivo:
 - **Emoções:** 🌡️ Termômetro das Emoções, 🎡 Roleta das Emoções, 🙂 Que Carinha é Essa? (reconhecer expressões), 😊 Que Emoção é Essa? (situações do dia a dia) ⚽ Emoções no Jogo (situações do esporte) e 🌋 Vulcão da Raiva (medir a raiva, achar o que esquentou, onde ela aparece no corpo e o que ajuda a esfriar).
 - **Calma e ansiedade:** 📦 Caixa das Preocupações, 🎈 Respiração do Balão, 🧘 Cantinho da Calma (passos 5-4-3-2-1 com nota de calma no fim), 🧩 Quebra-cabeça Tranquilo (troca de peças, sem relógio) e 💭 Imaginei × Aconteceu (anota a previsão da preocupação e, depois, o que aconteceu de verdade, comparando as notas).
 - **Autoestima:** 🌳 Árvore das Qualidades, 🛡️ Brasão de Mim, 🫙 Pote da Gratidão, 🪞 Espelho Gentil e ⭐ Estrela que Cresce (cada tentativa faz a estrela crescer).
@@ -30,16 +30,18 @@ São 68 jogos, organizados por objetivo:
 - **Letras e palavras:** 🧺 Cestas de Palavras, 👏 Palmas das Sílabas, 🏭 Monta a Palavra, 🎵 Caça-Rimas, 🔎 Detetive da Escrita, 🪄 Palavra Relâmpago, 🕵️ Leitor Detetive, ✋ Adedonha Relâmpago (letra sorteada e seis categorias, com tempo), 🟩 Palavra Escondida (5 letras em 6 tentativas), 🔠 Letras Escondidas (caça-palavras por tema) e ✏️ Cruzadinha.
 - **Números:** 🔵 Quantos Pontinhos?, 🚀 Conta Relâmpago, ✖️ Tabuada Turbo, 🧮 Probleminhas e 🔢 Placar da Partida.
 - **Jogos em dupla:** 🔴 Quatro em Linha, ⚪ Damas (regras simplificadas), 🔲 Caixinhas, 🚢 Batalha no Mar, 🁫 Dominó, ♟️ Xadrez (com dicas opcionais) e 🥅 Pênalti Certeiro.
+- **Baralhos terapêuticos (adolescentes e adultos):** 🎭 Baralho das Emoções (a partir de 12 anos: dar nome, no corpo, situações, lidar com as emoções), 💭 Baralho dos Pensamentos (a partir de 13 anos: modelo cognitivo, armadilhas do pensamento, examinar o pensamento, pensamentos alternativos) e 🤔 O que você faria? (12 a 17 anos: amizades, família, escola, internet e redes, comigo mesmo).
+  - Vire uma carta por vez com **Virar carta / Próxima carta**; ela aparece nas duas telas. Em **⚙️ Opções**, escolha uma categoria ou todas. O **📝 Registrar** leva para a sessão a lista das cartas trabalhadas. Os baralhos não têm o Zelo.
 
 Nos jogos em dupla com informação escondida, cada um vê só o que é seu na teleconsulta: na **Batalha no Mar**, só a própria frota; no **Dominó**, só as próprias peças; no **Pênalti Certeiro**, o goleiro não vê o canto escolhido. No consultório (uma tela só), a Batalha no Mar esconde as duas frotas até o fim e o Dominó mostra as peças de quem está na vez. No **Xadrez**, a criança joga com as brancas e a terapeuta com as pretas (na teleconsulta, cada um vê o tabuleiro do seu lado); com dicas ligadas (⚙️ Opções), as peças em perigo ficam com borda vermelha.
 
 Nos jogos de perguntas, o resultado (acertos e erros) entra no resumo do **📝 Registrar**. Vários jogos têm **⚙️ Opções** (nível, tabuada, tempo na tela, quantidade de figuras).
 
-Os jogos têm ilustrações próprias (rostinhos das emoções, a turma de bichinhos da memória) e o **Zelo**, mascote da Mentez, que conversa com a criança: comemora os acertos e incentiva quando ela erra. Todos os jogos têm o Zelo.
+Os jogos têm ilustrações próprias (rostinhos das emoções, a turma de bichinhos da memória) e o **Zelo**, mascote da Mentez, que conversa com a criança: comemora os acertos e incentiva quando ela erra. Todos os jogos infantis têm o Zelo.
 
 Cada jogo tem uma **ficha clínica** com: faixa etária, intensidade, modalidade, objetivo terapêutico, condições em que ajuda (TDAH, TEA, ansiedade, dislexia, TOD, baixa autoestima e outras), objetivos específicos, funções trabalhadas (memória de trabalho, controle inibitório, planejamento…), como usar, o que observar e uma observação clínica. A ficha fica escondida para a criança não ver: abra e feche pelo botão **ⓘ** no alto do jogo.
 
-No catálogo, filtre por idade (3–5, 6–8, 9–12). O filtro por demanda (TDAH, dislexia, ansiedade…) também fica escondido: clique no **ⓘ** do catálogo para mostrar os botões **Para:**. Os cartões do catálogo mostram só nome e idade, sem informação clínica.
+No catálogo, filtre por idade (3–5, 6–8, 9–12, Adolescentes, Adultos). O filtro por demanda (TDAH, dislexia, ansiedade…) também fica escondido: clique no **ⓘ** do catálogo para mostrar os botões **Para:**. Os cartões do catálogo mostram só nome e idade, sem informação clínica.
 
 ## Jogar na teleconsulta
 1. Entre na sala de vídeo da sessão (sala própria da Mentez).

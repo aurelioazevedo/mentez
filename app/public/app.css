@@ -4211,3 +4211,13 @@ img.mz2-avxl{display:block}
 /* Sessão aguardando autorização (horário ocupado na Agenda Google do(a) profissional) */
 .auth-pend { outline: 2px dashed #c98a1b; outline-offset: -2px; opacity: .78; }
 .auth-box { border-left: 4px solid #c98a1b; }
+
+/* Baralhos terapêuticos (adolescentes e adultos) */
+.bq-deck-card { --dc: #6B6480; width: min(520px, 100%); min-height: 220px; border-radius: 20px; background: #fff; color: #2B2340; border: 2px solid var(--dc); border-top-width: 14px; display: grid; place-content: center; text-align: center; gap: 6px; padding: 22px 24px; box-sizing: border-box; box-shadow: 0 10px 24px rgba(43, 35, 64, .12); margin: 0 auto; }
+.bq-deck-card p { font: 600 21px/1.45 var(--sans); margin: 4px 0; }
+.bq-deck-cat { justify-self: center; background: var(--dc); color: #fff; font-weight: 700; padding: 3px 12px; border-radius: 99px; font-size: 13px; }
+.bq-deck-n { color: #8A8499; font-size: 12px; }
+.bq-deck-ico { font: 700 20px/1.3 var(--sans); }
+.bq-deck-card.up { animation: bq-flip .35s cubic-bezier(.23, 1, .32, 1); }
+@media (prefers-reduced-motion: reduce) { .bq-deck-card.up { animation: none; } }
+@media (max-width: 560px) { .bq-deck-card p { font-size: 18px; } .bq-deck-card { min-height: 180px; padding: 18px; } }
