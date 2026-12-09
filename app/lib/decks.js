@@ -2,6 +2,7 @@
 // Cada arquivo vira um jogo; as cartas vão ao navegador por /static/baralhos.js (mesmo motor dos outros jogos).
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'conteudo', 'baralhos');
@@ -37,3 +38,6 @@ export function all() {
 export const games = () => all().map((d) => ({ id: d.id, emoji: d.emoji, title: d.title, group: 'baralhos', ages: d.ages, turn: false, goal: d.goal, how: d.how, observe: d.observe }));
 // script para o navegador
 export const script = () => `window.MZDecks=${JSON.stringify(all().map((d) => ({ id: d.id, title: d.title, cats: d.cats }))).replace(/</g, '\\u003c')};`;
+// versão do conteúdo (vai no endereço do script: baralho novo ou carta alterada = endereço novo, sem cache antigo)
+let ver = null;
+export const version = () => (ver ||= crypto.createHash('sha1').update(script()).digest('hex').slice(0, 10));

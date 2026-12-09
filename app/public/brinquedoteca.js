@@ -561,7 +561,7 @@
     const toast = (t, kind = 'info') => { const el = root.querySelector('[data-bq-toast]'); if (!el) return; el.className = `bq-toast bq-t-${kind}`; el.innerHTML = `<i aria-hidden="true">${ICO[kind] || ICO.info}</i><span>${esc(t)}</span>`; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 2800); };
 
     function openGame(id, opts = {}) {
-      if (!G[id]) return;
+      if (!G[id]) { toast('Este jogo ainda não carregou nesta tela. Atualize a página para usar a versão mais nova.', 'err'); return; }
       clearTimers(); S = { id, st: G[id].init(opts), seq: 0, lock: S?.lock || false, opts }; panel = '';
       if (role === 'pro') send({ op: 'open', id, st: S.st, seq: 0, lock: S.lock, names });
       render();

@@ -140,7 +140,7 @@ app.get('/robots.txt', async (req, res, next) => {
   if (Tenancy.multi() && (Dir.isHost(req.hostname) || (await Sites.resolveHost(req.hostname).catch(() => undefined)) !== undefined)) return next(); // site da clínica e Bem-Estar Mental: robots próprio
   res.type('text/plain').send('User-agent: *\nDisallow: /\n');
 });
-app.get('/static/baralhos.js', (req, res) => import('./lib/decks.js').then((D) => { res.type('application/javascript').set('Cache-Control', 'public, max-age=3600').send(D.script()); }).catch(() => res.status(500).end())); // cartas dos baralhos (conteudo/baralhos)
+app.get('/static/baralhos.js', (req, res) => import('./lib/decks.js').then((D) => { res.type('application/javascript').set('Cache-Control', req.query.v === D.version() ? 'public, max-age=31536000, immutable' : 'no-cache').send(D.script()); }).catch(() => res.status(500).end())); // cartas dos baralhos (conteudo/baralhos)
 app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '7d', index: false }));
 
 // ---------- Mentez: qual clínica é esta requisição ----------
