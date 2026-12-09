@@ -252,6 +252,9 @@ export async function log({ patientId, apptId = null, userId, game, mode = 'onli
   if (!byId[game]) throw new Error('Jogo desconhecido.');
   const text = String(summary || '').replace(/\r/g, '').trim().slice(0, 4000);
   if (!text) throw new Error('Nada para registrar.');
+  // o mesmo registro de novo em poucos minutos (clique duplo, tela montada duas vezes) não vira uma segunda linha
+  const recent = await q('SELECT id, summary_enc FROM play_logs WHERE patient_id = ? AND user_id = ? AND game = ? AND created_at >= NOW() - INTERVAL 10 MINUTE ORDER BY id DESC LIMIT 5', [patientId, userId, game]).catch(() => []);
+  for (const x of recent) { try { if (decrypt(x.summary_enc) === text) return x.id; } catch { /* segue */ } }
   const r = await q('INSERT INTO play_logs (patient_id, appointment_id, user_id, game, mode, summary_enc) VALUES (?, ?, ?, ?, ?, ?)',
     [patientId, apptId || null, userId, game, mode === 'presencial' ? 'presencial' : 'online', encrypt(text)]);
   return r.insertId;

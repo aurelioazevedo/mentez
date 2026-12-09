@@ -119,23 +119,31 @@
     return `<svg class="bq-wheel" viewBox="0 0 220 220" style="transform:rotate(${rot}deg);${anim ? '' : 'transition:none'}" data-wheel>${segs}<circle cx="110" cy="110" r="14" fill="#fff" stroke="#e5e7eb"/></svg>`;
   };
   G.roleta = {
-    init: () => ({ rot: 0, res: null, hist: [] }),
+    init: () => ({ rot: 0, res: null, hist: [], rots: [] }),
     prepare: (st, a) => (a.t === 'spin' ? { t: 'spin', i: rnd(WHEEL.length), x: 3 + rnd(3) } : a),
     reduce(st, a, by) {
+      if (a.t === 'undo') { // terapeuta volta para a posição anterior (a rodada desfeita sai do registro)
+        if (!st.hist.length) return null;
+        const s = clone(st); s.rots = [...(st.rots || [])]; s.rot = s.rots.pop() ?? 0; s.hist.pop();
+        const last = s.hist.at(-1); s.res = last ? WHEEL.indexOf(last.k) : null; s.spinAt = (st.spinAt || 0) + 1; return s;
+      }
       if (a.t !== 'spin') return null;
       const s = clone(st); const sz = 360 / WHEEL.length; const target = (360 - (a.i * sz + sz / 2)) % 360;
+      s.rots = [...(st.rots || []), st.rot].slice(-50);
       s.rot = st.rot + a.x * 360 + ((target - (st.rot % 360)) + 360) % 360; s.res = a.i; s.hist.push({ k: WHEEL[a.i], by }); s.spinAt = (st.spinAt || 0) + 1;
       return s;
     },
-    view(st) {
+    view(st, ctx) {
       const r = st.res != null ? emo[WHEEL[st.res]] : null;
       return `<div class="bq-wheel-box"><span class="bq-pointer">▼</span>${wheelSvg(st.rot, false)}</div>
-        <p class="bq-row"><button type="button" class="bq-btn" data-a="${A({ t: 'spin' })}">Girar a roleta 🎡</button></p>
+        <p class="bq-row"><button type="button" class="bq-btn" data-wheel-spin data-a="${A({ t: 'spin' })}">Girar a roleta 🎡</button>${ctx?.auth && st.hist.length ? `<button type="button" class="bq-btn ghost bq-undo" data-a="${A({ t: 'undo' })}" title="Voltar para a posição anterior (só você vê este botão)">↶ Voltar</button>` : ''}</p>
         <p class="bq-res" data-res>${r ? `${face(WHEEL[st.res], 44)}<br><b>${r.l}</b><br><span>Conte uma vez em que você se sentiu ${r.l.toLowerCase()}. O que aconteceu? O que o seu corpo sentiu?</span>` : 'Gire e descubra a emoção!'}</p>`;
     },
-    patch(root, st, a) {
+    patch(root, st, a, ctx) {
       if (a.t !== 'spin') return false;
       const svg = root.querySelector('[data-wheel]'); const res = root.querySelector('[data-res]'); if (!svg) return false;
+      const spinBtn = root.querySelector('[data-wheel-spin]');
+      if (ctx?.auth && spinBtn && !root.querySelector('.bq-undo')) spinBtn.insertAdjacentHTML('afterend', `<button type="button" class="bq-btn ghost bq-undo" data-a="${A({ t: 'undo' })}" title="Voltar para a posição anterior (só você vê este botão)">↶ Voltar</button>`);
       svg.style.transition = ''; svg.style.transform = `rotate(${st.rot}deg)`;
       if (res) res.innerHTML = 'Girando…';
       const r = emo[WHEEL[st.res]]; const n = st.spinAt;
@@ -531,11 +539,16 @@
         return { cat: one, list: shuffle(sel.flatMap((ci) => cats[ci].cards.map((t) => ({ c: ci, t })))), pos: 0, cur: null, drawn: [] };
       },
       reduce(st, a) {
+        if (a.t === 'undo') { // terapeuta volta a carta anterior (ela volta para o monte)
+          if (!st.pos) return null;
+          const s = clone(st); s.pos--; s.drawn.pop(); s.cur = s.pos ? s.list[s.pos - 1] : null; return s;
+        }
         if (a.t !== 'draw' || st.pos >= st.list.length) return null;
         const s = clone(st); s.cur = s.list[s.pos]; s.pos++; s.drawn.push(s.cur); return s;
       },
-      view(st) {
+      view(st, ctx) {
         const left = st.list.length - st.pos; const c = st.cur;
+        const undo = ctx?.auth && st.pos ? `<button type="button" class="bq-btn ghost bq-undo" data-a="${A({ t: 'undo' })}" title="Voltar a carta anterior (só você vê este botão)">↶ Carta anterior</button>` : '';
         return `<div class="bq-dk-wrap"><div class="bq-dk" data-dk>
             <div class="bq-dk-col"><div class="bq-dk-pile${left ? '' : ' empty'}" data-dk-pile ${left ? `data-a="${A({ t: 'draw' })}" role="button" tabindex="0" aria-label="Virar a próxima carta"` : ''}>
               ${Array.from({ length: Math.min(4, left) }, (_, i) => `<div class="bq-dk-card bq-dk-back" style="--i:${Math.min(4, left) - 1 - i}">${back}</div>`).join('') || '<div class="bq-dk-slot">vazio</div>'}
@@ -545,11 +558,12 @@
               ${c ? `<div class="bq-dk-card bq-dk-front" style="--dc:${colOf(c)}">${front(c, st)}</div>` : '<div class="bq-dk-slot">Toque no monte para virar a primeira carta</div>'}
             </div><small class="bq-dk-lbl">${st.pos ? `Viradas · ${st.pos}` : '&nbsp;'}</small></div>
           </div></div>
-          <p class="bq-row">${left ? `<button type="button" class="bq-btn" data-a="${A({ t: 'draw' })}" data-dk-btn>${c ? 'Próxima carta' : 'Virar carta'}</button>` : '<b>Fim do baralho. Bom trabalho!</b>'}</p>
+          <p class="bq-row">${undo}${left ? `<button type="button" class="bq-btn" data-a="${A({ t: 'draw' })}" data-dk-btn>${c ? 'Próxima carta' : 'Virar carta'}</button>` : '<b>Fim do baralho. Bom trabalho!</b>'}</p>
           <p class="bq-muted">${st.cat === null ? 'Todas as categorias' : esc(cats[st.cat]?.name || '')} · use ⚙️ Opções para escolher a categoria</p>`;
       },
       // carta sai do monte, vira no ar e pousa no monte das viradas (nas duas telas)
       patch(root, st, a, ctx) {
+        if (a.t === 'undo') { const f = root.querySelector('[data-bq-fit]'); if (f?.__dkFly) f.__dkSt = st; return false; } // carta voando: termina no estado novo
         if (a.t !== 'draw' || !st.cur) return false;
         const fw = root.querySelector('[data-bq-fit]'); const box = root.querySelector('[data-dk]');
         const pile = box?.querySelector('[data-dk-pile]'); const up = box?.querySelector('[data-dk-up]');
@@ -582,6 +596,9 @@
   // Motor: catálogo, cabeçalho, sincronização e registro
   // ======================================================================
   function mount(root, cfg) {
+    // montar de novo na mesma área (ex.: trocar o paciente) desliga os ouvintes da montagem anterior:
+    // sem isso cada clique e cada “Salvar na sessão” valiam em dobro
+    root.__bqOff?.abort(); const off = new AbortController(); root.__bqOff = off; const L = { signal: off.signal };
     const role = cfg.role; const auth = role !== 'pac';
     const catalog = cfg.catalog || []; const meta = Object.fromEntries(catalog.map((g) => [g.id, g]));
     const names = { T: cfg.proName || 'Terapeuta', C: cfg.kid || 'Criança' };
@@ -589,6 +606,7 @@
     let S = null; let ages = 'todas'; let cond = ''; let showConds = false; let panel = ''; const timers = {};
     const later = (k, ms, a) => { clearTimeout(timers[k]); timers[k] = setTimeout(() => { delete timers[k]; act(a, true); }, ms); };
     const clearTimers = () => { for (const k of Object.keys(timers)) clearTimeout(timers[k]); };
+    off.signal.addEventListener('abort', clearTimers);
     const who = (p) => (p === 'C' ? `🧒 ${esc(names.C)}` : `🧑‍⚕️ ${esc(names.T)}`);
     const me = () => (role === 'pro' ? 'T' : role === 'pac' ? 'C' : (S?.st.turn || 'C'));
     const ctx = () => ({ role, auth, names, who, me: me(), later, flushMs: cfg.flushMs, act: (a) => act(a), locked: () => role === 'pac' && S?.lock });
@@ -632,7 +650,7 @@
     function onMsg(m) {
       if (!m || typeof m !== 'object') return;
       if (role === 'pro') {
-        if (m.op === 'act' && S) apply(m.a, 'C');
+        if (m.op === 'act' && S && m.a?.t !== 'undo') apply(m.a, 'C'); // “voltar” é só da terapeuta
         else if (m.op === 'hello' && S) send({ op: 'open', id: S.id, st: S.st, seq: S.seq, lock: S.lock, names });
         return;
       }
@@ -700,11 +718,11 @@
       return v;
     }
     if (vv) {
-      vv.addEventListener('resize', () => { kbd(); requestAnimationFrame(reveal); });
-      vv.addEventListener('scroll', kbd);
+      vv.addEventListener('resize', () => { kbd(); requestAnimationFrame(reveal); }, L);
+      vv.addEventListener('scroll', kbd, L);
     }
-    root.addEventListener('focusin', (e) => { if (typing(e.target)) { setTimeout(() => { kbd(); reveal(); }, 300); } });
-    root.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) kbd(); }, 250));
+    root.addEventListener('focusin', (e) => { if (typing(e.target)) { setTimeout(() => { kbd(); reveal(); }, 300); } }, L);
+    root.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) kbd(); }, 250), L);
     function panelHtml() {
       if (!S || role === 'pac') return '';
       const g = meta[S.id] || {};
@@ -762,7 +780,7 @@
     const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     const fullBtn = () => (canFull() ? `<button type="button" class="bq-hb" data-cmd="full" title="Tela cheia">${isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'}</button>` : '');
     const toggleFull = () => { const el = fsEl(); if (!el) return; if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {}); };
-    document.addEventListener('fullscreenchange', () => { root.querySelectorAll('[data-cmd="full"]').forEach((b) => { b.textContent = isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'; }); fit(); });
+    document.addEventListener('fullscreenchange', () => { root.querySelectorAll('[data-cmd="full"]').forEach((b) => { b.textContent = isFull() ? '🗗 Sair da tela cheia' : '⛶ Tela cheia'; }); fit(); }, L);
     function keepInputs() { const k = {}; root.querySelectorAll('[data-keep]').forEach((i) => { k[i.name] = { v: i.value, f: document.activeElement === i }; }); return k; }
     function restoreInputs(k) { root.querySelectorAll('[data-keep]').forEach((i) => { if (k[i.name]) { i.value = k[i.name].v; if (k[i.name].f) i.focus(); } }); }
     function render() {
@@ -807,8 +825,8 @@
       else if (f.matches('[data-optsf]')) openGame(S.id, Object.fromEntries(new FormData(f)));
       else if (f.matches('[data-logf]')) {
         const summary = String(new FormData(f).get('summary') || '').trim(); if (!summary) return;
-        const b = f.querySelector('button'); b.disabled = true;
-        try { const ok = await cfg.onLog?.(S.id, summary); if (ok) { panel = ''; render(); toast('Registrado na sessão', 'ok'); } else b.disabled = false; } catch (err) { toast(err.message || 'Não foi possível registrar.', 'err'); b.disabled = false; }
+        const b = f.querySelector('button'); if (f.__busy) return; f.__busy = true; b.disabled = true;
+        try { const ok = await cfg.onLog?.(S.id, summary); if (ok) { panel = ''; render(); toast('Registrado na sessão', 'ok'); } else b.disabled = false; } catch (err) { toast(err.message || 'Não foi possível registrar.', 'err'); b.disabled = false; } finally { f.__busy = false; }
       }
     });
     render();
