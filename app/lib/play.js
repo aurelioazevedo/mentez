@@ -18,7 +18,7 @@ export async function isOn() {
 }
 export async function setOn(on) { await setSetting('mod_brinquedoteca', on ? '1' : '0'); FEATURES.brinquedoteca = !!on; }
 
-export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', tabuleiro: 'Jogos em dupla', baralhos: 'Baralhos terapêuticos (adolescentes e adultos)' };
+export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', tabuleiro: 'Jogos em dupla', baralhos: 'Baralhos terapêuticos' };
 // ficha clínica de cada jogo (o funcionamento está em public/brinquedoteca.js, com o mesmo id)
 export const GAMES = [
   { id: 'termometro', emoji: '🌡️', title: 'Termômetro das Emoções', group: 'emocoes', ages: [4, 12], turn: false,
