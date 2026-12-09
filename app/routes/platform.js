@@ -24,6 +24,7 @@ const ROLE_L = Object.fromEntries(Object.entries(CLINIC_ROLES).map(([k, v]) => [
 import * as Referral from '../lib/referral.js';
 import * as AISlot from '../lib/aislot.js';
 import { mount as mountSignup } from './signup.js';
+import { mount as mountOnboarding } from './platform-onboarding.js';
 import { mount as mountPlatAds, oauthReturn as platAdsReturn, isPadsState } from './platads.js';
 import { mountAdmin as mountAffiliatesAdmin, mountPublic as mountAffiliatesPublic } from './affiliates.js';
 import { mount as mountTickets } from './platform-tickets.js';
@@ -155,7 +156,7 @@ const MENU = [
     ['/faturas', 'Assinaturas e faturas', 'faturas'],
   ]],
   ['ATENDIMENTO', [['/conversas', 'Conversas', 'conversas', 'conversas'], ['/chamados', 'Chamados', 'chamados', 'chamados']]],
-  ['MARKETING', [['/anuncios', 'Anúncios no Google', 'recursos']]],
+  ['MARKETING', [['/anuncios', 'Anúncios no Google', 'recursos'], ['/campanha', 'Campanha de boas-vindas', 'sino']]],
   ['BEM-ESTAR MENTAL', [
     ['/diretorio', 'Portal e perfis', 'site', null, [['/diretorio', 'Perfis de psicólogos'], ['/diretorio/convites', 'Convidar psicólogos'], ['/diretorio/receita', 'Base da Receita'], ['https://bemestarmental.com.br', 'Abrir o portal ↗']]],
     ['/diretorio/blog', 'Blog', 'cal', null, [['/diretorio/blog', 'Artigos'], ['/diretorio/publicidade', 'Publicidade'], ['/diretorio/blog/configuracoes', 'Configurações']]],
@@ -183,6 +184,7 @@ const RULES = [
   ['POST', /^\/clinicas\/\d+\/endereco$/, ['admin']],
   ['*', /^\/google(\/|$)/, ['admin']],
   ['*', /^\/anuncios(\/|$)/, ['admin']],
+  ['*', /^\/campanha(\/|$)/, ['admin']],
   ['POST', /^\/clinicas\/\d+\/assinatura$/, ['admin', 'financeiro']],
   ['POST', /^\/clinicas(\/|$)/, ['admin', 'suporte']],
   ['GET', /^\/clinicas\/nova$/, ['admin', 'suporte']],
@@ -931,6 +933,7 @@ handle.post('/indicacoes', need, async (req, res) => {
 });
 mountAffiliatesAdmin(handle, { layout, need, log });
 mountPlatAds(handle, { layout, need, log });
+mountOnboarding(handle, { layout, need, log });
 handle.post('/indicacoes/recalcular', need, async (req, res) => {
   try { await Billing.refreshAllReferrers(); res.flash('Descontos recalculados.'); } catch (e) { res.flash(e.message, 'err'); }
   res.redirect('/indicacoes');

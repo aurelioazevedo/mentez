@@ -4247,3 +4247,13 @@ img.mz2-avxl{display:block}
 .bq-dk-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .bq-dk-flip { transform: rotateY(180deg); }
 @media (max-width: 560px) { .bq-dk { --cw: min(60cqw, calc((100dvh - 300px) * .74)); gap: 12px; } .bq-dk-front { padding: 12px 12px 8px; border-top-width: 10px; } }
+/* Painel → Campanha de boas-vindas */
+.onb-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) { .onb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.onb-steps { display: grid; gap: 10px; margin-bottom: 18px; }
+.onb-step { padding: 0; } .onb-step > summary { cursor: pointer; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.onb-step > summary span:first-of-type { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.onb-step[open] > summary { border-bottom: 1px solid var(--line, #E9EEF7); } .onb-step > .form-grid { padding: 16px 18px; }
+.onb-step textarea, #indique textarea { font-family: inherit; line-height: 1.5; }
+.onb-pre { white-space: pre-wrap; background: var(--bg-soft, #F5F7FC); border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 13.5px; margin: 0; }
+.onb-vars { columns: 2 260px; margin: 8px 0 0; padding-left: 18px; } .onb-vars code { font-size: 12.5px; }

@@ -85,19 +85,20 @@ export async function saveMail(b, cur) {
   return { ok: true };
 }
 const escHtml = (s) => String(s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
-function mailHtml(body, button) {
-  const paras = escHtml(body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#04857E">$1</a>').split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${p.replace(/\n/g, '<br>')}</p>`).join('');
+export function mailHtml(body, button, { unsubUrl = '' } = {}) {
+  const paras = escHtml(body).replace(/(https?:\/\/[^\s<]+?)(?=(?:&quot;|[.,;:!?)\]])*(?:\s|<|$))/g, '<a href="$1" style="color:#04857E">$1</a>').split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${p.replace(/\n/g, '<br>')}</p>`).join('');
   const btn = button ? `<p style="margin:22px 0 8px"><a href="${escHtml(button.url)}" style="display:inline-block;background:#07C6BC;color:#071936;text-decoration:none;padding:13px 24px;border-radius:12px;font-weight:700">${escHtml(button.label)}</a></p>` : '';
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#F5F7FC;padding:24px 12px;font-family:Helvetica,Arial,sans-serif;color:#0D2246">
 <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #D9E0EC">
 <div style="background:#071936;padding:18px 24px;color:#F5F7FC;font-weight:800;font-size:20px;letter-spacing:-.02em">mentez</div>
 <div style="padding:24px;font-size:15.5px;line-height:1.6">${paras}${btn}</div>
-<div style="padding:14px 24px;border-top:1px solid #E9EEF7;font-size:12px;color:#4F5E74">Mentez · Inteligência para cuidar de quem cuida · mentez.com.br</div></div></body></html>`;
+<div style="padding:14px 24px;border-top:1px solid #E9EEF7;font-size:12px;color:#4F5E74">Mentez · Inteligência para cuidar de quem cuida · mentez.com.br${unsubUrl ? `<br><a href="${escHtml(unsubUrl)}" style="color:#4F5E74">Não quero mais receber estas dicas</a>` : ''}</div></div></body></html>`;
 }
-export async function mailSend(to, subject, body, button = null) {
+export async function mailSend(to, subject, body, button = null, { unsubUrl = '' } = {}) {
   const c = await mailConfig();
   if (!mailReady(c)) throw new Error('O e-mail da Mentez não está configurado (Painel → Comunicação).');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(to || ''))) throw new Error('E-mail do destinatário inválido.');
   const tr = nodemailer.createTransport({ host: c.host, port: Number(c.port), secure: c.secure === 'ssl', requireTLS: c.secure === 'starttls', auth: c.user ? { user: c.user, pass: c.pass } : undefined, connectionTimeout: 15e3, greetingTimeout: 15e3, socketTimeout: 30e3 });
-  return tr.sendMail({ from: { name: c.fromName, address: c.fromEmail }, to, subject, text: `${body}${button ? `\n\n${button.label}: ${button.url}` : ''}`, html: mailHtml(body, button) });
+  return tr.sendMail({ from: { name: c.fromName, address: c.fromEmail }, to, subject, text: `${body}${button ? `\n\n${button.label}: ${button.url}` : ''}${unsubUrl ? `\n\n—\nNão quero mais receber estas dicas: ${unsubUrl}` : ''}`, html: mailHtml(body, button, { unsubUrl }),
+    ...(unsubUrl ? { list: { unsubscribe: { url: unsubUrl, comment: 'Não receber mais' } }, headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}) });
 }

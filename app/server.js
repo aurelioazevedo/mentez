@@ -422,6 +422,7 @@ async function boot() {
     await Sites.migratePlatform();
     await Dir.migrate();
     await (await import('./lib/platads.js')).migrate(); // anúncios da Mentez: origem dos cadastros e fila de conversões
+    await (await import('./lib/onboarding.js')).migrate(); // campanha de boas-vindas (e-mails do teste e convite de indicação)
     await BemBlog.migrate();
     await BemAudio.migrate();
     await Tenancy.forEachTenant(() => migrate(), 'migração'); // cada clínica no seu banco, sempre no esquema atual
@@ -471,6 +472,7 @@ boot()
     every(Number(process.env.GATEWAY_TICK_MS) || 10 * 60e3, () => Gateway.tick(), 'cobrança online');
     if (Tenancy.multi()) every(3600e3, () => Tickets.tick(), 'chamados', 120e3);
     if (Tenancy.multi()) every(60e3, () => import('./lib/beminvite.js').then((I) => I.tick()), 'convites bem-estar', 90e3);
+    if (Tenancy.multi()) { const ot = () => import('./lib/onboarding.js').then((O) => O.tick()).catch((e) => console.error('campanha de boas-vindas:', e.message)); setTimeout(ot, 3 * 60e3).unref(); setInterval(ot, Number(process.env.ONBOARDING_TICK_MS) || 3600e3).unref(); }
     if (Tenancy.multi()) setInterval(() => Billing.tick().catch((e) => console.error('cobrança Mentez:', e.message)), Number(process.env.MENTEZ_BILLING_TICK_MS) || 3600e3).unref(); // conferência das mensalidades
   })));
 process.on('unhandledRejection', (e) => { console.error('unhandledRejection', e); Monitor.recordError(e, 'processo'); });
