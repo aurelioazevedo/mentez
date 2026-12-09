@@ -74,7 +74,7 @@ async function deliver(row, reminder = false) {
   const text = reminder ? `Olá, ${first(row.name)}! Passando para lembrar do seu perfil grátis no Bem-Estar Mental: ele já está pré-preenchido e leva 2 minutos para revisar e publicar.` : base;
   const out = `${text}\n\nSe não quiser receber mensagens do Bem-Estar Mental, é só responder SAIR ou usar o link do convite.`;
   let sent = 0;
-  if ((row.channel === 'email' || row.channel === 'ambos') && row.email) { await PlatComm.mailSend(row.email, reminder ? 'Seu perfil no Bem-Estar Mental está esperando' : 'Convite: seu perfil grátis no Bem-Estar Mental', out, { label: 'Ver meu perfil pré-preenchido', url: link }); sent++; }
+  if ((row.channel === 'email' || row.channel === 'ambos') && row.email) { await PlatComm.mailSend(row.email, reminder ? 'Seu perfil no Bem-Estar Mental está esperando' : 'Convite: seu perfil grátis no Bem-Estar Mental', out, { label: 'Ver meu perfil pré-preenchido', url: link }, { kind: 'campanhas' }); sent++; }
   if ((row.channel === 'whatsapp' || row.channel === 'ambos') && row.phone) { await PlatComm.waSend(row.phone, `${text}\n\n${link}\n\nPara não receber mais, responda SAIR.`, { kind: 'bem' }); sent++; }
   if (!sent) throw new Error('sem canal');
 }

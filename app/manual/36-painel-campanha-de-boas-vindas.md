@@ -12,7 +12,7 @@ palavras: painel, marketing, campanha, e-mail, boas-vindas, onboarding, teste gr
 
 ## Onde fica
 Painel da Mentez → **Marketing → Campanha de boas-vindas** (`/campanha`). Só o papel **Administrador** da equipe Mentez acessa.
-Os e-mails saem pelo e-mail da Mentez configurado em **Integrações → WhatsApp e e-mail**. Sem essa configuração, nada é enviado e a página mostra um aviso.
+Os e-mails saem pelo e-mail da Mentez configurado em **Integrações → WhatsApp e e-mail**, com o remetente de **Campanhas** (por exemplo, `ola@mentez.com.br`). Sem essa configuração, nada é enviado e a página mostra um aviso.
 
 ## O que a campanha envia
 - **Sequência do teste grátis**: e-mails com o visual da Mentez nos dias 0, 1, 3, 5, 7, 10, 12 e 14 contados do cadastro da clínica. Mostram como usar a agenda, os pacientes, o prontuário, os lembretes no WhatsApp, o financeiro, a teleconsulta e os jogos, sempre com os canais de ajuda.

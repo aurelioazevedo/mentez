@@ -66,7 +66,7 @@ export async function monthlyTick() {
       if (!s.views) continue;
       const first = String(p.name).split(' ')[0];
       const text = `Olá, ${first}! Seu perfil no Bem-Estar Mental no último mês:\n\n• ${s.views} visita${s.views === 1 ? '' : 's'}\n• ${s.contacts} pessoa${s.contacts === 1 ? '' : 's'} tentaram falar ou agendar com você\n\nCom a Mentez, quem visita o seu perfil vê seus horários livres e agenda sozinho, o Zelo responde no WhatsApp 24 horas e você ganha destaque Bronze no portal. Teste grátis por 14 dias, com a sua conta já preenchida a partir do perfil.`;
-      try { await PlatComm.mailSend(p.email, `Seu perfil teve ${s.views} visitas no último mês`, text, { label: 'Ativar a Mentez grátis', url: signupUrl(p.id) }); sent++; } catch (e) { console.error('bem: relatório', e.message); }
+      try { await PlatComm.mailSend(p.email, `Seu perfil teve ${s.views} visitas no último mês`, text, { label: 'Ativar a Mentez grátis', url: signupUrl(p.id) }, { kind: 'campanhas' }); sent++; } catch (e) { console.error('bem: relatório', e.message); }
       await new Promise((ok) => setTimeout(ok, 400));
     }
     console.log(`bem: relatório mensal enviado para ${sent} perfis`);

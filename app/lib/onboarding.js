@@ -237,7 +237,7 @@ export async function recipients(t, to) {
 }
 async function deliver(t, stepKey, mail, email, { test = false } = {}) {
   try {
-    await PC.mailSend(email, mail.subject, mail.body, mail.button, { unsubUrl: unsubUrl(email) });
+    await PC.mailSend(email, mail.subject, mail.body, mail.button, { unsubUrl: unsubUrl(email), kind: 'campanhas' });
     if (!test) await T.pq("INSERT INTO onboarding_sends (tenant_id, step, email, status) VALUES (?,?,?, 'enviado') ON DUPLICATE KEY UPDATE status = 'enviado', error = NULL, sent_at = NOW()", [t.id, stepKey, email]);
     return true;
   } catch (e) {

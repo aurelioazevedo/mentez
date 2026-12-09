@@ -960,17 +960,26 @@ handle.get('/comunicacao', need, async (req, res) => {
           ${wa.state === 'open' ? html`<form method="post" action="/comunicacao/whatsapp/teste" class="actions"><input name="phone" placeholder="Celular com DDD" maxlength="40" inputmode="tel" required><button class="btn ghost">Enviar mensagem de teste</button></form>` : ''}`}
     </section>
     <form method="post" action="/comunicacao/email" class="card form-grid"><h2 class="span2">E-mail da Mentez (SMTP)</h2>
-      <label class="fld"><span>Servidor SMTP</span><input name="host" value="${m.host}" maxlength="190" placeholder="smtp.hostinger.com"></label>
+      <label class="fld span2"><span>Provedor</span><select name="provider">${Object.entries(PlatComm.PROVIDERS).map(([k, p]) => html`<option value="${k}" ${sel(m.provider, k)}>${p.label}</option>`)}</select>
+        <small class="muted">Brevo e Hostinger: servidor, porta e segurança são preenchidos sozinhos ao salvar. Em “Outro”, preencha abaixo.</small></label>
+      <label class="fld"><span>Servidor SMTP</span><input name="host" value="${m.host}" maxlength="190" placeholder="smtp-relay.brevo.com"></label>
       <label class="fld"><span>Porta</span><input type="number" name="port" value="${m.port}" min="1" max="65535"></label>
       <label class="fld"><span>Segurança</span><select name="secure">${Object.entries(PlatComm.SECURE).map(([k, l]) => html`<option value="${k}" ${sel(m.secure, k)}>${l}</option>`)}</select></label>
-      <label class="fld"><span>Usuário</span><input name="user" value="${m.user}" maxlength="190" autocomplete="off" placeholder="contato@mentez.com.br"></label>
-      <label class="fld"><span>Senha ${m.pass ? html`<small class="muted">(cadastrada — preencha só para trocar)</small>` : ''}</span><input type="password" name="pass" autocomplete="new-password" maxlength="200"></label>
-      <label class="fld"><span>Nome do remetente</span><input name="fromName" value="${m.fromName}" maxlength="80"></label>
-      <label class="fld"><span>E-mail do remetente</span><input type="email" name="fromEmail" value="${m.fromEmail}" maxlength="190" placeholder="contato@mentez.com.br"></label>
+      <label class="fld"><span>Usuário (login SMTP)</span><input name="user" value="${m.user}" maxlength="190" autocomplete="off" placeholder="na Brevo: o login SMTP, ex. 8a1b2c001@smtp-brevo.com"></label>
+      <label class="fld span2"><span>Senha ${m.pass ? html`<small class="muted">(cadastrada — preencha só para trocar)</small>` : html`<small class="muted">(na Brevo: a chave SMTP)</small>`}</span><input type="password" name="pass" autocomplete="new-password" maxlength="200"></label>
       ${m.pass ? html`<label class="check span2"><input type="checkbox" name="pass_clear" value="1"> Apagar a senha</label>` : ''}
-      <p class="span2 muted small">Na Hostinger: E-mails → contato@mentez.com.br → Configurações de conexão (SMTP smtp.hostinger.com, porta 465, SSL).</p>
+      <h3 class="span2" style="margin:10px 0 0">${PlatComm.KINDS.sistema}</h3>
+      <label class="fld"><span>Nome do remetente</span><input name="fromName" value="${m.senders.sistema.name}" maxlength="80"></label>
+      <label class="fld"><span>E-mail do remetente</span><input type="email" name="fromEmail" value="${m.senders.sistema.email}" maxlength="190" placeholder="suporte@mentez.com.br"></label>
+      <label class="fld span2"><span>Responder para (opcional)</span><input type="email" name="replyTo" value="${m.senders.sistema.replyTo}" maxlength="190" placeholder="quando a resposta deve ir para outra caixa"></label>
+      <h3 class="span2" style="margin:10px 0 0">${PlatComm.KINDS.campanhas}</h3>
+      <label class="fld"><span>Nome do remetente</span><input name="c_name" value="${m.senders.campanhas.name}" maxlength="80"></label>
+      <label class="fld"><span>E-mail do remetente</span><input type="email" name="c_email" value="${m.senders.campanhas.email}" maxlength="190" placeholder="ola@mentez.com.br"></label>
+      <label class="fld span2"><span>Responder para (opcional)</span><input type="email" name="c_replyTo" value="${m.senders.campanhas.replyTo}" maxlength="190"></label>
+      <p class="span2 muted small">Sem e-mail próprio, as campanhas saem pelo remetente do sistema. Os dois endereços precisam ser do domínio autenticado no provedor (na Brevo: Remetentes, domínios e IPs dedicados → Domínios → mentez.com.br).</p>
       <div class="span2 actions"><button class="btn">Salvar</button></div></form>
-    ${PlatComm.mailReady(m) ? html`<form method="post" action="/comunicacao/email/teste" class="card actions"><input type="email" name="to" placeholder="E-mail para o teste" required maxlength="190"><button class="btn ghost">Enviar e-mail de teste</button></form>` : ''}`));
+    ${PlatComm.mailReady(m) ? html`<form method="post" action="/comunicacao/email/teste" class="card actions"><input type="email" name="to" placeholder="E-mail para o teste" required maxlength="190">
+      <select name="kind">${Object.entries(PlatComm.KINDS).map(([k, l]) => html`<option value="${k}">Remetente: ${l.split(' (')[0]}</option>`)}</select><button class="btn ghost">Enviar e-mail de teste</button></form>` : ''}`));
 });
 handle.post('/comunicacao/whatsapp/criar', need, async (req, res) => {
   try { await PlatComm.waCreate(); await log(req, 'plataforma-whatsapp-criar'); res.redirect('/comunicacao/whatsapp/qr'); } catch (e) { res.flash(`WhatsApp: ${e.message}`, 'err').redirect('/comunicacao'); }
@@ -992,7 +1001,7 @@ handle.post('/comunicacao/email', need, async (req, res) => {
   await log(req, 'plataforma-email-config'); res.flash('E-mail da Mentez salvo.').redirect('/comunicacao');
 });
 handle.post('/comunicacao/email/teste', need, async (req, res) => {
-  try { await PlatComm.mailSend(str(req.body.to, 190), 'Teste do e-mail da Mentez', 'Se você recebeu esta mensagem, o envio de e-mails da Mentez está funcionando.'); res.flash('E-mail de teste enviado.'); } catch (e) { res.flash(`E-mail: ${e.message}`, 'err'); }
+  try { const kind = PlatComm.KINDS[req.body.kind] ? req.body.kind : 'sistema'; await PlatComm.mailSend(str(req.body.to, 190), 'Teste do e-mail da Mentez', `Se você recebeu esta mensagem, o envio de e-mails da Mentez está funcionando.\n\nRemetente testado: ${PlatComm.KINDS[kind]}.`, null, { kind }); res.flash('E-mail de teste enviado.'); } catch (e) { res.flash(`E-mail: ${e.message}`, 'err'); }
   res.redirect('/comunicacao');
 });
 // ---------- planos ----------
