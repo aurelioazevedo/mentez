@@ -4257,3 +4257,7 @@ img.mz2-avxl{display:block}
 .onb-step textarea, #indique textarea { font-family: inherit; line-height: 1.5; }
 .onb-pre { white-space: pre-wrap; background: var(--bg-soft, #F5F7FC); border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 13.5px; margin: 0; }
 .onb-vars { columns: 2 260px; margin: 8px 0 0; padding-left: 18px; } .onb-vars code { font-size: 12.5px; }
+/* janela de arquivo (PDF) no aplicativo instalado */
+.file-box h2 { overflow-wrap: anywhere; font-size: 18px; }
+.file-acts { display: grid; gap: 8px; }
+.file-acts .btn { justify-content: center; text-align: center; }

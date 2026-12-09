@@ -4,7 +4,7 @@ resumo: Como se localizar no sistema: menu lateral, busca, notificações, modo 
 icone: home
 ordem: 1
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-09
 palavras: menu, painel, dashboard, busca, notificação, sino, modo escuro, instalar aplicativo, celular, seu dia, resumo
 ---
 # Início, menu e navegação
@@ -41,3 +41,11 @@ Fora do sistema vão só números e o link: nenhum nome de paciente.
 - Android (Chrome): botão **Instalar aplicativo** no topo, ou menu ⋮ → **Instalar app**.
 - iPhone (Safari): **Compartilhar** → **Adicionar à Tela de Início**.
 - Depois ative as notificações em [Minha conta](/conta).
+
+## PDF e anexos no aplicativo instalado
+No aplicativo instalado não há a barra do navegador. Por isso, ao tocar num PDF ou anexo (documentos, recibos, folhas de exercício, anexos do financeiro e dos chamados), abre uma janela com:
+- **⬇ Baixar**: salva o arquivo em Downloads (Android e computador).
+- **Compartilhar / Salvar em Arquivos**: abre o compartilhamento do celular, de onde dá para salvar em Arquivos, enviar pelo WhatsApp ou por e-mail. No iPhone, use esta opção para guardar o PDF.
+- **Abrir**: mostra o arquivo no leitor do aparelho.
+
+As telas com **Imprimir / salvar em PDF** usam a impressão do aparelho. Para gerar o arquivo, escolha **Salvar como PDF** como impressora.

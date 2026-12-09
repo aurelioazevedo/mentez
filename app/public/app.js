@@ -2609,3 +2609,60 @@ document.querySelectorAll('[data-pads-upload]').forEach((inp) => {
     }
   });
 });
+
+// ---------- Arquivos (PDF e anexos) no aplicativo instalado ----------
+// No app instalado (tela cheia, sem barra do navegador) um PDF aberto pelo link aparece sem botão de baixar —
+// no Android a janela fica em branco. Aqui o arquivo é baixado pelo próprio sistema e aparece uma janela com
+// Baixar, Compartilhar / Salvar em Arquivos (celular) e Abrir.
+(() => {
+  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.navigator.standalone === true;
+  const FILE_RE = /(\.pdf$|\/pdf$|\/arquivos\/[^/]+$|\/anexos?\/[^/]+$|\/folhas\/[^/]+$)/i;
+  const isFileLink = (a) => {
+    if (!a || a.hasAttribute('data-no-file')) return false;
+    let u; try { u = new URL(a.href, location.href); } catch { return false; }
+    if (u.origin !== location.origin) return false;
+    return a.hasAttribute('download') || a.hasAttribute('data-file') || FILE_RE.test(u.pathname);
+  };
+  const nameOf = (res, url) => {
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd);
+    if (m) { try { return decodeURIComponent(m[1]); } catch { return m[1]; } }
+    const last = new URL(url, location.href).pathname.split('/').pop() || 'arquivo';
+    return /\.[a-z0-9]{2,4}$/i.test(last) ? last : `${last}.pdf`;
+  };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  async function openFile(href) {
+    document.documentElement.dataset.uiBusy = 'modal';
+    const dlg = document.createElement('div'); dlg.className = 'app-modal'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+    dlg.innerHTML = '<div class="app-modal-box cf-box file-box"><h2>📄 Preparando o arquivo…</h2><p class="cf-msg muted">Só um instante.</p></div>';
+    document.body.appendChild(dlg);
+    let url = '';
+    const close = () => { dlg.remove(); delete document.documentElement.dataset.uiBusy; if (url) setTimeout(() => URL.revokeObjectURL(url), 60e3); };
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-file-close]')) close(); });
+    try {
+      const res = await fetch(href, { credentials: 'same-origin' });
+      const type = (res.headers.get('Content-Type') || '').split(';')[0];
+      if (!res.ok || type === 'text/html') { close(); location.href = href; return; } // página comum ou erro: abre como sempre
+      const name = nameOf(res, href); const blob = await res.blob();
+      const file = new File([blob], name, { type: type || blob.type || 'application/pdf' });
+      url = URL.createObjectURL(file);
+      const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      const kb = blob.size > 1048576 ? `${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(blob.size / 1024))} KB`;
+      dlg.querySelector('.file-box').innerHTML = `<h2>📄 ${esc(name)}</h2><p class="cf-msg muted">${kb}</p>
+        <div class="file-acts"><a class="btn" href="${url}" download="${esc(name)}" data-file-dl>⬇ Baixar</a>
+        ${canShare ? '<button type="button" class="btn ghost" data-file-share>Compartilhar / Salvar em Arquivos</button>' : ''}
+        <a class="btn ghost" href="${url}" target="_blank" rel="noopener" data-file-open>Abrir</a>
+        <button type="button" class="btn ghost" data-file-close>Fechar</button></div>`;
+      dlg.querySelector('[data-file-dl]').addEventListener('click', (e) => { // link solto na página: alguns navegadores ignoram o nome dentro da janela
+        e.preventDefault(); const t = document.createElement('a'); t.href = url; t.download = name; t.rel = 'noopener'; t.style.display = 'none'; document.body.appendChild(t); t.click(); setTimeout(() => t.remove(), 1000);
+      });
+      dlg.querySelector('[data-file-share]')?.addEventListener('click', () => navigator.share({ files: [file], title: name }).catch(() => {}));
+      dlg.querySelector('[data-file-dl]').focus();
+    } catch { close(); location.href = href; }
+  }
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || !standalone()) return;
+    const a = e.target.closest('a[href]'); if (!isFileLink(a) || a.closest('.file-box')) return;
+    e.preventDefault(); openFile(a.href);
+  });
+})();
