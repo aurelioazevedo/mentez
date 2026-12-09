@@ -18,6 +18,9 @@ import * as RL from '../lib/ratelimit.js';
 import * as Billing from '../lib/billing.js';
 import * as HelpBot from '../lib/helpbot.js';
 import * as PlatComm from '../lib/platcomm.js';
+import * as PwReset from '../lib/pwreset.js';
+import { ROLES as CLINIC_ROLES } from '../lib/perm.js';
+const ROLE_L = Object.fromEntries(Object.entries(CLINIC_ROLES).map(([k, v]) => [k, v.label]));
 import * as Referral from '../lib/referral.js';
 import * as AISlot from '../lib/aislot.js';
 import { mount as mountSignup } from './signup.js';
@@ -604,11 +607,15 @@ handle.get('/clinicas/:id', need, async (req, res, next) => {
   const hasUsers = u ? u.users > 0 : true;
   const hist = await T.pq('SELECT * FROM platform_audit WHERE tenant_id = ? ORDER BY id DESC LIMIT 15', [t.id]);
   const invite = str(req.query.convite, 300);
+  const pwlink = str(req.query.senha, 400);
+  const cusers = hasUsers ? await T.run(t, () => q('SELECT id, name, email, role, active, totp_enabled, last_login_at FROM users ORDER BY active DESC, name')).catch(() => []) : [];
+  const mailOn = PlatComm.mailReady(await PlatComm.mailConfig().catch(() => ({})));
   send(res, layout(req, t.name, html`<header class="ph"><div><p class="eyebrow">Clínica · <span class="badge b-${STATUS[t.status][0]}">${STATUS[t.status][1]}</span></p><h1>${t.name}</h1>
       <p class="muted"><a href="${t.env.PUBLIC_URL}" target="_blank" rel="noopener">${t.env.PUBLIC_URL}</a> · plano ${t.plan} · criada em ${brDate(row.created_at)}</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/clinicas">Voltar</a></div></header>
     ${await clinicTabs(t.id, '')}${await pinnedBox(t.id)}
     <section class="kpis small"><div class="kpi"><span>Usuários ativos</span><b>${u?.users ?? '—'}</b></div><div class="kpi"><span>Pacientes ativos</span><b>${u?.patients ?? '—'}</b></div><div class="kpi"><span>Sessões (30 dias)</span><b>${u?.sessions30 ?? '—'}</b></div><div class="kpi"><span>Último acesso</span><b>${u?.lastLogin ? brDateTime(u.lastLogin) : '—'}</b></div></section>
+    ${pwlink ? html`<div class="flash ok">Link para criar senha nova (uso único — envie à pessoa por um canal privado): <input readonly value="${pwlink}" id="pwl" class="mono"> <button type="button" class="chip" data-copy="#pwl">Copiar</button></div>` : ''}
     ${invite ? html`<div class="flash ok">Convite de primeiro acesso (uso único — envie ao responsável por um canal privado): <input readonly value="${invite}" id="inv" class="mono"> <button type="button" class="chip" data-copy="#inv">Copiar</button></div>` : ''}
     <div class="grid2">
       <section class="card"><h2>Primeiro acesso</h2>
@@ -622,6 +629,15 @@ handle.get('/clinicas/:id', need, async (req, res, next) => {
         </form>
       </section>
     </div>
+    ${cusers.length ? html`<section class="card" id="usuarios"><h2>Usuários da clínica</h2>
+      <p class="muted small">Para quem esqueceu a senha: gere um link de uso único (vale 24 horas). A pessoa cria a senha nova pelo link — a senha não passa pela Mentez — e as sessões abertas dela são encerradas. A senha atual continua valendo até o link ser usado.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Último acesso</th><th></th></tr></thead><tbody>
+        ${cusers.map((cu) => html`<tr${cu.active ? '' : raw(' class="muted"')}><td>${cu.name}${cu.active ? '' : ' (desativado)'}</td><td>${cu.email}</td><td>${ROLE_L[cu.role] || cu.role}${cu.totp_enabled ? html` <span class="badge" title="Verificação em duas etapas ligada">2 etapas</span>` : ''}</td><td>${cu.last_login_at ? brDate(cu.last_login_at) : '—'}</td>
+          <td>${cu.active ? html`<form method="post" action="/clinicas/${t.id}/usuarios/${cu.id}/senha" class="actions" data-confirm="Gerar um link para ${cu.name} criar uma senha nova?">
+            ${cu.totp_enabled ? html`<label class="small"><input type="checkbox" name="reset2fa" value="1"> desligar 2 etapas</label>` : ''}
+            <button class="chip" name="via" value="link">Gerar link</button>${mailOn ? html`<button class="chip" name="via" value="email">Enviar por e-mail</button>` : ''}</form>` : ''}</td></tr>`)}
+      </tbody></table></div>
+    </section>` : ''}
     <section class="card"><h2>Assinatura</h2>
       ${(() => { const a = Billing.accessOf(t); return html`<p><b>${{ cortesia: 'Cortesia (sem cobrança)', teste: `Teste grátis · ${a.daysLeft} dia(s) restantes (até ${brDate(a.ends)})`, ativa: 'Em dia', atrasada: `Em aberto há ${a.late} dia(s)`, bloqueada: `Acesso suspenso (${a.reason})` }[a.state]}</b> · plano ${t.plan}${row.paid_until ? ` · pago até ${brDate(row.paid_until)}` : ''}${row.asaas_subscription ? ` · assinatura Asaas ${row.asaas_subscription}` : ''}${row.mp_preapproval ? ` · assinatura Mercado Pago ${row.mp_preapproval}` : ''}${row.extra_pros ? ` · ${row.extra_pros} profissional(is) extra` : ''}</p>`; })()}
       ${await refInfo(row)}
@@ -671,6 +687,23 @@ handle.post('/clinicas/:id/convite', need, async (req, res, next) => {
   await T.setSecretEnv(t.id, 'SETUP_TOKEN', code);
   await log(req, 'clinica-convite', t.id);
   res.redirect(`/clinicas/${t.id}?convite=${encodeURIComponent(`${t.env.PUBLIC_URL}/setup?codigo=${code}`)}`);
+});
+// Link para um usuário da clínica criar senha nova (esqueceu a senha; único admin sem acesso)
+handle.post('/clinicas/:id/usuarios/:uid/senha', need, async (req, res, next) => {
+  const t = await tenantOf(req); if (!t) return next();
+  const uid = Number.parseInt(req.params.uid, 10);
+  const u = await T.run(t, () => one('SELECT id, name, email, active FROM users WHERE id = ?', [uid])).catch(() => null);
+  if (!u || !u.active) return res.flash('Usuário não encontrado ou desativado.', 'err').redirect(`/clinicas/${t.id}#usuarios`);
+  const reset2fa = !!req.body.reset2fa;
+  const { url } = await T.run(t, () => PwReset.create(u.id, { origin: 'painel', reset2fa, base: t.env.PUBLIC_URL }));
+  await log(req, 'clinica-senha-link', t.id, `${u.email}${reset2fa ? ' (desliga 2 etapas)' : ''}${req.body.via === 'email' ? ' — enviado por e-mail' : ''}`);
+  if (req.body.via === 'email') {
+    try {
+      await PlatComm.mailSend(u.email, 'Criar uma senha nova — Mentez', `Olá, ${String(u.name || '').split(' ')[0]}!\n\nA equipe da Mentez gerou, a pedido, um link para você criar uma senha nova no sistema de ${t.name}. O link vale por 24 horas e só pode ser usado uma vez.${reset2fa ? '\n\nA verificação em duas etapas será desligada; você pode ligar de novo em Minha conta.' : ''}\n\nSe você não pediu, avise o suporte da Mentez: a sua senha atual continua valendo.`, { label: 'Criar senha nova', url });
+      return res.flash(`Link enviado para ${u.email} (vale 24 horas).`).redirect(`/clinicas/${t.id}#usuarios`);
+    } catch (e) { return res.flash(`E-mail não enviado: ${e.message} Copie o link abaixo e envie por outro canal.`, 'warn').redirect(`/clinicas/${t.id}?senha=${encodeURIComponent(url)}#usuarios`); }
+  }
+  res.redirect(`/clinicas/${t.id}?senha=${encodeURIComponent(url)}#usuarios`);
 });
 handle.post('/clinicas/:id/situacao', need, async (req, res, next) => {
   const t = await tenantOf(req); if (!t) return next();

@@ -4,8 +4,8 @@ resumo: Convidar a equipe, perfis de acesso e o que cada um vê.
 icone: user-cog
 ordem: 21
 publico: equipe
-atualizado: 2026-12-08
-palavras: tratamento, Dra., Dr., Sra., Sr., Srta., sem tratamento, CRP, usuário, equipe, convidar, perfil de acesso, permissão, administrador, psicólogo, secretária, recepção, financeiro, desativar, redefinir senha, valor social, vagas, faixa etária, crianças, adolescentes, adultos, pessoa idosa, idosos, somente mulheres, somente homens, público atendido, on-line, presencial, modalidade
+atualizado: 2026-12-09
+palavras: esqueci minha senha, esqueci a senha, recuperar senha, link para nova senha, tratamento, Dra., Dr., Sra., Sr., Srta., sem tratamento, CRP, usuário, equipe, convidar, perfil de acesso, permissão, administrador, psicólogo, secretária, recepção, financeiro, desativar, redefinir senha, valor social, vagas, faixa etária, crianças, adolescentes, adultos, pessoa idosa, idosos, somente mulheres, somente homens, público atendido, on-line, presencial, modalidade
 ---
 # Usuários e permissões
 
@@ -41,6 +41,8 @@ Para trazer a equipe de outro sistema, use **Configurações → Importar dados*
 O prontuário de cada evolução é sempre visível só para quem escreveu.
 
 ## Senha e segurança
-- Esqueceu a senha: o administrador redefine em Usuários → pessoa → **Segurança**.
+- Esqueceu a senha: na tela de login, clique em **Esqueci minha senha** e digite o e-mail de acesso. Chega um link por e-mail para criar a senha nova (vale 1 hora e só pode ser usado uma vez). Ao salvar, as sessões abertas em outros aparelhos são encerradas.
+- O administrador também pode redefinir em Usuários → pessoa → **Segurança** (gera uma senha provisória, trocada no próximo acesso).
+- Se quem esqueceu é o único administrador, fale com o suporte da Mentez: a equipe gera um link para você criar a senha nova (vale 24 horas). A Mentez não vê a sua senha.
 - Cada um troca a própria senha e liga o **login em duas etapas** em [Minha conta](/conta).
 - Desative quem saiu da equipe (o histórico é mantido).
