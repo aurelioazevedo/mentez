@@ -187,7 +187,9 @@ function sigEntries(buf) {
     if (br[1] <= 0 || br[2] <= br[1] || br[2] + br[3] > buf.length) continue;
     const hex = s.slice(br[1] + 1, br[2] - 1).replace(/[^0-9a-fA-F]/g, '');
     if (!hex) continue;
-    out.push({ br, der: Buffer.from(hex.replace(/(00)+$/, ''), 'hex') });
+    // não remove os zeros do fim: a assinatura pode vir em BER (comprimento indefinido, como no assinador.iti.br), que termina em 00 00;
+    // o leitor para no fim do primeiro objeto e ignora o preenchimento
+    out.push({ br, der: Buffer.from(hex.length % 2 ? hex + '0' : hex, 'hex') });
   }
   return out;
 }
