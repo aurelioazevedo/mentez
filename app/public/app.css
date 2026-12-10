@@ -4269,3 +4269,15 @@ img.mz2-avxl{display:block}
 /* Assinatura digital no recibo e no prontuário (página de impressão) */
 .bare.print .sign-panel,.bare.print .sign-flash{max-width:780px;margin:16px auto}
 @media print{.sign-panel,.sign-flash{display:none!important}}
+
+/* Teleconsulta: celular em pé — o vídeo da outra pessoa preenche a tela (toque no botão para ver inteiro); tela compartilhada sempre inteira */
+.tele-fit { position: absolute; left: 12px; top: 12px; z-index: 4; display: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .5); color: #fff; cursor: pointer; }
+.tele-fit .ti { width: 22px; height: 22px; }
+@media (max-width: 760px), (pointer: coarse) { .tele-fit:not([hidden]) { display: grid; } }
+.tele[data-vfit="fill"]:not([data-rshare]):not([data-main="local"]):not([data-lay="lado"]):not([data-playing="on"]) .tele-remote { object-fit: cover; }
+.tele[data-rshare]:not([data-playing="on"]) .tele-remote { object-fit: contain; }
+.tele[data-rshare] .tele-fit, .tele[data-main="local"] .tele-fit, .tele[data-lay="lado"] .tele-fit, .tele[data-playing="on"] .tele-fit, .tele.tele-ended .tele-fit { display: none; }
+.tele[data-facing="environment"] .tele-local, .tele[data-sharing] .tele-local { transform: none; }
+.tele-chat-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 6px 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); color: #fff; font-size: 14px; }
+.tele-chat-h button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .1); color: #fff; font: 400 24px/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
+.tele-chat-h button:hover { background: rgba(255, 255, 255, .2); }

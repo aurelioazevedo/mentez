@@ -4,8 +4,8 @@ resumo: Sala de vídeo própria com sala de espera, Google Meet ou Zoom; como o 
 icone: video
 ordem: 7
 publico: equipe
-atualizado: 2026-12-07
-palavras: tela cheia, fullscreen, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+atualizado: 2026-12-10
+palavras: tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -24,6 +24,12 @@ No topo da sala ficam, numa barra só: o **horário atual**, o **cronômetro** d
 
 ## Tela cheia
 O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, jogo e botões continuam à mão — para você e para o paciente. Ligado, ele vira **Sair da tela cheia** (a tecla Esc também sai). No iPhone, onde o navegador não permite tela cheia de verdade, a sala ocupa toda a área da página.
+
+## Botões da sala (profissional e paciente)
+- **Trocar câmera**: alterna entre a câmera da frente e a de trás no celular, ou entre webcams no computador. Só aparece quando o aparelho tem mais de uma câmera.
+- **Tela**: compartilha a tela. Vale para você e para o paciente, no computador; os navegadores de celular (iPhone e Android) não permitem compartilhar a tela. A tela compartilhada aparece sempre inteira para a outra pessoa.
+- **Mensagens**: abre o chat; para fechar, toque no **×** do quadro ou no próprio botão.
+- **No celular**, o vídeo da outra pessoa preenche a tela toda (com o aparelho em pé, as laterais do vídeo ficam de fora). O botão no canto de cima, à esquerda do vídeo, alterna entre **preencher a tela** e **ver o vídeo inteiro**; o celular lembra a escolha.
 
 ## Jogos com crianças
 Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).

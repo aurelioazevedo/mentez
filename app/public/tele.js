@@ -114,8 +114,57 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   function afterMedia() {
     local.srcObject = stream;
     levelMeter(stream);
+    paintFacing(); camButtons();
     return stream;
   }
+  // ---------- trocar de câmera (frontal/traseira no celular; outra webcam no computador) ----------
+  const paintFacing = () => { const f = stream?.getVideoTracks()[0]?.getSettings?.().facingMode; if (f === 'environment') root.dataset.facing = 'environment'; else delete root.dataset.facing; };
+  async function videoInputs() { try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); } catch { return []; } }
+  async function camButtons() {
+    const fb = $('[data-flip]'); if (fb) fb.hidden = !(stream?.getVideoTracks().length && (await videoInputs()).length > 1);
+    const sb = $('[data-screen]'); if (sb) sb.hidden = !(navigator.mediaDevices?.getDisplayMedia && cfg.role !== 'test'); // celulares não compartilham tela pelo navegador
+  }
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => camButtons());
+  const videoSender = () => pc?.getSenders().find((s) => s.track?.kind === 'video');
+  async function flipCam(btn) {
+    const cur = stream?.getVideoTracks()[0]; if (!cur) return;
+    const cams = await videoInputs(); if (cams.length < 2) return;
+    const set = cur.getSettings?.() || {}; const on = cur.enabled;
+    const idx = cams.findIndex((d) => d.deviceId === set.deviceId);
+    const tries = [];
+    if (set.facingMode) tries.push({ facingMode: { exact: set.facingMode === 'environment' ? 'user' : 'environment' } });
+    tries.push({ deviceId: { exact: cams[(idx + 1) % cams.length].deviceId } });
+    btn.disabled = true;
+    cur.stop(); // no celular, só uma câmera abre por vez
+    let nt = null;
+    for (const v of tries) { try { nt = (await navigator.mediaDevices.getUserMedia({ video: { ...v, width: { ideal: 1280 }, height: { ideal: 720 } } })).getVideoTracks()[0]; break; } catch { /* tenta a próxima */ } }
+    if (!nt) { try { nt = (await navigator.mediaDevices.getUserMedia({ video: set.deviceId ? { deviceId: { exact: set.deviceId } } : { facingMode: 'user' } })).getVideoTracks()[0]; } catch { /* sem câmera */ } }
+    btn.disabled = false;
+    if (!nt) { setStatus('Não foi possível trocar de câmera', 'warn'); return; }
+    nt.enabled = on; stream.removeTrack(cur); stream.addTrack(nt);
+    if (!screen) { const s = videoSender(); if (s) await s.replaceTrack(nt).catch(() => {}); local.srcObject = null; local.srcObject = stream; local.play?.().catch(() => {}); }
+    paintFacing();
+  }
+  // ---------- compartilhar a tela (profissional e paciente, onde o navegador permite) ----------
+  const tellPeer = (msg) => { if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(msg)); return; } catch { /* usa o servidor */ } } if (joined) post(msg); };
+  async function shareOff(b) {
+    if (!screen) return; const sc = screen; screen = null; sc.getTracks().forEach((t) => t.stop());
+    const s = videoSender(); if (s) await s.replaceTrack(stream.getVideoTracks()[0] || null).catch(() => {});
+    b?.classList.remove('on'); delete root.dataset.sharing; local.srcObject = stream; tellPeer({ type: 'screen', on: false });
+  }
+  async function shareOn(b) {
+    const s = videoSender(); if (!s) { setStatus('Ligue a câmera para poder compartilhar a tela', 'warn'); return; }
+    try { screen = await navigator.mediaDevices.getDisplayMedia({ video: true }); } catch { return; }
+    const t = screen.getVideoTracks()[0]; await s.replaceTrack(t); b.classList.add('on'); root.dataset.sharing = '1'; local.srcObject = screen;
+    tellPeer({ type: 'screen', on: true });
+    t.onended = () => shareOff(b);
+  }
+  // ---------- vídeo da outra pessoa: preencher a tela ou ver inteiro (celular) ----------
+  const FIT_KEY = `tele-fit-${cfg.role}`;
+  const fitPref = () => { try { return localStorage.getItem(FIT_KEY); } catch { return null; } };
+  root.dataset.vfit = fitPref() || (matchMedia('(pointer: coarse)').matches ? 'fill' : 'fit');
+  const paintFit = () => { const fb = $('[data-fit]'); if (!fb) return; const fill = root.dataset.vfit === 'fill'; fb.title = fill ? 'Ver o vídeo inteiro' : 'Preencher a tela'; fb.classList.toggle('on', !fill); };
+  paintFit();
   function levelMeter(s) {
     if (!meter || !s.getAudioTracks().length) return;
     try {
@@ -138,7 +187,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     if (cfg.role === 'pro') useChannel(pc.createDataChannel('chat', { ordered: true }));
     else pc.ondatachannel = (e) => { if (e.channel.label === 'chat') useChannel(e.channel); };
     pc.onicecandidate = (e) => { if (e.candidate) post({ type: 'ice', candidate: e.candidate }); };
-    pc.ontrack = (e) => { if (remote.srcObject !== e.streams[0]) { remote.srcObject = e.streams[0]; remote.play?.().catch(() => {}); } if (typeof aiRemoteConnect === 'function') aiRemoteConnect(); };
+    pc.ontrack = (e) => { if (remote.srcObject !== e.streams[0]) { remote.srcObject = e.streams[0]; remote.play?.().catch(() => {}); } const fb = $('[data-fit]'); if (fb) fb.hidden = false; if (typeof aiRemoteConnect === 'function') aiRemoteConnect(); };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
       if (st === 'connected') { fails = 0; wait.hidden = true; setStatus('Em sessão', 'ok'); startStats(); clock?.start(); }
@@ -173,10 +222,11 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     }
     if (m.type === 'waiting') { if (cfg.role === 'pro') { showAdmit(m.name); setStatus('Paciente aguardando autorização', 'warn'); } return; }
     if (m.type === 'peer-joined') { onPeer(); return; }
-    if (m.type === 'peer-left') { hideAdmit(); if (!ended) { setStatus(cfg.role === 'pac' ? 'A psicóloga saiu da sala' : 'O paciente saiu da sala', 'warn'); showWait(cfg.role === 'pac' ? 'A psicóloga saiu da sala. Aguarde aqui — se ela voltar, a chamada recomeça.' : 'O paciente saiu da sala. Se ele voltar, a chamada recomeça sozinha.'); remote.srcObject = null; } return; }
+    if (m.type === 'peer-left') { hideAdmit(); delete root.dataset.rshare; if (!ended) { setStatus(cfg.role === 'pac' ? 'A psicóloga saiu da sala' : 'O paciente saiu da sala', 'warn'); showWait(cfg.role === 'pac' ? 'A psicóloga saiu da sala. Aguarde aqui — se ela voltar, a chamada recomeça.' : 'O paciente saiu da sala. Se ele voltar, a chamada recomeça sozinha.'); remote.srcObject = null; } return; }
     if (m.type === 'replaced') { ended = true; es?.close(); showWait('Esta sala foi aberta em outra aba ou aparelho.'); return; }
     if (m.type === 'bye') { finish(cfg.role === 'pac' ? 'A psicóloga encerrou a sessão. Obrigado!' : 'O paciente saiu da sessão.'); return; }
     if (m.type === 'chat') { gotChat(m.text, m.mid); return; }
+    if (m.type === 'screen') { if (m.on) root.dataset.rshare = '1'; else delete root.dataset.rshare; return; }
     if (m.type === 'game') { gotGame(m.g); return; }
     if (m.type === 'state') { const bd = $('[data-recbadge]'); if (bd && cfg.role === 'pac') bd.hidden = m.state !== 'rec-on'; return; }
     if (m.type === 'offer') {
@@ -296,14 +346,12 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     else if (b.matches('[data-mic]')) toggle(b, 'audio');
     else if (b.matches('[data-cam]')) toggle(b, 'video');
     else if (b.matches('[data-full]')) toggleFull();
-    else if (b.matches('[data-chat-toggle]')) { const c = $('[data-chat]'); c.hidden = !c.hidden; b.classList.remove('dot'); if (!c.hidden) c.querySelector('input').focus(); }
-    else if (b.matches('[data-screen]')) {
-      const sender = pc?.getSenders().find((s) => s.track?.kind === 'video'); if (!sender) return;
-      if (screen) { screen.getTracks().forEach((t) => t.stop()); screen = null; await sender.replaceTrack(stream.getVideoTracks()[0]); b.classList.remove('on'); local.srcObject = stream; return; }
-      try { screen = await navigator.mediaDevices.getDisplayMedia({ video: true }); } catch { return; }
-      const t = screen.getVideoTracks()[0]; await sender.replaceTrack(t); b.classList.add('on'); local.srcObject = screen;
-      t.onended = async () => { screen = null; await sender.replaceTrack(stream.getVideoTracks()[0]); b.classList.remove('on'); local.srcObject = stream; };
-    } else if (b.matches('[data-end]')) {
+    else if (b.matches('[data-chat-toggle]')) { const c = $('[data-chat]'); c.hidden = !c.hidden; b.classList.remove('dot'); b.classList.toggle('on', !c.hidden); if (!c.hidden) c.querySelector('input').focus(); }
+    else if (b.matches('[data-chat-close]')) { $('[data-chat]').hidden = true; root.querySelector('[data-chat-toggle]')?.classList.remove('on'); }
+    else if (b.matches('[data-flip]')) flipCam(b);
+    else if (b.matches('[data-fit]')) { root.dataset.vfit = root.dataset.vfit === 'fill' ? 'fit' : 'fill'; try { localStorage.setItem(FIT_KEY, root.dataset.vfit); } catch { /* ok */ } paintFit(); }
+    else if (b.matches('[data-screen]')) { if (screen) shareOff(b); else shareOn(b); }
+    else if (b.matches('[data-end]')) {
       if (cfg.role === 'pro' && !(await teleAsk('A chamada termina para você e para o paciente.', { title: 'Encerrar a sessão?', ok: 'Encerrar' }))) return;
       await post({ type: 'bye' });
       // profissional: encerra a gravação (o áudio vai para a transcrição) e segue para a tela da sessão, que finaliza e pergunta o pagamento
@@ -321,8 +369,8 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   function gotChat(text, mid) { if (mid) { if (seen.has(mid)) return; seen.add(mid); } addMsg(String(text || '').slice(0, 1000), false); }
   function useChannel(ch) {
     dc = ch;
-    ch.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.type === 'chat') gotChat(m.text, m.mid); else if (m.type === 'game') gotGame(m.g); } catch { /* ignora */ } };
-    ch.onopen = () => document.dispatchEvent(new CustomEvent('mz-game-ready'));
+    ch.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.type === 'chat') gotChat(m.text, m.mid); else if (m.type === 'game') gotGame(m.g); else if (m.type === 'screen') { if (m.on) root.dataset.rshare = '1'; else delete root.dataset.rshare; } } catch { /* ignora */ } };
+    ch.onopen = () => { document.dispatchEvent(new CustomEvent('mz-game-ready')); if (screen) tellPeer({ type: 'screen', on: true }); };
     if (ch.readyState === 'open') ch.onopen();
   }
   // Brinquedoteca: as jogadas vão pelo mesmo canal direto; sem ele, pelo servidor
