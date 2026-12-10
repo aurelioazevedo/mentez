@@ -801,6 +801,15 @@ const SCHEMA = [
     PRIMARY KEY (appointment_id, user_id), INDEX (patient_id, user_id),
     FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Teleconsulta: imagens de fundo enviadas pela profissional (já convertidas em WebP e reduzidas)
+  `CREATE TABLE IF NOT EXISTS tele_backgrounds (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    data MEDIUMBLOB NOT NULL,
+    bytes INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Portal do paciente: códigos de entrada (WhatsApp), links enviados pela clínica e acessos por aparelho
   `CREATE TABLE IF NOT EXISTS portal_codes (
     id INT AUTO_INCREMENT PRIMARY KEY,

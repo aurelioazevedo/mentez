@@ -4427,3 +4427,38 @@ img.mz2-avxl{display:block}
 .ses-notes-l { margin: 10px 0 4px; } .ses-notes-links { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 4px; }
 .ses-notes-links small { word-break: break-all; }
 .ses-notes .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Teleconsulta: efeitos de vídeo (filtros e fundo) ---------- */
+.tele-fx { position: absolute; left: 12px; bottom: 12px; z-index: 7; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; background: var(--surface, #fff); color: var(--ink, #1f1f1f); border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, .3); padding: 12px 14px 12px; }
+.tele-fx[hidden] { display: none; }
+.tele-fx-h { display: flex; align-items: center; justify-content: space-between; }
+.tele-fx-h b { font: 600 16px/1.3 var(--sans); }
+.tele-fx-h button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; display: grid; place-items: center; }
+.tele-fx-h button:hover { background: var(--neutral-bg, #f1f3f4); }
+.tele-fx-h svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tele-fx-s { margin: 10px 0 6px; font: 600 12px/1.2 var(--sans); text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #5f6368); }
+.tele-fx-f { display: flex; flex-wrap: wrap; gap: 6px; }
+.tele-fx-f button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line, #dadce0); background: var(--surface, #fff); color: inherit; font: 500 13.5px/1.2 var(--sans); cursor: pointer; }
+.tele-fx-f button[aria-pressed="true"] { background: color-mix(in srgb, var(--terracota, #04857E) 14%, var(--surface, #fff)); border-color: var(--terracota, #04857E); color: var(--terracota, #04857E); font-weight: 600; }
+.fxi { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.fxi-skin { background: radial-gradient(circle at 35% 35%, #fbe3d3, #e0ad8f); }
+.fxi-make { background: radial-gradient(circle at 35% 35%, #f6c1c7, #c9566a); }
+.fxi-pro { background: radial-gradient(circle at 50% 50%, #9fd4ff 0 25%, #1f3b57 30% 60%, #0b1520 65%); }
+.tele-fx-bgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.tele-fx-mine { display: contents; }
+.tele-fx-bgs button, .tele-fx-up { position: relative; display: grid; justify-items: center; gap: 4px; padding: 0 0 4px; border: 0; background: none; color: inherit; font: 500 12px/1.2 var(--sans); cursor: pointer; text-align: center; }
+.tele-fx-u { position: relative; display: grid; }
+.bgt { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; object-fit: cover; border: 2px solid transparent; outline: 1px solid var(--line, #dadce0); background: var(--neutral-bg, #f1f3f4); }
+.tele-fx-bgs button[aria-pressed="true"] .bgt { border-color: var(--terracota, #04857E); outline-color: var(--terracota, #04857E); }
+.tele-fx-bgs button[aria-pressed="true"] { color: var(--terracota, #04857E); font-weight: 600; }
+.bgt-none { background: repeating-linear-gradient(135deg, var(--neutral-bg, #f1f3f4) 0 6px, var(--surface, #fff) 6px 12px); }
+.bgt-blur { background: radial-gradient(circle at 50% 70%, #6b8796 0 18%, transparent 19%), linear-gradient(120deg, #c9d6de, #a7b6a1); filter: blur(1.5px); }
+.bgt-up { font-size: 22px; color: var(--muted, #5f6368); outline-style: dashed; }
+.tele-fx-up input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.tele-fx-up:focus-within .bgt { outline: 2px solid var(--terracota, #04857E); }
+.tele-fx-del { position: absolute !important; top: -6px; right: -6px; width: 22px; height: 22px; padding: 0 !important; border-radius: 50% !important; background: #3c4043 !important; color: #fff !important; font: 600 14px/22px var(--sans) !important; display: block !important; }
+.tele-fx-st { display: block; margin-top: 10px; color: var(--muted, #5f6368); font-size: 12.5px; line-height: 1.4; }
+.tele-fxlink { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: inherit; opacity: .9; font: 500 14px/1.2 var(--sans); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tele-fxlink .ti { width: 18px; height: 18px; }
+.tele-fxlink.on { color: var(--tv-al, #07C6BC); }
+@media (max-width: 640px) { .tele-fx { left: 8px; right: 8px; top: 8px; bottom: auto; width: auto; max-height: 58%; padding: 8px 12px 10px; } .tele-fx-bgs { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; } .tele-fx-f button { min-height: 34px; padding: 4px 10px; font-size: 13px; } .tele-fx-s { margin: 6px 0 4px; } }
