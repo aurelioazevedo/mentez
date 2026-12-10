@@ -5,7 +5,7 @@ icone: file-text
 ordem: 5
 publico: equipe
 atualizado: 2026-12-10
-palavras: prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
+palavras: anotações da sessão, links, materiais, prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
 
@@ -23,6 +23,11 @@ Durante o atendimento, o cartão mostra **Em atendimento há X min**, com **Volt
 2. Escreva a evolução no editor. O texto é salvo sozinho como rascunho enquanto você digita.
 3. Se quiser, informe o CID.
 4. Clique em **■ Finalizar sessão** (ou **Encerrar** na teleconsulta): a gravação, se houver, vai para a transcrição e abre o **Fechamento da sessão**.
+
+## Anotações feitas na teleconsulta
+Se você anotou na sala (botão **Anotações**), a tela da sessão mostra o cartão **📝 Anotações da sessão**, com o texto e os links. Só você vê.
+- **Inserir no registro**: coloca as anotações e os links no fim do texto da evolução.
+- **Redigir a evolução com IA**: quando a sessão não foi gravada, a IA redige a evolução no modelo do consultório usando só as anotações (precisa da IA na sessão liberada e da autorização do paciente). Quando a sessão foi gravada, as anotações já entram sozinhas no rascunho, junto com a transcrição, e os links aparecem nos combinados.
 
 ## Fechamento da sessão
 Um painel só, em 3 passos:

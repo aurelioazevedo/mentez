@@ -11,6 +11,7 @@ import * as Tele from '../lib/tele.js';
 import { panel as sessionAiPanel } from './sessionai.js';
 import { FEATURES } from '../lib/html.js';
 import * as Play from '../lib/play.js';
+import * as Notes from '../lib/sessnotes.js';
 
 const nm = (p) => p.social_name || p.name;
 const hm = (dt) => (dt ? String(dt).slice(11, 16) : '');
@@ -88,6 +89,20 @@ export async function currentAppt(pid, apptId) {
 
 // ---------- página da sessão ----------
 // Brinquedoteca: jogos registrados nesta sessão (ou hoje), para colocar no texto da evolução
+// Anotações feitas na teleconsulta: inserir no registro ou redigir a evolução com a IA a partir delas
+async function notesBlock(req, p, a) {
+  if (!a) return '';
+  const n = await Notes.get(a.id, req.user.id);
+  if (Notes.isEmpty(n)) return '';
+  const S = await import('../lib/sessionai.js'); const c = await S.config();
+  const ai = S.allowed(c, req.user) && (await S.consentOf(p)).ok;
+  return html`<section class="card ses-notes"><header class="row-head"><h2>📝 Anotações da sessão</h2><small class="muted">feitas na teleconsulta${n.updatedAt ? ` · ${brDateTime(n.updatedAt)}` : ''} · só você vê</small></header>
+    ${n.text.trim() ? html`<p class="pre">${n.text}</p>` : ''}
+    ${n.links.length ? html`<p class="ses-notes-l"><b>Links e materiais:</b></p><ul class="ses-notes-links">${n.links.map((l) => html`<li><a class="link" href="${l.url}" target="_blank" rel="noopener">${l.title}</a> <small class="muted">${l.url}</small></li>`)}</ul>` : ''}
+    <div class="actions"><button type="button" class="btn ghost sm" data-bq-insert="${Notes.asText(n)}">Inserir no registro</button>
+      ${ai ? html`<button type="button" class="btn sm" data-notes-ai="${p.id}" data-appt="${a.id}" title="A IA redige a evolução no modelo do consultório usando só as anotações (quando a sessão foi gravada, elas já entram no rascunho)">Redigir a evolução com IA</button>` : ''}</div>
+  </section>`;
+}
 async function playBlock(req, p, a) {
   if (!FEATURES.brinquedoteca) return '';
   const logs = await Play.forSession(req.user.id, p.id, a?.id || null).catch(() => []);
@@ -122,6 +137,7 @@ export async function sessionPage(req, p, { apptId, auto, rec: recPick, fim }) {
     </div></header>
   <div class="ses-wrap" data-ses="${p.id}" data-ses-appt="${a?.id || ''}" data-ses-fim="${fim && a ? '1' : ''}">
     ${await sessionAiPanel(req, p, { auto, rec: recPick, appt: a?.id })}
+    ${await notesBlock(req, p, a)}
     ${await playBlock(req, p, a)}
     ${recordForm({ action: `/pacientes/${p.id}/registros`, rec, apptId: a?.id, saiRec: draft?.sai_rec || '', draftUrl: `/pacientes/${p.id}/rascunho` })}
   </div>

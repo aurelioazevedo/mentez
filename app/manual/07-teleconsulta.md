@@ -5,7 +5,7 @@ icone: video
 ordem: 7
 publico: equipe
 atualizado: 2026-12-10
-palavras: economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+palavras: anotações, anotar, bloco de notas, links, materiais, economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -36,6 +36,7 @@ O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, j
 - **Tela**: compartilha a tela. Vale para você e para o paciente, no computador; os navegadores de celular (iPhone e Android) não permitem compartilhar a tela. A tela compartilhada aparece sempre inteira para a outra pessoa.
 - **Mensagens**: abre o painel **Mensagens na chamada**. No computador ele fica à direita e o vídeo encolhe para o lado; no celular ocupa a área do vídeo. Cada mensagem mostra quem enviou e o horário. Escreva em **Enviar uma mensagem** e toque na setinha (ou Enter). Para fechar, toque no **×** do painel ou no próprio botão. As mensagens não ficam salvas: somem quando a sala é fechada.
 - **No celular**, o vídeo da outra pessoa preenche a tela toda (com o aparelho em pé, as laterais do vídeo ficam de fora). O botão no canto de cima, à esquerda do vídeo, alterna entre **preencher a tela** e **ver o vídeo inteiro**; o celular lembra a escolha.
+- **Anotações** (só a profissional): abre o painel **Anotações da sessão**, ao lado das Mensagens (dá para alternar pelas abas). Escreva durante a sessão — salva sozinho — e, em **Links e materiais**, cole o link de um exercício, vídeo ou texto indicado, com um nome opcional. Só você vê. As anotações entram no rascunho da IA (se a sessão for transcrita) e aparecem na tela da sessão, com **Inserir no registro** e **Redigir a evolução com IA**. Veja [Registro da sessão](/ajuda/prontuario-e-sessao).
 - **Economizar**: liga a economia de dados — o vídeo vai em qualidade menor (360p) e a outra pessoa passa a enviar no mesmo limite, então vale para o que você envia e recebe. Em 45 min, o gasto cai de cerca de 0,5 a 1,7 GB por aparelho (HD) para 250 a 350 MB. Toque de novo para voltar ao HD; o aparelho lembra a escolha. A clínica define o padrão em [Configurações → Teleconsulta](/configuracoes/teleconsulta): desligado, ligado no celular ou sempre ligado.
 - **Seu vídeo (o pequeno) na vertical**: com o celular em pé, ele já aparece na vertical, acompanhando a câmera. O botão ▭/▯ no canto do vídeo pequeno (ao lado do **P/M/G**, que muda o tamanho) deixa na vertical ou na horizontal; o aparelho lembra a escolha.
 

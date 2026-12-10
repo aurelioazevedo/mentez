@@ -116,9 +116,9 @@ export async function finish(rec, durationS) {
   await q("UPDATE session_rec SET status = 'processando', step = 'transcrevendo', duration_s = ?, error = NULL WHERE id = ?", [Math.max(0, Math.min(6 * 3600, Number(durationS) || 0)), rec.id]);
   setImmediate(() => run(rec.id).catch((e) => console.error('IA na sessão', e.message)));
 }
-export async function fromText(patient, user, text) {
-  const r = await q("INSERT INTO session_rec (patient_id, user_id, appointment_id, source, status, step, transcript_enc) VALUES (?,?,?, 'texto', 'processando', 'redigindo', ?)",
-    [patient.id, user.id, await apptFor(patient.id), encrypt(String(text).slice(0, 200000))]);
+export async function fromText(patient, user, text, { apptId = null, notes = false } = {}) {
+  const r = await q("INSERT INTO session_rec (patient_id, user_id, appointment_id, source, status, step, transcript_enc, mime) VALUES (?,?,?, 'texto', 'processando', 'redigindo', ?, ?)",
+    [patient.id, user.id, apptId || await apptFor(patient.id), encrypt(String(text).slice(0, 200000)), notes ? 'notas' : null]);
   setImmediate(() => run(r.insertId).catch((e) => console.error('IA na sessão', e.message)));
   return r.insertId;
 }
@@ -196,6 +196,13 @@ async function run(id) {
     const rows = await q("SELECT record_date, content_enc, format FROM records WHERE patient_id = ? AND author_id = ? AND kind = 'evolucao' ORDER BY record_date DESC, id DESC LIMIT 3", [patient.id, user.id]);
     history = rows.reverse().map((r) => `- ${String(r.record_date).slice(0, 10).split('-').reverse().join('/')}: ${PsyDocs.pseudonymize(RT.recordText(safe(r.content_enc), r.format), patient).slice(0, 2000)}`).join('\n');
   }
+  // anotações da profissional durante a sessão (teleconsulta): completam e corrigem a transcrição
+  const fromNotes = rec.mime === 'notas';
+  let notes = '';
+  if (rec.appointment_id && !fromNotes) {
+    const N = await import('./sessnotes.js'); const n = await N.get(rec.appointment_id, user.id);
+    if (!N.isEmpty(n)) notes = PsyDocs.pseudonymize(N.asText(n), patient).slice(0, 20000);
+  }
   const user0 = `Duração aproximada da sessão: ${Math.max(1, Math.round((rec.duration_s || 0) / 60)) || '?'} min
 
 Modelo de evolução do consultório (use estas seções):
@@ -203,7 +210,7 @@ Modelo de evolução do consultório (use estas seções):
 ${c.template}
 """${history ? `\n\nEvoluções anteriores deste paciente (sem identificação), para a seção de evolução:\n"""\n${history}\n"""` : ''}
 
-Transcrição automática da sessão (sem identificação):
+${notes ? `Anotações feitas pela profissional durante a sessão (têm prioridade: use para completar e corrigir a transcrição; inclua os links indicados em “Tarefas e encaminhamentos”):\n\"\"\"\n${notes}\n\"\"\"\n\n` : ''}${fromNotes ? 'A sessão não foi gravada. Anotações feitas pela profissional durante a sessão (sem identificação) — redija só com o que está aqui, sem completar o que não foi anotado:' : 'Transcrição automática da sessão (sem identificação):'}
 """
 ${PsyDocs.pseudonymize(transcript, patient).slice(0, 150000)}
 """`;

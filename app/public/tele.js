@@ -365,7 +365,9 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     else if (b.matches('[data-mic]')) toggle(b, 'audio');
     else if (b.matches('[data-cam]')) toggle(b, 'video');
     else if (b.matches('[data-full]')) toggleFull();
-    else if (b.matches('[data-chat-toggle]')) chatOpen($('[data-chat]').hidden);
+    else if (b.matches('[data-chat-toggle]')) panel('msgs');
+    else if (b.matches('[data-notes-toggle]')) panel('notas');
+    else if (b.matches('[data-ptab]')) setView(b.dataset.ptab);
     else if (b.matches('[data-chat-close]')) chatOpen(false);
     else if (b.matches('[data-flip]')) flipCam(b);
     else if (b.matches('[data-fit]')) { root.dataset.vfit = root.dataset.vfit === 'fill' ? 'fit' : 'fill'; try { localStorage.setItem(FIT_KEY, root.dataset.vfit); } catch { /* ok */ } paintFit(); }
@@ -377,7 +379,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
       // profissional: encerra a gravação (o áudio vai para a transcrição) e segue para a tela da sessão, que finaliza e pergunta o pagamento
       const stopping = cfg.role === 'pro' && typeof aiRec !== 'undefined' && aiRec ? aiStop() : null;
       finish(cfg.role === 'pro' ? (cfg.after ? 'Sessão encerrada. Abrindo a tela da sessão…' : 'Sessão encerrada. Você pode voltar à agenda e registrar a evolução.') : 'Você saiu da sessão. Para voltar, abra o link de novo.', { left: true });
-      if (cfg.role === 'pro' && cfg.after) { if (stopping) await stopping.catch(() => {}); location.href = cfg.after; }
+      if (cfg.role === 'pro' && cfg.after) { if (stopping) await stopping.catch(() => {}); await notesFlush().catch(() => {}); location.href = cfg.after; }
     }
   });
   // mensagens (para quando o áudio falha): direto pelo canal de dados; sem ele, pelo servidor
@@ -393,7 +395,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     }
     lastGroup.at = now;
     const p = document.createElement('p'); p.className = onlyEmoji(text) ? 'emo' : ''; p.textContent = text; lastGroup.el.append(p); box.scrollTop = box.scrollHeight;
-    if (!mine && $('[data-chat]').hidden) root.querySelector('[data-chat-toggle]')?.classList.add('dot');
+    if (!mine && ($('[data-chat]').hidden || $('[data-chat]').dataset.view === 'notas')) root.querySelector('[data-chat-toggle]')?.classList.add('dot');
   }
   function gotChat(text, mid) { if (mid) { if (seen.has(mid)) return; seen.add(mid); } addMsg(String(text || '').slice(0, 1000), false); }
   function useChannel(ch) {
@@ -414,9 +416,49 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   };
   function chatOpen(on) {
     const c = $('[data-chat]'); if (!c) return; c.hidden = !on; if (on) root.dataset.chatopen = '1'; else delete root.dataset.chatopen;
-    const tb = root.querySelector('[data-chat-toggle]'); tb?.classList.toggle('on', on); if (on) tb?.classList.remove('dot');
-    if (on && !matchMedia('(pointer: coarse)').matches) c.querySelector('input').focus(); // no celular, não abre o teclado sozinho
+    const notes = c.dataset.view === 'notas';
+    const tb = root.querySelector('[data-chat-toggle]'); tb?.classList.toggle('on', on && !notes); if (on && !notes) tb?.classList.remove('dot');
+    root.querySelector('[data-notes-toggle]')?.classList.toggle('on', on && notes);
+    if (on && !matchMedia('(pointer: coarse)').matches) (notes ? c.querySelector('[data-notes-text]') : c.querySelector('[data-chat-form] input'))?.focus(); // no celular, não abre o teclado sozinho
   }
+  // Painel lateral: Mensagens ou Anotações (só a profissional tem as anotações)
+  function setView(v) {
+    const c = $('[data-chat]'); if (!c) return; c.dataset.view = v === 'notas' ? 'notas' : 'msgs';
+    const t = c.querySelector('[data-chat-title]'); if (t) t.textContent = v === 'notas' ? 'Anotações da sessão' : 'Mensagens na chamada';
+    c.querySelectorAll('[data-ptab]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.ptab === c.dataset.view ? 'true' : 'false'));
+    if (!c.hidden) chatOpen(true);
+  }
+  function panel(v) { const c = $('[data-chat]'); if (!c) return; const cur = c.dataset.view || 'msgs'; if (!c.hidden && cur === v) { chatOpen(false); return; } setView(v); chatOpen(true); }
+  // Anotações: salvam sozinhas enquanto escreve; links com nome; tudo vai para a tela da sessão e para o rascunho da IA
+  const notesFlush = (() => {
+    const box = $('[data-notes]'); if (!box || !cfg.notes) return async () => {};
+    const N = { text: cfg.notes.text || '', links: cfg.notes.links || [] };
+    const ta = box.querySelector('[data-notes-text]'); const ul = box.querySelector('[data-notes-links]'); const st = box.querySelector('[data-notes-st]'); const f = box.querySelector('[data-notes-link]');
+    ta.value = N.text; let tmr = null; let dirty = false;
+    const paint = () => {
+      ul.replaceChildren(...N.links.map((l, i) => { const li = document.createElement('li'); const a = document.createElement('a'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = l.title; const x = document.createElement('button'); x.type = 'button'; x.dataset.i = i; x.title = 'Remover'; x.setAttribute('aria-label', `Remover ${l.title}`); x.textContent = '×'; li.append(a, x); return li; }));
+      if (!N.links.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Nenhum link ainda. Cole o endereço de um exercício, vídeo ou texto indicado.'; ul.append(li); }
+    };
+    const body = () => JSON.stringify({ text: ta.value, links: N.links });
+    async function save() {
+      clearTimeout(tmr); tmr = null; dirty = false; st.textContent = 'Salvando…';
+      try {
+        const r = await fetch(cfg.notes.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: body() });
+        const d = await r.json().catch(() => ({})); if (!r.ok || d.ok === false) throw new Error(d.error || `erro ${r.status}`);
+        N.links = d.links || []; paint(); st.textContent = `Salvo ✓ ${new Date().toTimeString().slice(0, 5)}`;
+      } catch (e) { dirty = true; st.textContent = `Não salvou: ${e.message}. Tentando de novo…`; tmr = setTimeout(save, 4000); }
+    }
+    ta.addEventListener('input', () => { dirty = true; clearTimeout(tmr); st.textContent = 'Escrevendo…'; tmr = setTimeout(save, 900); });
+    f.addEventListener('submit', (e) => {
+      e.preventDefault(); const url = f.url.value.trim(); if (!url) { f.url.focus(); return; }
+      if (!/^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(url)) { st.textContent = 'Link inválido: cole um endereço como https://site.com/pagina'; return; }
+      N.links.push({ url, title: f.title.value.trim() }); f.reset(); paint(); save();
+    });
+    ul.addEventListener('click', (e) => { const x = e.target.closest('button[data-i]'); if (!x) return; N.links.splice(Number(x.dataset.i), 1); paint(); save(); });
+    addEventListener('pagehide', () => { if (dirty) { try { navigator.sendBeacon(cfg.notes.url, new Blob([body()], { type: 'application/json' })); } catch { /* ok */ } } });
+    paint();
+    return async () => { if (dirty) await save(); };
+  })();
   const sendBtn = $('[data-send]');
   $('[data-chat-form] input')?.addEventListener('input', (e) => { if (sendBtn) sendBtn.disabled = !e.target.value.trim(); });
   $('[data-chat-form]')?.addEventListener('submit', (e) => {

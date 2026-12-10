@@ -6,8 +6,9 @@ import { q, one, audit } from '../lib/db.js';
 import { page, bare, html, raw, brDate, weekday, VERSION, appLogo } from '../lib/html.js';
 import * as Brand from '../lib/brand.js';
 import { router, send, int, str } from '../lib/router.js';
-import { canSeePatient, forbidden, isClinician } from '../lib/perm.js';
+import { canSeePatient, forbidden, isClinician, can } from '../lib/perm.js';
 import * as T from '../lib/tele.js';
+import * as Notes from '../lib/sessnotes.js';
 import { syncLater, futureIds } from '../lib/google.js';
 import * as Play from '../lib/play.js';
 import * as Portal from '../lib/portal.js';
@@ -153,6 +154,7 @@ const IC = {
   flip: SV('<path d="M4 9a8 8 0 0 1 14.3-3.5L20 7.5M20 3.5v4h-4M20 15a8 8 0 0 1-14.3 3.5L4 16.5M4 20.5v-4h4"/><circle cx="12" cy="12" r="2.6"/>'),
   fit: SV('<path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><rect x="7.5" y="8" width="9" height="8" rx="1.5"/>'),
   saver: SV('<path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 17l3.5-5"/><circle cx="12" cy="17" r="1.4"/>'),
+  notes: SV('<path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
   layout: SV('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>'),
   ai: SV('<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/>'),
   play: SV('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.8" r=".6" fill="currentColor"/>'),
@@ -161,9 +163,9 @@ const IC = {
 
 // Emojis de emoções para o chat (com nome, para leitores de tela)
 const EMOJIS = [['😊', 'Feliz'], ['🙂', 'Tranquilo(a)'], ['😌', 'Aliviado(a)'], ['😄', 'Animado(a)'], ['😂', 'Rindo'], ['🥰', 'Carinho'], ['😢', 'Triste'], ['😭', 'Chorando'], ['😔', 'Desanimado(a)'], ['😟', 'Preocupado(a)'], ['😰', 'Ansioso(a)'], ['😨', 'Com medo'], ['😠', 'Bravo(a)'], ['😤', 'Frustrado(a)'], ['😳', 'Envergonhado(a)'], ['😴', 'Cansado(a)'], ['🤔', 'Pensativo(a)'], ['😮', 'Surpreso(a)'], ['❤️', 'Coração'], ['🤗', 'Abraço'], ['🙏', 'Obrigado(a)'], ['👍', 'Ok'], ['👋', 'Olá / tchau'], ['💪', 'Força']];
-function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null, saver = 'off' }) {
+function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null, saver = 'off', notes = null }) {
   const peer = role === 'pro' ? String(who || '').trim().split(/\s+/)[0] : role === 'pac' ? (pro || 'Psicóloga') : '';
-  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer, saver };
+  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer, saver, notes: notes ? { url: notes.url, text: notes.text, links: notes.links } : null };
   return bare(title, html`<main class="tele tele-${role}" data-tele data-role="${role}">
     <script type="application/json" id="tele-cfg">${raw(JSON.stringify(cfg).replace(/</g, '\\u003c'))}</script>
     <header class="tele-top"><span class="tele-brand">${appLogo('tele-logo')}</span><div class="tele-who"><b>${who}</b><small>${role === 'pac' ? (pro ? `com ${pro}` : 'Teleconsulta') : when}</small></div><span class="tele-recbadge" data-recbadge hidden><i></i>${role === 'pro' ? 'Transcrevendo' : 'Sessão sendo transcrita'}</span>${role === 'pro' && timer ? html`<div class="tele-clock" data-clock aria-label="Relógio e tempo de sessão"><span class="tc-seg tc-nowwrap" title="Horário atual">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')}<span class="tc-now" data-clock-now>--:--</span></span>
@@ -184,10 +186,16 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <button type="button" class="tele-pipturn" data-pipturn title="Vídeo pequeno na vertical ou na horizontal" aria-label="Vídeo pequeno na vertical ou na horizontal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/></svg></button>
       <button type="button" class="tele-pipsize" data-pipsize title="Tamanho do vídeo pequeno" aria-label="Tamanho do vídeo pequeno">P</button>
       <button type="button" class="tele-fit" data-fit hidden title="Ver o vídeo inteiro" aria-label="Ver o vídeo inteiro ou preencher a tela">${IC.fit}</button>
-      <aside class="tele-chat" data-chat hidden aria-labelledby="tele-chat-t"><div class="tele-chat-h"><h2 id="tele-chat-t">Mensagens na chamada</h2><button type="button" data-chat-close title="Fechar" aria-label="Fechar as mensagens">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>')}</button></div>
+      <aside class="tele-chat" data-chat hidden aria-labelledby="tele-chat-t"><div class="tele-chat-h"><h2 id="tele-chat-t" data-chat-title>Mensagens na chamada</h2><button type="button" data-chat-close title="Fechar" aria-label="Fechar as mensagens">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>')}</button></div>
+        ${notes ? html`<div class="tele-tabs" role="group" aria-label="Painel"><button type="button" data-ptab="msgs" aria-pressed="true">Mensagens</button><button type="button" data-ptab="notas" aria-pressed="false">Anotações</button></div>` : ''}
         <p class="tele-chat-note">As mensagens só aparecem para quem está na sessão e somem quando a sala é fechada.</p><div class="tele-msgs" data-msgs aria-live="polite"></div>
         <div class="tele-emojis" data-emojis hidden role="group" aria-label="Emojis">${EMOJIS.map(([e, t]) => html`<button type="button" data-emoji="${e}" title="${t}" aria-label="${t}">${e}</button>`)}</div>
-        <form data-chat-form class="tele-chat-f"><div class="tele-pill"><button type="button" class="tele-emoji-btn" data-emoji-toggle title="Emojis de emoções" aria-label="Emojis" aria-expanded="false">😊</button><input name="m" maxlength="500" placeholder="Enviar uma mensagem" autocomplete="off" aria-label="Mensagem"><button class="tele-send" data-send disabled title="Enviar" aria-label="Enviar">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>')}</button></div></form></aside>
+        <form data-chat-form class="tele-chat-f"><div class="tele-pill"><button type="button" class="tele-emoji-btn" data-emoji-toggle title="Emojis de emoções" aria-label="Emojis" aria-expanded="false">😊</button><input name="m" maxlength="500" placeholder="Enviar uma mensagem" autocomplete="off" aria-label="Mensagem"><button class="tele-send" data-send disabled title="Enviar" aria-label="Enviar">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>')}</button></div></form>${notes ? html`<section class="tele-notes" data-notes>
+          <p class="tele-chat-note">Só você vê. As anotações entram no rascunho da IA e ficam na tela da sessão para inserir no registro.</p>
+          <textarea data-notes-text maxlength="20000" placeholder="Anote aqui durante a sessão: temas, combinados, tarefas…" aria-label="Anotações da sessão"></textarea>
+          <div class="tele-links"><b>Links e materiais</b><ul class="plain" data-notes-links></ul>
+            <form class="tele-link-f" data-notes-link><input name="url" inputmode="url" autocomplete="off" placeholder="Colar o link (https://…)" aria-label="Link"><input name="title" maxlength="120" autocomplete="off" placeholder="Nome (opcional)" aria-label="Nome do link"><button class="btn sm">Adicionar</button></form></div>
+          <small class="tele-notes-st" data-notes-st aria-live="polite"></small></section>` : ''}</aside>
       ${play ? html`<section class="tele-play" data-play hidden aria-label="Jogos"></section>` : ''}
     </section>
     <nav class="tele-bar" data-bar hidden>
@@ -198,6 +206,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       ${ai ? html`<button type="button" data-ai class="${ai.state === 'ok' ? '' : 'na'}" title="Transcrever com IA: o rascunho da evolução vai para o prontuário">${IC.ai}<span data-ai-label>Transcrever</span></button>` : ''}
       ${play && role === 'pro' ? html`<button type="button" data-play-toggle title="Jogos com a criança">${IC.play}<span>Jogos</span></button>` : ''}
       ${role === 'test' ? '' : html`<button type="button" data-saver aria-pressed="false" title="Economizar dados: vídeo em qualidade menor (bom para 4G)">${IC.saver}<span>Economizar</span></button>`}
+      ${notes ? html`<button type="button" data-notes-toggle title="Anotações da sessão (só você vê)">${IC.notes}<span>Anotações</span></button>` : ''}
       <button type="button" data-chat-toggle title="Mensagens">${IC.chat}<span>Mensagens</span></button>
       <button type="button" data-layout title="Layout dos vídeos">${IC.layout}<span data-layout-label>Destaque</span></button>
       <button type="button" data-full title="Tela cheia">${IC.full}<span>Tela cheia</span></button>
@@ -251,7 +260,19 @@ staff.get('/:id', async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const ai = await aiFor(req, a);
   const play = await Play.isOn() ? { catalog: Play.catalog(), logUrl: '/jogos/registro', patient: a.patient_id, appt: a.id, kid: firstName(a), proName: String(req.user.name || '').trim().split(/\s+/)[0] } : null;
-  send(res, roomPage(req, { ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
+  const notes = can(req.user, 'prontuario') ? { url: `/teleconsulta/${a.id}/notas`, ...(await Notes.get(a.id, req.user.id)) } : null;
+  send(res, roomPage(req, { notes, ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
+});
+// Anotações da profissional durante a sessão (só quem escreveu vê)
+staff.get('/:id/notas', async (req, res, next) => {
+  const a = await staffAppt(req); if (!a) return next();
+  res.json({ ok: true, ...(await Notes.get(a.id, req.user.id)) });
+});
+staff.post('/:id/notas', express.json({ limit: '200kb' }), async (req, res, next) => {
+  const a = await staffAppt(req); if (!a) return next();
+  if (!can(req.user, 'prontuario')) return res.status(403).json({ ok: false, error: 'Seu perfil não registra anotações de sessão.' });
+  const v = await Notes.save(a, req.user.id, req.body || {});
+  res.json({ ok: true, ...v });
 });
 staff.get('/:id/sinal', async (req, res, next) => {
   const a = await staffAppt(req); if (!a) return next();
