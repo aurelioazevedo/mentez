@@ -5,7 +5,7 @@ icone: video
 ordem: 7
 publico: equipe
 atualizado: 2026-12-10
-palavras: domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+palavras: vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -36,6 +36,7 @@ O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, j
 - **Tela**: compartilha a tela. Vale para você e para o paciente, no computador; os navegadores de celular (iPhone e Android) não permitem compartilhar a tela. A tela compartilhada aparece sempre inteira para a outra pessoa.
 - **Mensagens**: abre o painel **Mensagens na chamada**. No computador ele fica à direita e o vídeo encolhe para o lado; no celular ocupa a área do vídeo. Cada mensagem mostra quem enviou e o horário. Escreva em **Enviar uma mensagem** e toque na setinha (ou Enter). Para fechar, toque no **×** do painel ou no próprio botão. As mensagens não ficam salvas: somem quando a sala é fechada.
 - **No celular**, o vídeo da outra pessoa preenche a tela toda (com o aparelho em pé, as laterais do vídeo ficam de fora). O botão no canto de cima, à esquerda do vídeo, alterna entre **preencher a tela** e **ver o vídeo inteiro**; o celular lembra a escolha.
+- **Seu vídeo (o pequeno) na vertical**: com o celular em pé, ele já aparece na vertical, acompanhando a câmera. O botão ▭/▯ no canto do vídeo pequeno (ao lado do **P/M/G**, que muda o tamanho) deixa na vertical ou na horizontal; o aparelho lembra a escolha.
 
 ## Jogos com crianças
 Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).

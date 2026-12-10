@@ -529,13 +529,18 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   // Clique no vídeo pequeno troca os dois de lugar. A escolha fica guardada neste aparelho (separada para profissional e paciente).
   const lay = (() => {
     const KEY = `tele-layout-${cfg.role}`; const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
-    let st = { mode: 'foco', main: 'remote', pip: 'p', ...get() };
-    const lbl = $('[data-layout-label]'); const sizeBtn = $('[data-pipsize]');
+    let st = { mode: 'foco', main: 'remote', pip: 'p', shape: 'auto', ...get() };
+    const lbl = $('[data-layout-label]'); const sizeBtn = $('[data-pipsize]'); const turnBtn = $('[data-pipturn]');
+    // formato do vídeo pequeno: automático (segue a câmera: celular em pé = vertical), vertical ou horizontal
+    const camShape = () => { const v = st.main === 'remote' ? local : remote; return v.videoWidth && v.videoHeight && v.videoHeight > v.videoWidth ? 'v' : 'h'; };
+    const shapeNow = () => (st.shape === 'v' || st.shape === 'h' ? st.shape : camShape());
     const NAMES = { foco: 'Destaque', lado: 'Lado a lado' };
     function apply() {
       root.dataset.lay = st.mode; root.dataset.main = st.main; root.dataset.pip = st.pip;
       if (lbl) lbl.textContent = NAMES[st.mode] || 'Destaque';
       if (sizeBtn) { sizeBtn.textContent = st.pip.toUpperCase(); sizeBtn.hidden = st.mode === 'lado'; }
+      const sh = shapeNow(); root.dataset.pshape = sh;
+      if (turnBtn) { turnBtn.hidden = st.mode === 'lado'; turnBtn.title = sh === 'v' ? 'Deixar o vídeo pequeno na horizontal' : 'Deixar o vídeo pequeno na vertical'; turnBtn.setAttribute('aria-pressed', sh === 'v' ? 'true' : 'false'); }
       try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* sem armazenamento */ }
     }
     const pipOf = () => (st.main === 'remote' ? local : remote);
@@ -547,7 +552,10 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-layout]')) { st.mode = st.mode === 'foco' ? 'lado' : 'foco'; apply(); }
       else if (e.target.closest('[data-pipsize]')) { st.pip = { p: 'm', m: 'g', g: 'p' }[st.pip] || 'p'; apply(); }
+      else if (e.target.closest('[data-pipturn]')) { st.shape = shapeNow() === 'v' ? 'h' : 'v'; apply(); }
     });
+    // a câmera girou (celular deitado/em pé) ou trocou: no automático, o formato acompanha
+    [local, remote].forEach((v) => ['loadedmetadata', 'resize'].forEach((ev) => v.addEventListener(ev, () => { if (st.shape === 'auto') apply(); })));
     apply();
     return { get state() { return st; } };
   })();
