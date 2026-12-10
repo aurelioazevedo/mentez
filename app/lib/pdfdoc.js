@@ -90,3 +90,46 @@ export async function buildPdf(d, { base, signaturePng = null, city = Brand.get(
   }
   return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }
+
+// ---------- PDF genérico em papel timbrado (recibo, prontuário) para receber a assinatura digital ----------
+// o: { title, header: { name, line }, subtitle, blocks: [{ h, text }], place, sign: { name, line, doc }, contact, subject, author, confid }
+export async function buildLetterPdf(o) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(o.title || 'Documento'); pdf.setAuthor(o.author || ''); pdf.setCreator('Mentez');
+  if (o.subject) pdf.setSubject(o.subject);
+  const reg = await pdf.embedFont(StandardFonts.Helvetica); const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28; const H = 841.89; const M = 60; const TW = W - 2 * M;
+  let pg = pdf.addPage([W, H]); let y = H - M;
+  const newPage = () => { pg = pdf.addPage([W, H]); y = H - M; };
+  const need = (h) => { if (y - h < M + 30) newPage(); };
+  const center = (t, size, font, color) => { for (const l of wrap(font, size, clean(font, t), TW)) { need(size + 6); pg.drawText(l, { x: (W - font.widthOfTextAtSize(l, size)) / 2, y, size, font, color }); y -= size + 6; } };
+  const lf = await Brand.logoFile();
+  if ((lf && lf.mime !== 'image/webp') || (!lf && Brand.get().legacy)) try { const logo = lf ? (lf.mime === 'image/png' ? await pdf.embedPng(lf.buf) : await pdf.embedJpg(lf.buf)) : await pdf.embedPng(fs.readFileSync(LOGO)); const s = 130 / logo.width; pg.drawImage(logo, { x: (W - 130) / 2, y: y - logo.height * s, width: 130, height: logo.height * s }); y -= logo.height * s + 18; } catch { y -= 6; }
+  if (o.header?.name) center(o.header.name, 11, bold, INK);
+  if (o.header?.line) center(o.header.line, 9.5, reg, MUTED);
+  y -= 14;
+  center(o.title || '', 15, bold, INK);
+  if (o.subtitle) center(o.subtitle, 10, reg, MUTED);
+  if (o.confid) { y -= 2; center(o.confid, 8.5, reg, ACCENT); }
+  y -= 12;
+  const size = 11; const lh = 16;
+  for (const b of o.blocks || []) {
+    if (b.h) { need(lh * 2); for (const l of wrap(bold, 11.5, clean(bold, b.h), TW)) { pg.drawText(l, { x: M, y, size: 11.5, font: bold, color: ACCENT }); y -= lh; } y -= 2; }
+    for (const l of wrap(reg, size, clean(reg, b.text || ''), TW)) { need(lh); if (l) pg.drawText(l, { x: M, y, size, font: reg, color: INK }); y -= lh; }
+    y -= 10;
+  }
+  if (o.place) { need(lh); pg.drawText(clean(reg, o.place), { x: M, y, size, font: reg, color: INK }); y -= 56; }
+  if (o.sign?.name) {
+    need(70);
+    pg.drawLine({ start: { x: W / 2 - 120, y }, end: { x: W / 2 + 120, y }, thickness: 0.6, color: MUTED }); y -= 15;
+    center(o.sign.name, 11, bold, INK);
+    if (o.sign.line) center(o.sign.line, 9.5, reg, MUTED);
+    if (o.sign.doc) center(o.sign.doc, 9, reg, MUTED);
+  }
+  const pages = pdf.getPages();
+  pages.forEach((p, i) => {
+    const foot = clean(reg, [o.contact, pages.length > 1 ? `Página ${i + 1} de ${pages.length}` : ''].filter(Boolean).join(' · '));
+    if (foot) for (const [k, l] of wrap(reg, 7.5, foot, TW).entries()) p.drawText(l, { x: M, y: 34 - k * 10, size: 7.5, font: reg, color: MUTED });
+  });
+  return Buffer.from(await pdf.save({ useObjectStreams: false }));
+}

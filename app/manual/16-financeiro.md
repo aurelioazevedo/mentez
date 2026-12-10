@@ -4,8 +4,8 @@ resumo: Recebimentos dos pacientes, contas, pacotes, cobrança online com Pix e 
 icone: wallet
 ordem: 16
 publico: equipe
-atualizado: 2026-12-04
-palavras: financeiro, pagamento, receber, pix, boleto, cartão, cobrança, recibo, receita saúde, nota fiscal, nfs-e, pacote, conciliação, extrato, repasse, acerto, despesa, conta a pagar, fluxo de caixa, inadimplência, valor social, voluntário, gratuito, abatido
+atualizado: 2026-12-10
+palavras: recibo assinado, assinatura digital, certificado, financeiro, pagamento, receber, pix, boleto, cartão, cobrança, recibo, receita saúde, nota fiscal, nfs-e, pacote, conciliação, extrato, repasse, acerto, despesa, conta a pagar, fluxo de caixa, inadimplência, valor social, voluntário, gratuito, abatido
 ---
 # Financeiro
 
@@ -27,6 +27,13 @@ O psicólogo vê **Minhas finanças**; a administração vê a clínica toda.
 1. **Financeiro → Pacientes** → o pagamento recebido → **Recibo**.
 2. O recibo sai com a identidade da clínica, CPF do paciente e do profissional, pronto para o **Receita Saúde**.
 3. Envie pelo WhatsApp ou baixe o PDF. O paciente também encontra os recibos no app.
+
+### Recibo com assinatura digital
+Na página do recibo, o(a) profissional do atendimento vê o quadro **Assinatura digital**:
+- **Assinar com o certificado em nuvem** (BirdID, VIDaaS…) e aprovar no celular, ou **Assinar com o A1** (senha do certificado).
+- Token A3, outro certificado ou **gov.br**: baixe o PDF no quadro, assine em assinador.iti.br e envie o PDF assinado de volta.
+- Depois de assinado, aparece **Baixar o PDF assinado**. O paciente também baixa o recibo assinado no app (Recibos → Baixar o recibo com assinatura digital).
+- A assinatura é sempre com o certificado pessoal de quem atendeu. Recibo emitido em nome da clínica (CNPJ) é assinado com o certificado da pessoa que atendeu, não com o e-CNPJ.
 
 ## Cobrança com Pix
 - Chave Pix da clínica em **Financeiro → Configurar**: a cobrança sai com Pix copia e cola e QR code.

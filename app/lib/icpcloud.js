@@ -114,7 +114,7 @@ async function call(cr, method, path, { form, json, token } = {}) {
 const b64url = (b) => Buffer.from(b).toString('base64url');
 
 // 1) Início: guarda a sessão (PKCE) e devolve o endereço de autorização da certificadora
-export async function start({ userId, docId, provider, cpf, redirectUri }) {
+export async function start({ userId, docId = 0, target = null, provider, cpf, redirectUri }) {
   const c = await config();
   if (!ready(c, provider)) throw new Error(`${PROVIDERS[provider]?.label || 'Certificadora'} ainda não está configurada pela clínica.`);
   const cr = creds(c, provider); redirectUri = redirectFor(cr, redirectUri);
@@ -122,7 +122,7 @@ export async function start({ userId, docId, provider, cpf, redirectUri }) {
   const state = cr.mode === 'plat' && slug ? `${slug}.${b64url(crypto.randomBytes(24))}` : b64url(crypto.randomBytes(24)); const verifier = b64url(crypto.randomBytes(48));
   const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
   await q('DELETE FROM icp_cloud_sessions WHERE created < ?', [Date.now() - 3600e3]);
-  await q('INSERT INTO icp_cloud_sessions (state, user_id, doc_id, provider, verifier, created) VALUES (?,?,?,?,?,?)', [state, userId, docId, provider, encrypt(verifier), Date.now()]);
+  await q('INSERT INTO icp_cloud_sessions (state, user_id, doc_id, target, provider, verifier, created) VALUES (?,?,?,?,?,?,?)', [state, userId, docId || 0, target, provider, encrypt(verifier), Date.now()]);
   const scope = c.session ? 'signature_session' : 'single_signature';
   const qs = new URLSearchParams({ response_type: 'code', client_id: cr.clientId, redirect_uri: redirectUri, scope, state, code_challenge: challenge, code_challenge_method: 'S256' });
   if (cpf) qs.set('login_hint', String(cpf).replace(/\D/g, ''));
@@ -138,7 +138,7 @@ export async function finish({ state, code, userId, redirectUri }) {
   const t = await call(cr, 'POST', 'token', { form: { grant_type: 'authorization_code', client_id: cr.clientId, client_secret: cr.secret, code: String(code || ''), redirect_uri: redirectUri, code_verifier: decrypt(s.verifier) } });
   if (!t.access_token) throw new Error('A certificadora não liberou a assinatura.');
   if (c.session && t.expires_in) await q('REPLACE INTO icp_cloud_tokens (user_id, provider, token_enc, expires) VALUES (?,?,?,?)', [userId, s.provider, encrypt(t.access_token), Date.now() + Math.max(0, Number(t.expires_in) - 60) * 1000]);
-  return { docId: s.doc_id, provider: s.provider, token: t.access_token };
+  return { docId: s.doc_id, target: s.target || null, provider: s.provider, token: t.access_token };
 }
 // token ainda válido (sessão de assinatura): assina sem nova aprovação no celular
 export async function sessionToken(userId, provider) {

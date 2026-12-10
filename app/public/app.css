@@ -4266,3 +4266,6 @@ img.mz2-avxl{display:block}
 .ntf-form:has(input[name=emailVia][value=mentez]:checked) [data-via=smtp]{display:none}
 .ntf-relay .inline-form{flex-wrap:wrap}
 .ntf-code{max-width:9em;letter-spacing:.2em;font-variant-numeric:tabular-nums;text-align:center}
+/* Assinatura digital no recibo e no prontuário (página de impressão) */
+.bare.print .sign-panel,.bare.print .sign-flash{max-width:780px;margin:16px auto}
+@media print{.sign-panel,.sign-flash{display:none!important}}

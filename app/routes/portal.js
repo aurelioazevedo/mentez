@@ -411,7 +411,19 @@ r.get('/recibos/:id', async (req, res, next) => {
   const x = await one("SELECT x.*, p.name, p.cpf_enc FROM payments x JOIN patients p ON p.id = x.patient_id WHERE x.id = ? AND x.patient_id = ? AND x.paid_at IS NOT NULL AND x.origin <> 'convenio' AND x.amount > 0", [int(req.params.id), req.pp.p.id]);
   if (!x) return next();
   await q('INSERT INTO audit_log (user_id, action, target) VALUES (NULL, ?, ?)', ['portal-recibo', `payment:${x.id}`]);
-  send(res, await receiptPage(x, req));
+  const SF = await import('../lib/signfile.js');
+  const signed = await SF.latest('recibo', x.id);
+  send(res, await receiptPage(x, req, { signedUrl: signed ? `${BASE}/recibos/${x.id}/assinado.pdf` : '' }));
+});
+// recibo com assinatura digital (PDF)
+r.get('/recibos/:id/assinado.pdf', async (req, res, next) => {
+  if (!req.ppc.showReceipts) return next();
+  const x = await one("SELECT id FROM payments WHERE id = ? AND patient_id = ? AND paid_at IS NOT NULL", [int(req.params.id), req.pp.p.id]);
+  const SF = await import('../lib/signfile.js');
+  const last = x ? await SF.latest('recibo', x.id) : null; const pdf = last ? await SF.pdfOf(last.id) : null;
+  if (!pdf) return next();
+  await q('INSERT INTO audit_log (user_id, action, target) VALUES (NULL, ?, ?)', ['portal-recibo-assinado', `payment:${x.id}`]);
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="recibo-${x.id}-assinado.pdf"`, 'Cache-Control': 'no-store' }).send(pdf);
 });
 
 // ---------- termos ----------

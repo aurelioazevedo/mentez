@@ -71,6 +71,7 @@ import { birthdays as engageBirthdays, survey as engageSurvey, publicSurvey, fol
 import { settings as notifySettings, publicLink as notifyLink } from './routes/notify.js';
 import { webhook as gatewayWebhook, webhookMercadoPago, actions as gatewayActions, settings as gatewaySettings } from './routes/gateway.js';
 import { publicTv, settings as tvSettings, qrRedirect, publicReport } from './routes/tv.js';
+import signFileRoutes from './routes/signfile.js';
 import psyDocRoutes, { publicDoc, publicDocPdf, verifyPage, cloudReturn, settings as psyDocSettings } from './routes/psydocs.js';
 import { settings as icpCloudSettings } from './routes/icpcloud.js';
 import marketingRoutes, { publicOptOut } from './routes/marketing.js';
@@ -374,6 +375,7 @@ app.use('/configuracoes', requirePerm('usuarios'), configRoutes);
 app.use('/usuarios', requirePerm('usuarios'), userRoutes);
 app.use('/pacientes', requirePerm('cadastro'), patientRoutes);
 app.use('/documentos', requirePerm('prontuario'), psyDocRoutes);
+app.use('/assinar', requirePerm('prontuario'), signFileRoutes); // assinatura digital de recibos e do prontuário
 app.get('/assinatura/retorno', requirePerm('prontuario'), (req, res, next) => cloudReturn(req, res).catch(next)); // volta da certificadora (certificado em nuvem)
 app.use('/escalas', requirePerm('prontuario'), scaleStaff);
 app.use('/sessao-ia', requirePerm('prontuario'), sessionAiRoutes);

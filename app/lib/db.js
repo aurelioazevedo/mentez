@@ -1113,6 +1113,28 @@ const SCHEMA = [
     appt_mark INT NOT NULL DEFAULT 0,
     INDEX (patient_id, sent_at), INDEX (sent_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS signed_files (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    kind VARCHAR(20) NOT NULL,
+    ref_id INT NOT NULL,
+    user_id INT NOT NULL,
+    pdf MEDIUMBLOB NOT NULL,
+    via VARCHAR(10) NOT NULL,
+    provider VARCHAR(20) NULL,
+    signer_name VARCHAR(160) NULL,
+    signer_cpf_enc TEXT NULL,
+    issuer VARCHAR(160) NULL,
+    signed_at DATETIME NOT NULL,
+    INDEX (kind, ref_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS sign_bases (
+    kind VARCHAR(20) NOT NULL,
+    ref_id INT NOT NULL,
+    user_id INT NOT NULL,
+    pdf MEDIUMBLOB NOT NULL,
+    created DATETIME NOT NULL,
+    PRIMARY KEY (kind, ref_id, user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS icp_cloud_sessions (
     state VARCHAR(64) PRIMARY KEY,
     user_id INT NOT NULL,
@@ -1450,6 +1472,7 @@ const COLUMNS = [
   // PDF do documento psicológico e a versão assinada com ICP-Brasil
   ['psy_docs', 'icp_via', "ENUM('a1','externo','nuvem','govbr') NULL"],
   ['psy_docs', 'icp_provider', 'VARCHAR(20) NULL'],
+  ['icp_cloud_sessions', 'target', 'VARCHAR(40) NULL'],
   ['users', 'cloud_provider', 'VARCHAR(20) NULL'],
   ['patients', 'react_optin', 'TINYINT(1) NOT NULL DEFAULT 1'],
   // convênios

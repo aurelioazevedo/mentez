@@ -4,8 +4,8 @@ resumo: Escrever a evolução com rascunho automático, finalizar a sessão com 
 icone: file-text
 ordem: 5
 publico: equipe
-atualizado: 2026-12-05
-palavras: pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, ia na sessão, transcrição, gravação, resumo
+atualizado: 2026-12-10
+palavras: prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
 
@@ -17,6 +17,12 @@ palavras: pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmi
 
 ## Jogos na sessão
 Jogos registrados com **📝 Registrar** (na teleconsulta ou no consultório) aparecem no quadro **Jogos nesta sessão**. **Inserir no registro** coloca o resumo no texto da evolução. No prontuário, eles também aparecem na linha do tempo, num cartão **🎲 Jogos** por dia (só para quem jogou). Veja [Jogos](/ajuda/jogos).
+
+## Prontuário impresso com assinatura digital
+Ficha do paciente → aba **Prontuário** → **Imprimir ou assinar**: sai em papel timbrado só com os seus registros. No quadro **Assinatura digital** (não aparece na impressão):
+1. **Assinar com o certificado em nuvem** (aprova no celular) ou **Assinar com o A1**; com token A3 ou **gov.br**, baixe o PDF, assine em assinador.iti.br e envie de volta.
+2. Depois, **Baixar o PDF assinado**: um PDF com todos os seus registros até aquela data, assinado digitalmente (ICP-Brasil, ou gov.br como assinatura avançada).
+3. Novos registros não entram no PDF já assinado: assine de novo quando precisar de uma versão atualizada.
 
 ## Sigilo
 - Cada evolução é visível **só para o profissional que escreveu**, inclusive para administradores.

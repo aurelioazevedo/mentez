@@ -1141,10 +1141,12 @@ r.get('/:id/recibo', async (req, res, next) => {
   if (!x || !x.paid_at || x.origin === 'convenio' || !(Number(x.amount) > 0)) return next(); // convênio: não há recibo ao paciente; voluntário (R$ 0) também não
   if (!payVisible(req, x)) return next(forbidden());
   await audit(req, 'recibo-emitir', `payment:${x.id}`);
-  send(res, await receiptPage(x, req));
+  const mine = x.professional_id === req.user.id && can(req.user, 'prontuario');
+  const { signPanel } = await import('./signpanel.js');
+  send(res, await receiptPage(x, req, { sign: mine ? await signPanel({ kind: 'recibo', ref: x.id, userId: req.user.id, flash: req.flash }) : '' }));
 });
-// Recibo (também usado pelo portal do paciente). x = pagamento com name e cpf_enc do paciente.
-export async function receiptPage(x, req) {
+// Dados do recibo (página impressa e PDF para assinatura digital). x = pagamento com name e cpf_enc do paciente.
+export async function receiptData(x) {
   const cpf = decrypt(x.cpf_enc);
   const rl = await Fin.rule(x.professional_id);
   const issuer = Fin.issuerOf(x, rl);
@@ -1156,16 +1158,31 @@ export async function receiptPage(x, req) {
   const signer = byPro
     ? { name: fp.saved && fp.fullName && fp.fullName !== pro.name ? fp.fullName : proName(pro), line: `Psicólogo(a)${pro.crp ? ` · CRP ${pro.crp}` : ''}`, doc: proDoc || 'CPF: _______________________' }
     : { name: c.name, line: pro ? `Atendimento: ${proName(pro)}${pro.crp ? ` · CRP ${pro.crp}` : ''}` : '', doc: c.doc ? `CNPJ/CPF ${docFmt(c.doc)}` : (Tenancy.env('PRO_CPF') ? `CPF ${Tenancy.env('PRO_CPF')}` : 'CNPJ/CPF: _______________________') };
+  const city = (byPro && fp?.saved && fp.city) || c.city || '';
+  const contact = [(byPro && fp?.saved && fp.address) || c.address, c.phone, c.email, Brand.get().site].filter(Boolean).join(' · ');
+  const text = `Recebi de ${x.name}${cpf ? `, CPF ${Fiscal.cpfFmt(cpf)},` : ''} a importância de ${money(x.amount)} (${extenso(x.amount)}), referente a ${x.description}, paga em ${brDate(x.paid_at)} via ${label(x.method || 'outro').toLowerCase()}.`;
+  return { cpf, signer, city, contact, text, place: `${city}${city ? ', ' : ''}${longDate(dt(x.paid_at))}.` };
+}
+export async function receiptPdf(x) {
+  const r = await receiptData(x);
+  const { buildLetterPdf } = await import('../lib/pdfdoc.js');
+  return buildLetterPdf({ title: `Recibo · ${money(x.amount)}`, header: { name: r.signer.name, line: r.signer.line }, blocks: [{ text: r.text }, { text: 'Para clareza, firmo o presente.' }],
+    place: r.place, sign: r.signer, contact: r.contact, author: r.signer.name, subject: `recibo:${x.id}` });
+}
+// Recibo (também usado pelo portal do paciente). sign: quadro da assinatura digital (só para quem pode assinar); signedUrl: PDF assinado
+export async function receiptPage(x, req, { sign = '', signedUrl = '' } = {}) {
+  const { cpf, signer, place, contact } = await receiptData(x);
   return bare('Recibo', html`
-  <div class="print-bar"><button class="btn" data-print>Imprimir / salvar em PDF</button></div>
+  <div class="print-bar"><button class="btn" data-print>Imprimir / salvar em PDF</button>${signedUrl ? html` <a class="btn ghost" href="${signedUrl}">Baixar o recibo com assinatura digital</a>` : ''}</div>
+  ${sign}
   <article class="letter receipt">
     <header class="lh">${logoTag('')}<div><b>${signer.name}</b><span>${signer.line}</span></div></header>
     <h1>Recibo <span class="amount">${money(x.amount)}</span></h1>
     <p class="receipt-text">Recebi de <b>${x.name}</b>${cpf ? html`, CPF ${Fiscal.cpfFmt(cpf)},` : ''} a importância de <b>${money(x.amount)}</b> (${extenso(x.amount)}), referente a <b>${x.description}</b>, paga em ${brDate(x.paid_at)} via ${label(x.method || 'outro').toLowerCase()}.</p>
     <p class="receipt-text">Para clareza, firmo o presente.</p>
-    <footer class="lf"><p>${(byPro && fp?.saved && fp.city) || c.city || ''}${((byPro && fp?.saved && fp.city) || c.city) ? ', ' : ''}${longDate(dt(x.paid_at))}.</p>
+    <footer class="lf"><p>${place}</p>
       <div class="sign">${signer.name}<br>${signer.line}${signer.line ? html`<br>` : ''}<small>${signer.doc}</small></div>
-      <p class="lf-contact">${[(byPro && fp?.saved && fp.address) || c.address, c.phone, c.email, Brand.get().site].filter(Boolean).join(' · ')}</p></footer>
+      <p class="lf-contact">${contact}</p></footer>
   </article>`, 'bare print', req);
 }
 

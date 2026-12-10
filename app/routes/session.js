@@ -188,7 +188,7 @@ export async function timeline(req, p) {
   });
   return html`<section class="card pr-head">
       <div><h2>Prontuário</h2><p class="muted small">Linha do tempo das suas sessões e registros. Só você vê o que escreveu aqui — nenhum outro profissional, mesmo se o paciente for transferido.</p></div>
-      <div class="actions"><a class="btn" href="/pacientes/${p.id}/sessao">${draft ? 'Continuar registro' : '+ Nova sessão / registro'}</a>${recs.length ? html`<a class="btn ghost" href="/pacientes/${p.id}/evolucao">📈 Evolução do processo</a>` : ''}${recs.length ? html`<a class="btn ghost" href="/pacientes/${p.id}/prontuario" target="_blank">Imprimir</a>` : ''}</div>
+      <div class="actions"><a class="btn" href="/pacientes/${p.id}/sessao">${draft ? 'Continuar registro' : '+ Nova sessão / registro'}</a>${recs.length ? html`<a class="btn ghost" href="/pacientes/${p.id}/evolucao">📈 Evolução do processo</a>` : ''}${recs.length ? html`<a class="btn ghost" href="/pacientes/${p.id}/prontuario" target="_blank">Imprimir ou assinar</a>` : ''}</div>
     </section>
     ${draft ? html`<div class="flash info">Há um registro em rascunho (salvo ${brDateTime(draft.updated_at)}). <a class="link" href="/pacientes/${p.id}/sessao">Continuar</a></div>` : ''}
     ${dx ? html`<section class="card dx-now"><span class="ptl-lbl">Hipótese diagnóstica atual <small class="muted">(registro de ${brDate(dx.date)})</small></span>${dx.hypothesis ? html`<p>${dx.hypothesis}</p>` : ''}

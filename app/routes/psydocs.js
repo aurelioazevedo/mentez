@@ -340,14 +340,20 @@ export async function publicDoc(req, res) {
 // Retorno da certificadora (depois da aprovação no celular)
 export async function cloudReturn(req, res) {
   const st = String(req.query.state || '');
+  const SFR = await import('./signfile.js');
   if (req.query.error) {
-    const s = await (await import('../lib/db.js')).one('SELECT doc_id FROM icp_cloud_sessions WHERE state = ? AND user_id = ?', [st, req.user.id]);
+    const s = await (await import('../lib/db.js')).one('SELECT doc_id, target FROM icp_cloud_sessions WHERE state = ? AND user_id = ?', [st, req.user.id]);
     res.flash(req.query.error === 'access_denied' ? 'Assinatura não autorizada no aplicativo.' : `A certificadora recusou: ${String(req.query.error_description || req.query.error).slice(0, 160)}`, 'err');
-    return res.redirect(s ? `/documentos/${s.doc_id}#icp` : '/');
+    return res.redirect(s?.target ? SFR.backOf(s.target) : s?.doc_id ? `/documentos/${s.doc_id}#icp` : '/');
   }
   let docId = null;
   try {
     const f = await Cloud.finish({ state: st, code: req.query.code, userId: req.user.id, redirectUri: redirectUri(req) });
+    if (f.target) { // recibo ou prontuário
+      let back = SFR.backOf(f.target);
+      try { const o = await SFR.cloudFinish(req, f); back = o.back; res.flash(`${o.label} assinado com ${Cloud.PROVIDERS[f.provider].label}.`); } catch (e) { res.flash(`Não foi possível assinar: ${e.message}`, 'err'); }
+      return res.redirect(back);
+    }
     docId = f.docId;
     const d = await D.get(docId);
     if (!d || d.author_id !== req.user.id || d.status !== 'emitido') throw new Error('documento não encontrado.');

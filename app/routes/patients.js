@@ -654,8 +654,10 @@ r.get('/:id/prontuario', async (req, res, next) => {
   const records = await Rec.forPatient(p.id, req.user.id, { asc: true });
   const me = await one('SELECT name, title, crp FROM users WHERE id = ?', [req.user.id]);
   await audit(req, 'prontuario-imprimir', `patient:${p.id}`);
+  const sign = records.length && can(req.user, 'prontuario') ? await (await import('./signpanel.js')).signPanel({ kind: 'prontuario', ref: p.id, userId: req.user.id, flash: req.flash }) : '';
   send(res, bare(`Prontuário · ${nm(p)}`, html`
   <div class="print-bar"><button class="btn" data-print>Imprimir / salvar em PDF</button></div>
+  ${sign}
   <article class="letter">
     <header class="lh">${logoTag('')}<div><b>${me?.name || Brand.get().short}</b><span>${me?.title === 'Dr.' ? 'Psicólogo' : 'Psicóloga'}${me?.crp ? ` · CRP ${me.crp}` : ''}</span></div></header>
     <h1>Prontuário psicológico</h1>
