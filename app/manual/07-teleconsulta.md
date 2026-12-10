@@ -5,7 +5,7 @@ icone: video
 ordem: 7
 publico: equipe
 atualizado: 2026-12-10
-palavras: anotações, anotar, bloco de notas, links, materiais, economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+palavras: efeitos, filtros, filtro, pele, pele suave, maquiagem, câmera profissional, fundo, fundo virtual, desfocar fundo, desfoque, imagem de fundo, plano de fundo, background, consultório, escritório, paisagem, webp, anotações, anotar, bloco de notas, links, materiais, economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -39,6 +39,13 @@ O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, j
 - **Anotações** (só a profissional): abre o painel **Anotações da sessão**, ao lado das Mensagens (dá para alternar pelas abas). Escreva durante a sessão — salva sozinho — e, em **Links e materiais**, cole o link de um exercício, vídeo ou texto indicado, com um nome opcional. Só você vê. As anotações entram no rascunho da IA (se a sessão for transcrita) e aparecem na tela da sessão, com **Inserir no registro** e **Redigir a evolução com IA**. Veja [Registro da sessão](/ajuda/prontuario-e-sessao).
 - **Economizar**: liga a economia de dados — o vídeo vai em qualidade menor (360p) e a outra pessoa passa a enviar no mesmo limite, então vale para o que você envia e recebe. Em 45 min, o gasto cai de cerca de 0,5 a 1,7 GB por aparelho (HD) para 250 a 350 MB. Toque de novo para voltar ao HD; o aparelho lembra a escolha. A clínica define o padrão em [Configurações → Teleconsulta](/configuracoes/teleconsulta): desligado, ligado no celular ou sempre ligado.
 - **Seu vídeo (o pequeno) na vertical**: com o celular em pé, ele já aparece na vertical, acompanhando a câmera. O botão ▭/▯ no canto do vídeo pequeno (ao lado do **P/M/G**, que muda o tamanho) deixa na vertical ou na horizontal; o aparelho lembra a escolha.
+
+## Efeitos de vídeo: filtros e fundo
+Na sala própria da Mentez, o botão **Efeitos** (na barra) — ou **Filtros e fundo**, antes de entrar — abre o painel **Efeitos de vídeo**. Vale para a profissional e para o paciente, e também na página de teste de câmera.
+- **Filtros** (dá para combinar): **Pele suave** suaviza a pele sem borrar olhos e contornos; **Maquiagem discreta** dá um tom levemente corado à pele e define um pouco os lábios; **Câmera profissional** ajusta contraste, cores e luz, escurece de leve os cantos e desfoca suavemente o fundo, como numa câmera de lente boa.
+- **Fundo**: **Nenhum**, **Desfocar**, **Consultório**, **Escritório**, **Paisagem** ou uma imagem sua em **Enviar imagem**. A imagem é reduzida e convertida em WebP antes de ser usada (fica com poucos KB). A da profissional fica guardada na conta dela (até 6 imagens; o **×** remove); a do paciente fica só no aparelho dele (até 3).
+- O efeito vale para o que a outra pessoa vê e para o seu vídeo pequeno. O aparelho lembra a escolha para as próximas sessões. Tudo é processado no próprio aparelho: a imagem da câmera não vai para nenhum servidor.
+- O recorte da pessoa (fundo e Câmera profissional) leva alguns segundos para carregar na primeira vez. Em aparelhos mais simples o vídeo pode ficar menos fluido — o painel avisa; se acontecer, desligue algum filtro. Funciona no Chrome, Edge, Firefox e Safari atualizados.
 
 ## Jogos com crianças
 Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).

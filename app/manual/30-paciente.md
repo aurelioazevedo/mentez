@@ -4,8 +4,8 @@ resumo: Respostas para pacientes: entrar no app, confirmar ou remarcar, pagar co
 icone: user
 ordem: 30
 publico: paciente
-atualizado: 2026-12-05
-palavras: paciente, app, entrar, código, confirmar sessão, remarcar, cancelar, pix, pagar, recibo, termo, formulário, pré-anamnese, teleconsulta, link, câmera, microfone, sala de espera
+atualizado: 2026-12-10
+palavras: paciente, app, entrar, código, confirmar sessão, remarcar, cancelar, pix, pagar, recibo, termo, formulário, pré-anamnese, teleconsulta, link, câmera, microfone, sala de espera, filtro, fundo, desfocar, efeitos
 ---
 # Guia do paciente
 
@@ -25,7 +25,7 @@ A cobrança chega pelo WhatsApp com o Pix copia e cola e o QR code. No app, os p
 Os links chegam pelo WhatsApp. O termo é lido e aceito no celular. O formulário de primeira consulta pode ser salvo como rascunho e enviado depois; as respostas são sigilosas e só o profissional vê.
 
 ## Teleconsulta
-O link da sessão on-line chega no lembrete e aparece no app. Entre alguns minutos antes, permita câmera e microfone e, de preferência, use fones. Na sala própria da clínica, você fica na sala de espera até o profissional liberar.
+O link da sessão on-line chega no lembrete e aparece no app. Entre alguns minutos antes, permita câmera e microfone e, de preferência, use fones. Na sala própria da clínica, você fica na sala de espera até o profissional liberar. Em **Filtros e fundo** (ou no botão **Efeitos**, já na chamada) dá para suavizar a pele, usar uma maquiagem discreta, melhorar a imagem e desfocar ou trocar o fundo — inclusive por uma foto sua, que fica só no seu aparelho.
 
 ## Em crise
 Em caso de crise ou emergência, ligue 188 (CVV, 24 horas, gratuito) ou 192 (SAMU).

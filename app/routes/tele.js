@@ -155,6 +155,7 @@ const IC = {
   fit: SV('<path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><rect x="7.5" y="8" width="9" height="8" rx="1.5"/>'),
   saver: SV('<path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 17l3.5-5"/><circle cx="12" cy="17" r="1.4"/>'),
   notes: SV('<path d="M14 3H6.5A2.5 2.5 0 0 0 4 5.5v13A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
+  fx: SV('<path d="M12 3l1.6 3.9L17.5 8.5l-3.9 1.6L12 14l-1.6-3.9L6.5 8.5l3.9-1.6z"/><path d="M18.5 14.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8zM5.5 15.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>'),
   layout: SV('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>'),
   ai: SV('<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/>'),
   play: SV('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.8" r=".6" fill="currentColor"/>'),
@@ -163,9 +164,9 @@ const IC = {
 
 // Emojis de emoções para o chat (com nome, para leitores de tela)
 const EMOJIS = [['😊', 'Feliz'], ['🙂', 'Tranquilo(a)'], ['😌', 'Aliviado(a)'], ['😄', 'Animado(a)'], ['😂', 'Rindo'], ['🥰', 'Carinho'], ['😢', 'Triste'], ['😭', 'Chorando'], ['😔', 'Desanimado(a)'], ['😟', 'Preocupado(a)'], ['😰', 'Ansioso(a)'], ['😨', 'Com medo'], ['😠', 'Bravo(a)'], ['😤', 'Frustrado(a)'], ['😳', 'Envergonhado(a)'], ['😴', 'Cansado(a)'], ['🤔', 'Pensativo(a)'], ['😮', 'Surpreso(a)'], ['❤️', 'Coração'], ['🤗', 'Abraço'], ['🙏', 'Obrigado(a)'], ['👍', 'Ok'], ['👋', 'Olá / tchau'], ['💪', 'Força']];
-function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null, saver = 'off', notes = null }) {
+function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null, saver = 'off', notes = null, bgs = null }) {
   const peer = role === 'pro' ? String(who || '').trim().split(/\s+/)[0] : role === 'pac' ? (pro || 'Psicóloga') : '';
-  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer, saver, notes: notes ? { url: notes.url, text: notes.text, links: notes.links } : null };
+  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer, saver, notes: notes ? { url: notes.url, text: notes.text, links: notes.links } : null, bgs };
   return bare(title, html`<main class="tele tele-${role}" data-tele data-role="${role}">
     <script type="application/json" id="tele-cfg">${raw(JSON.stringify(cfg).replace(/</g, '\\u003c'))}</script>
     <header class="tele-top"><span class="tele-brand">${appLogo('tele-logo')}</span><div class="tele-who"><b>${who}</b><small>${role === 'pac' ? (pro ? `com ${pro}` : 'Teleconsulta') : when}</small></div><span class="tele-recbadge" data-recbadge hidden><i></i>${role === 'pro' ? 'Transcrevendo' : 'Sessão sendo transcrita'}</span>${role === 'pro' && timer ? html`<div class="tele-clock" data-clock aria-label="Relógio e tempo de sessão"><span class="tc-seg tc-nowwrap" title="Horário atual">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')}<span class="tc-now" data-clock-now>--:--</span></span>
@@ -176,7 +177,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
     <section class="tele-stage">
       <video class="tele-remote" data-remote playsinline autoplay></video>
       <div class="tele-wait" data-wait><div><p class="tele-wait-t" data-wait-t>${closed || (role === 'pac' ? 'Antes de entrar, confira se a sua câmera e o microfone estão funcionando.' : 'Entre na sala. Assim que o paciente chegar, a chamada começa.')}</p>
-        ${closed ? '' : html`<div class="tele-meter" aria-hidden="true"><i data-meter></i></div><button class="btn big" data-join>${role === 'pac' ? 'Entrar na sala de espera' : 'Entrar na sala'}</button>`}
+        ${closed ? '' : html`<div class="tele-meter" aria-hidden="true"><i data-meter></i></div><button class="btn big" data-join>${role === 'pac' ? 'Entrar na sala de espera' : 'Entrar na sala'}</button><button type="button" class="tele-fxlink" data-fx-toggle>${IC.fx}Filtros e fundo</button>`}
         <p class="tele-hint muted small">${role === 'pac' ? 'Use fones de ouvido e um lugar reservado. A sessão não é gravada.' : 'A chamada vai direto entre os aparelhos e não é gravada.'}</p></div></div>
       ${role === 'pro' ? html`<div class="tele-admit" data-admit hidden role="alertdialog" aria-live="assertive"><span class="tele-admit-ic" aria-hidden="true">${IC.bell}</span>
         <div><b data-admit-name>Paciente</b><small>está na sala de espera aguardando autorização</small></div>
@@ -197,11 +198,32 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
             <form class="tele-link-f" data-notes-link><input name="url" inputmode="url" autocomplete="off" placeholder="Colar o link (https://…)" aria-label="Link"><input name="title" maxlength="120" autocomplete="off" placeholder="Nome (opcional)" aria-label="Nome do link"><button class="btn sm">Adicionar</button></form></div>
           <small class="tele-notes-st" data-notes-st aria-live="polite"></small></section>` : ''}</aside>
       ${play ? html`<section class="tele-play" data-play hidden aria-label="Jogos"></section>` : ''}
+      ${closed ? '' : html`<div class="tele-fx" data-fxp hidden role="dialog" aria-labelledby="tele-fx-t">
+        <div class="tele-fx-h"><b id="tele-fx-t">Efeitos de vídeo</b><button type="button" data-fx-close title="Fechar" aria-label="Fechar os efeitos">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>')}</button></div>
+        <p class="tele-fx-s">Filtros</p>
+        <div class="tele-fx-f" role="group" aria-label="Filtros">
+          <button type="button" data-fxf="skin" aria-pressed="false"><i class="fxi fxi-skin" aria-hidden="true"></i>Pele suave</button>
+          <button type="button" data-fxf="makeup" aria-pressed="false"><i class="fxi fxi-make" aria-hidden="true"></i>Maquiagem discreta</button>
+          <button type="button" data-fxf="pro" aria-pressed="false"><i class="fxi fxi-pro" aria-hidden="true"></i>Câmera profissional</button>
+        </div>
+        <p class="tele-fx-s">Fundo</p>
+        <div class="tele-fx-bgs" data-fx-bgs role="group" aria-label="Fundo">
+          <button type="button" data-fxbg="none" aria-pressed="true"><span class="bgt bgt-none" aria-hidden="true"></span>Nenhum</button>
+          <button type="button" data-fxbg="blur" aria-pressed="false"><span class="bgt bgt-blur" aria-hidden="true"></span>Desfocar</button>
+          <button type="button" data-fxbg="consultorio" aria-pressed="false"><img class="bgt" src="/static/img/tele-fundos/consultorio-p.webp" alt="" loading="lazy">Consultório</button>
+          <button type="button" data-fxbg="escritorio" aria-pressed="false"><img class="bgt" src="/static/img/tele-fundos/escritorio-p.webp" alt="" loading="lazy">Escritório</button>
+          <button type="button" data-fxbg="paisagem" aria-pressed="false"><img class="bgt" src="/static/img/tele-fundos/paisagem-p.webp" alt="" loading="lazy">Paisagem</button>
+          <span class="tele-fx-mine" data-fx-mine></span>
+          <label class="tele-fx-up" title="A imagem é reduzida e convertida em WebP antes de ser usada"><input type="file" accept="image/*" data-fx-file><span class="bgt bgt-up" aria-hidden="true">+</span>Enviar imagem</label>
+        </div>
+        <small class="tele-fx-st" data-fx-st aria-live="polite">${role === 'pro' ? 'As imagens que você enviar ficam guardadas só para você.' : 'A imagem que você enviar fica só neste aparelho.'}</small>
+      </div>`}
     </section>
     <nav class="tele-bar" data-bar hidden>
       <button type="button" data-mic aria-pressed="true" title="Microfone">${IC.mic}${IC.micOff}<span>Microfone</span></button>
       <button type="button" data-cam aria-pressed="true" title="Câmera">${IC.cam}${IC.camOff}<span>Câmera</span></button>
       <button type="button" data-flip hidden title="Trocar de câmera">${IC.flip}<span>Trocar câmera</span></button>
+      <button type="button" data-fx-toggle title="Efeitos: filtros de imagem e fundo">${IC.fx}<span>Efeitos</span></button>
       <button type="button" data-screen hidden title="Compartilhar a tela">${IC.screen}<span>Tela</span></button>
       ${ai ? html`<button type="button" data-ai class="${ai.state === 'ok' ? '' : 'na'}" title="Transcrever com IA: o rascunho da evolução vai para o prontuário">${IC.ai}<span data-ai-label>Transcrever</span></button>` : ''}
       ${play && role === 'pro' ? html`<button type="button" data-play-toggle title="Jogos com a criança">${IC.play}<span>Jogos</span></button>` : ''}
@@ -219,7 +241,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <div class="tele-ask-opts"><button type="button" class="btn sm" data-ai-consent="papel">Assinou em papel</button><button type="button" class="btn ghost sm" data-ai-consent="enviar">Enviar o termo (WhatsApp e e-mail)</button><button type="button" class="btn ghost sm" data-ai-consent="sem">Seguir sem gravar</button></div></div>` : ''}
     ${patientLink ? html`<p class="tele-share">Link do paciente: <button type="button" class="btn ghost btn-sm" data-copy-text="${patientLink}">Copiar link</button></p>` : ''}
   </main>
-  <script src="/static/tele.js?v=${VERSION}" defer></script>${play ? html`<script src="/static/baralhos.js?v=${Decks.version()}" defer></script><script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos2.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` : ''}`, 'tele-body', req);
+  <script src="/static/tele-fx.js?v=${VERSION}" defer></script><script src="/static/tele.js?v=${VERSION}" defer></script>${play ? html`<script src="/static/baralhos.js?v=${Decks.version()}" defer></script><script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos2.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>` : ''}`, 'tele-body', req);
 }
 const whenOf = (a) => `${weekday(String(a.starts_at).slice(0, 10))}, ${brDate(a.starts_at).slice(0, 5)} às ${String(a.starts_at).slice(11, 16)} · ${a.duration_min} min`;
 const APPT = 'SELECT a.*, p.name, p.social_name, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?';
@@ -247,6 +269,32 @@ async function staffAppt(req) {
   if (!canSeePatient(req.user, a) || !isClinician(req.user.role)) throw forbidden();
   return a;
 }
+// ---------- imagens de fundo da profissional (efeitos de vídeo) ----------
+// O navegador já reduz a imagem; aqui ela é convertida em WebP de até 1280 px (poucos KB) e guardada só para quem enviou.
+const BG_MAX = 6;
+const bgList = async (userId) => (await q('SELECT id FROM tele_backgrounds WHERE user_id = ? ORDER BY id', [userId])).map((r) => ({ id: r.id, url: `/teleconsulta/fundos/${r.id}` }));
+staff.post('/fundos', express.raw({ type: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'image/avif'], limit: '8mb' }), async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ ok: false, error: 'Escolha uma imagem (JPG, PNG ou WebP).' });
+  const n = (await one('SELECT COUNT(*) AS n FROM tele_backgrounds WHERE user_id = ?', [req.user.id])).n;
+  if (Number(n) >= BG_MAX) return res.status(400).json({ ok: false, error: `Você já tem ${BG_MAX} imagens. Remova uma para enviar outra.` });
+  let out;
+  try {
+    const sharp = (await import('sharp')).default;
+    out = await sharp(req.body, { limitInputPixels: 60e6 }).rotate().resize(1280, 1280, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+  } catch { return res.status(400).json({ ok: false, error: 'Não foi possível ler esta imagem. Tente uma foto em JPG ou PNG.' }); }
+  const r = await q('INSERT INTO tele_backgrounds (user_id, data, bytes) VALUES (?, ?, ?)', [req.user.id, out, out.length]);
+  await audit(req, 'tele-fundo-enviar', String(r.insertId));
+  res.json({ ok: true, id: r.insertId, url: `/teleconsulta/fundos/${r.insertId}`, kb: Math.round(out.length / 1024), list: await bgList(req.user.id) });
+});
+staff.get('/fundos/:bg', async (req, res, next) => {
+  const r = await one('SELECT data FROM tele_backgrounds WHERE id = ? AND user_id = ?', [int(req.params.bg), req.user.id]);
+  if (!r) return next();
+  res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=31536000, immutable' }).send(r.data);
+});
+staff.post('/fundos/:bg/remover', async (req, res) => {
+  await q('DELETE FROM tele_backgrounds WHERE id = ? AND user_id = ?', [int(req.params.bg), req.user.id]);
+  res.json({ ok: true, list: await bgList(req.user.id) });
+});
 // Pacientes aguardando autorização (para o aviso sonoro em qualquer tela do sistema)
 staff.get('/espera', async (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -261,7 +309,7 @@ staff.get('/:id', async (req, res, next) => {
   const ai = await aiFor(req, a);
   const play = await Play.isOn() ? { catalog: Play.catalog(), logUrl: '/jogos/registro', patient: a.patient_id, appt: a.id, kid: firstName(a), proName: String(req.user.name || '').trim().split(/\s+/)[0] } : null;
   const notes = can(req.user, 'prontuario') ? { url: `/teleconsulta/${a.id}/notas`, ...(await Notes.get(a.id, req.user.id)) } : null;
-  send(res, roomPage(req, { notes, ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
+  send(res, roomPage(req, { notes, ai, play, bgs: { up: '/teleconsulta/fundos', list: await bgList(req.user.id) }, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
 });
 // Anotações da profissional durante a sessão (só quem escreveu vê)
 staff.get('/:id/notas', async (req, res, next) => {

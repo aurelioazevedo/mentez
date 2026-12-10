@@ -115,10 +115,11 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     local.srcObject = stream;
     levelMeter(stream);
     paintFacing(); camButtons();
+    if (fxWant()) applyFx();
     return stream;
   }
   // ---------- trocar de câmera (frontal/traseira no celular; outra webcam no computador) ----------
-  const paintFacing = () => { const f = stream?.getVideoTracks()[0]?.getSettings?.().facingMode; if (f === 'environment') root.dataset.facing = 'environment'; else delete root.dataset.facing; };
+  const paintFacing = () => { const f = (fxRaw || stream?.getVideoTracks()[0])?.getSettings?.().facingMode; if (f === 'environment') root.dataset.facing = 'environment'; else delete root.dataset.facing; };
   async function videoInputs() { try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); } catch { return []; } }
   async function camButtons() {
     const fb = $('[data-flip]'); if (fb) fb.hidden = !(stream?.getVideoTracks().length && (await videoInputs()).length > 1);
@@ -127,9 +128,9 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   navigator.mediaDevices?.addEventListener?.('devicechange', () => camButtons());
   const videoSender = () => pc?.getSenders().find((s) => s.track?.kind === 'video');
   async function flipCam(btn) {
-    const cur = stream?.getVideoTracks()[0]; if (!cur) return;
+    const cur = fxRaw || stream?.getVideoTracks()[0]; if (!cur) return;
     const cams = await videoInputs(); if (cams.length < 2) return;
-    const set = cur.getSettings?.() || {}; const on = cur.enabled;
+    const set = cur.getSettings?.() || {}; const on = (stream.getVideoTracks()[0] || cur).enabled;
     const idx = cams.findIndex((d) => d.deviceId === set.deviceId);
     const tries = [];
     if (set.facingMode) tries.push({ facingMode: { exact: set.facingMode === 'environment' ? 'user' : 'environment' } });
@@ -141,6 +142,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     if (!nt) { try { nt = (await navigator.mediaDevices.getUserMedia({ video: set.deviceId ? { deviceId: { exact: set.deviceId } } : { facingMode: 'user' } })).getVideoTracks()[0]; } catch { /* sem câmera */ } }
     btn.disabled = false;
     if (!nt) { setStatus('Não foi possível trocar de câmera', 'warn'); return; }
+    if (fx) { fxRaw = nt; fx.setSource(nt); paintFacing(); return; } // com efeitos: só troca a origem, o vídeo enviado continua o mesmo
     nt.enabled = on; stream.removeTrack(cur); stream.addTrack(nt);
     if (!screen) { const s = videoSender(); if (s) await s.replaceTrack(nt).catch(() => {}); local.srcObject = null; local.srcObject = stream; local.play?.().catch(() => {}); }
     paintFacing(); applySaver();
@@ -163,6 +165,104 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     } catch { /* navegador sem esse controle: segue em HD */ }
   }
   applySaver();
+  // ---------- efeitos de vídeo: filtros (pele, maquiagem, câmera profissional) e fundo (desfocado ou imagem) ----------
+  // Processados no próprio aparelho (tele-fx.js). Com efeitos, o vídeo enviado é a imagem tratada; a câmera de verdade fica em fxRaw.
+  const FX_KEY = `tele-fx-${cfg.role}`; const FX_IMGS = `tele-fx-imgs-${cfg.role}`;
+  const BGS = { consultorio: '/static/img/tele-fundos/consultorio.webp', escritorio: '/static/img/tele-fundos/escritorio.webp', paisagem: '/static/img/tele-fundos/paisagem.webp' };
+  let fxSt = { skin: false, makeup: false, pro: false, bg: 'none' };
+  try { fxSt = { ...fxSt, ...JSON.parse(localStorage.getItem(FX_KEY) || '{}') }; } catch { /* sem armazenamento */ }
+  let fx = null; let fxRaw = null; let fxBusy = null;
+  // imagens enviadas: da profissional ficam no servidor (cfg.bgs); do paciente, só neste aparelho
+  let myBgs = cfg.bgs ? cfg.bgs.list.slice() : (() => { try { return JSON.parse(localStorage.getItem(FX_IMGS) || '[]').map((u, i) => ({ id: `l${i}`, url: u })); } catch { return []; } })();
+  const fxSupported = () => !!window.TeleFX?.supported();
+  const fxWant = () => fxSupported() && (fxSt.skin || fxSt.makeup || fxSt.pro || fxSt.bg !== 'none');
+  const bgUrl = (k) => BGS[k] || myBgs.find((b) => `u${b.id}` === k)?.url || '';
+  const fxOpts = () => ({ ...fxSt, img: bgUrl(fxSt.bg) });
+  async function swapSent(t) {
+    if (!screen) { const s = videoSender(); if (s) await s.replaceTrack(t).catch(() => {}); local.srcObject = null; local.srcObject = stream; local.play?.().catch(() => {}); }
+    applySaver();
+  }
+  function fxOff(msg) {
+    if (!fx) return; const f = fx; const r = fxRaw; fx = null; fxRaw = null;
+    const out = stream.getVideoTracks()[0]; if (r) { r.enabled = out ? out.enabled : true; if (out) stream.removeTrack(out); if (r.readyState === 'live') stream.addTrack(r); }
+    f.stop(); if (r) swapSent(r);
+    if (msg) setStatus(msg, 'warn'); paintFx();
+  }
+  async function applyFx() {
+    if (fxBusy) { await fxBusy; }
+    fxBusy = (async () => {
+      if (!fxWant()) { fxOff(); return; }
+      if (fx) { fx.set(fxOpts()); return; }
+      const cur = stream?.getVideoTracks()[0]; if (!cur || cur.readyState !== 'live') return;
+      let f; let out;
+      try { f = TeleFX.create({ onError: (m) => fxOff(m), onInfo: (m) => fxInfo(m) }); out = await f.start(cur, fxOpts()); }
+      catch { try { f?.stop(); } catch { /* ok */ } fxInfo('Este aparelho não conseguiu aplicar os efeitos de vídeo.'); return; }
+      fx = f; fxRaw = cur; out.enabled = cur.enabled;
+      stream.removeTrack(cur); stream.addTrack(out); await swapSent(out);
+    })();
+    try { await fxBusy; } finally { fxBusy = null; paintFx(); }
+  }
+  const fxNote = $('[data-fx-st]')?.textContent || '';
+  const fxInfo = (m) => { const el = $('[data-fx-st]'); if (el) el.textContent = m || fxNote; };
+  function paintFx() {
+    const p = $('[data-fxp]'); if (!p) return;
+    p.querySelectorAll('[data-fxf]').forEach((b) => b.setAttribute('aria-pressed', fxSt[b.dataset.fxf] ? 'true' : 'false'));
+    const mine = $('[data-fx-mine]');
+    if (mine) {
+      mine.replaceChildren(...myBgs.map((b, i) => {
+        const w = document.createElement('span'); w.className = 'tele-fx-u';
+        const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.fxbg = `u${b.id}`; bt.title = 'Usar esta imagem de fundo';
+        const im = document.createElement('img'); im.className = 'bgt'; im.alt = ''; im.src = b.url; bt.append(im, document.createTextNode(`Imagem ${i + 1}`));
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'tele-fx-del'; del.dataset.fxdel = String(b.id); del.title = 'Remover esta imagem'; del.setAttribute('aria-label', `Remover a imagem ${i + 1}`); del.textContent = '×';
+        w.append(bt, del); return w;
+      }));
+    }
+    p.querySelectorAll('[data-fxbg]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.fxbg === fxSt.bg ? 'true' : 'false'));
+    const on = fxSt.skin || fxSt.makeup || fxSt.pro || fxSt.bg !== 'none';
+    root.querySelectorAll('[data-fx-toggle]').forEach((b) => b.classList.toggle('on', on));
+  }
+  const fxSave = () => { try { localStorage.setItem(FX_KEY, JSON.stringify(fxSt)); } catch { /* ok */ } };
+  function fxPanel(show) {
+    const p = $('[data-fxp]'); if (!p) return;
+    if (!fxSupported()) { setStatus('Este navegador não aplica efeitos de vídeo. Use o Chrome, o Edge ou o Safari atualizado.', 'warn'); return; }
+    p.hidden = show == null ? !p.hidden : !show; if (!p.hidden) paintFx();
+  }
+  async function fxUpload(file) {
+    if (!file || !/^image\//.test(file.type || 'image/')) { fxInfo('Escolha um arquivo de imagem (JPG, PNG ou WebP).'); return; }
+    fxInfo('Preparando a imagem…');
+    let blob; try { blob = await TeleFX.shrink(file, cfg.bgs ? 1600 : 1280, cfg.bgs ? 0.88 : 0.8); } catch { fxInfo('Não foi possível abrir esta imagem.'); return; }
+    if (cfg.bgs) {
+      try {
+        const r = await fetch(cfg.bgs.up, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type, Accept: 'application/json' }, body: blob });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) { fxInfo(j.error || 'Não foi possível enviar a imagem.'); return; }
+        myBgs = j.list; fxSt.bg = `u${j.id}`; fxInfo(`Imagem salva (${j.kb} KB, WebP).`);
+      } catch { fxInfo('Sem conexão para enviar a imagem. Tente de novo.'); return; }
+    } else {
+      const data = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); });
+      let list = []; try { list = JSON.parse(localStorage.getItem(FX_IMGS) || '[]'); } catch { /* ok */ }
+      list = [...list, data].slice(-3);
+      try { localStorage.setItem(FX_IMGS, JSON.stringify(list)); } catch { list = [data]; try { localStorage.setItem(FX_IMGS, JSON.stringify(list)); } catch { /* sem espaço: usa só agora */ } }
+      myBgs = list.map((u, i) => ({ id: `l${i}`, url: u })); fxSt.bg = `u${myBgs[myBgs.length - 1].id}`;
+      fxInfo(`Imagem pronta (${Math.max(1, Math.round(blob.size / 1024))} KB). Ela fica só neste aparelho.`);
+    }
+    fxSave(); paintFx(); applyFx();
+  }
+  async function fxDelete(id) {
+    if (cfg.bgs) {
+      try { const r = await fetch(`${cfg.bgs.up}/${encodeURIComponent(id)}/remover`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } }); const j = await r.json(); if (j.ok) myBgs = j.list; } catch { fxInfo('Não foi possível remover agora.'); return; }
+    } else {
+      let list = []; try { list = JSON.parse(localStorage.getItem(FX_IMGS) || '[]'); } catch { /* ok */ }
+      list.splice(Number(String(id).slice(1)), 1); try { localStorage.setItem(FX_IMGS, JSON.stringify(list)); } catch { /* ok */ }
+      myBgs = list.map((u, i) => ({ id: `l${i}`, url: u }));
+    }
+    if (fxSt.bg === `u${id}` || !bgUrl(fxSt.bg) && !['none', 'blur'].includes(fxSt.bg)) { fxSt.bg = 'none'; fxSave(); applyFx(); }
+    paintFx();
+  }
+  $('[data-fx-file]')?.addEventListener('change', (e) => { const f = e.target.files?.[0]; e.target.value = ''; fxUpload(f); });
+  if (!fxSupported()) root.querySelectorAll('[data-fx-toggle]').forEach((b) => { b.hidden = true; });
+  if (fxSt.bg.startsWith('u') && !bgUrl(fxSt.bg)) fxSt.bg = 'none';
+  paintFx();
   // ---------- compartilhar a tela (profissional e paciente, onde o navegador permite) ----------
   const tellPeer = (msg) => { if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(msg)); return; } catch { /* usa o servidor */ } } if (joined) post(msg); };
   async function shareOff(b) {
@@ -309,7 +409,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     if (typeof aiRec !== 'undefined' && aiRec) aiStop();
     ended = true; clearInterval(statsTimer);
     try { pc?.close(); } catch { /* ok */ }
-    es?.close(); stream?.getTracks().forEach((t) => t.stop()); screen?.getTracks().forEach((t) => t.stop());
+    es?.close(); stream?.getTracks().forEach((t) => t.stop()); screen?.getTracks().forEach((t) => t.stop()); try { fx?.stop(); fxRaw?.stop(); } catch { /* ok */ } fx = null; fxRaw = null;
     remote.srcObject = null; local.srcObject = null; bar.hidden = true;
     setStatus('Sessão encerrada'); showWait(text); joinBtn.hidden = true;
     // fecha o jogo e a tela cheia; o paciente vê uma tela de despedida no lugar da última imagem
@@ -349,14 +449,14 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   // controles
   const toggle = (btn, kind) => {
     const tracks = kind === 'audio' ? stream.getAudioTracks() : stream.getVideoTracks();
-    const on = !tracks[0]?.enabled; tracks.forEach((t) => { t.enabled = on; });
+    const on = !tracks[0]?.enabled; tracks.forEach((t) => { t.enabled = on; }); if (kind === 'video' && fxRaw) fxRaw.enabled = on;
     btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.classList.toggle('off', !on);
   };
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.matches('[data-join]')) join();
     else if (b.matches('[data-media-hide]')) $('[data-media-help]').hidden = true;
-    else if (b.matches('[data-media-retry]')) { if (joined) { location.reload(); return; } try { stream?.getTracks().forEach((t) => t.stop()); } catch { /* ok */ } stream = null; b.disabled = true; try { await startMedia(); if (!stream.getAudioTracks().length || !stream.getVideoTracks().length) { b.disabled = false; return; } $('[data-media-help]')?.setAttribute('hidden', ''); waitT.textContent = cfg.role === 'pac' ? 'Câmera e microfone funcionando ✓ Agora toque em “Entrar na sala de espera”.' : 'Câmera e microfone funcionando ✓'; setStatus(cfg.role === 'pac' ? 'Pronto para entrar' : 'Pronta para entrar', 'ok'); } catch { /* a ajuda já foi mostrada */ } b.disabled = false; }
+    else if (b.matches('[data-media-retry]')) { if (joined) { location.reload(); return; } try { fx?.stop(); fxRaw?.stop(); stream?.getTracks().forEach((t) => t.stop()); } catch { /* ok */ } fx = null; fxRaw = null; stream = null; b.disabled = true; try { await startMedia(); if (!stream.getAudioTracks().length || !stream.getVideoTracks().length) { b.disabled = false; return; } $('[data-media-help]')?.setAttribute('hidden', ''); waitT.textContent = cfg.role === 'pac' ? 'Câmera e microfone funcionando ✓ Agora toque em “Entrar na sala de espera”.' : 'Câmera e microfone funcionando ✓'; setStatus(cfg.role === 'pac' ? 'Pronto para entrar' : 'Pronta para entrar', 'ok'); } catch { /* a ajuda já foi mostrada */ } b.disabled = false; }
     else if (b.matches('[data-media-skip]')) { noMedia = true; stream = new MediaStream(); $('[data-media-help]').hidden = true; setStatus('Sem câmera e microfone: você vê e ouve, mas não aparece', 'warn'); join(); }
     else if (b.matches('[data-admit-ok]')) admit();
     else if (b.matches('[data-admit-mute]')) { muted = !muted; b.setAttribute('aria-pressed', muted ? 'true' : 'false'); b.classList.toggle('off', muted); b.title = muted ? 'Ativar o alerta sonoro' : 'Silenciar o alerta'; }
@@ -370,6 +470,11 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     else if (b.matches('[data-ptab]')) setView(b.dataset.ptab);
     else if (b.matches('[data-chat-close]')) chatOpen(false);
     else if (b.matches('[data-flip]')) flipCam(b);
+    else if (b.matches('[data-fx-toggle]')) fxPanel();
+    else if (b.matches('[data-fx-close]')) fxPanel(false);
+    else if (b.matches('[data-fxf]')) { const k = b.dataset.fxf; fxSt[k] = !fxSt[k]; fxSave(); paintFx(); applyFx(); }
+    else if (b.matches('[data-fxbg]')) { fxSt.bg = b.dataset.fxbg; fxSave(); paintFx(); applyFx(); }
+    else if (b.matches('[data-fxdel]')) fxDelete(b.dataset.fxdel);
     else if (b.matches('[data-fit]')) { root.dataset.vfit = root.dataset.vfit === 'fill' ? 'fit' : 'fill'; try { localStorage.setItem(FIT_KEY, root.dataset.vfit); } catch { /* ok */ } paintFit(); }
     else if (b.matches('[data-screen]')) { if (screen) shareOff(b); else shareOn(b); }
     else if (b.matches('[data-saver]')) { saverMe = !saverMe; try { localStorage.setItem(SAVER_KEY, saverMe ? '1' : '0'); } catch { /* ok */ } applySaver(); tellPeer({ type: 'saver', on: saverMe }); setStatus(saverMe ? 'Economia de dados ligada' : 'Vídeo em HD', 'ok'); }

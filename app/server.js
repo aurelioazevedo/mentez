@@ -125,13 +125,14 @@ function formAction(req) {
 app.use((req, res, next) => {
   const EMBED_ORIGINS = String(Tenancy.env('EMBED_ORIGINS') || '').trim(); // sites da clínica que podem exibir o agendamento
   const embeddable = req.path === '/agendar' || req.path.startsWith('/agendar/');
+  const tele = /^\/(teleconsulta|tc)(\/|$)/.test(req.path); // efeitos de vídeo (fundo) usam WebAssembly
   res.set({
     'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet, noimageindex',
     'X-Content-Type-Options': 'nosniff',
     ...(embeddable ? {} : { 'X-Frame-Options': 'DENY' }),
     'Referrer-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), geolocation=(), interest-cohort=()',
-    'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; form-action ${formAction(req)}; frame-ancestors ${embeddable ? `'self' ${EMBED_ORIGINS}` : "'none'"}; base-uri 'none'`,
+    'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'${tele ? " 'wasm-unsafe-eval'" : ''}; form-action ${formAction(req)}; frame-ancestors ${embeddable ? `'self' ${EMBED_ORIGINS}` : "'none'"}; base-uri 'none'`,
   });
   if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000');
   next();
