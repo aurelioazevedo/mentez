@@ -4,7 +4,7 @@ resumo: E-mails automáticos que acompanham a clínica nova nos 14 dias de teste
 icone: megaphone
 ordem: 36
 publico: equipe
-atualizado: 2026-12-09
+atualizado: 2026-12-10
 palavras: painel, marketing, campanha, e-mail, boas-vindas, onboarding, teste grátis, 14 dias, dicas, régua de e-mails, indique e ganhe, indicação, desconto, descadastro, não quero mais receber, canais de ajuda
 ---
 
@@ -38,7 +38,8 @@ Se o programa de indicação estiver desligado, o convite não sai.
 - **Restaurar textos padrão** volta todos os textos ao modelo da Mentez.
 
 ## Prévia e teste
-- **Ver prévia** abre o e-mail pronto, com os dados de uma clínica.
+- **Clínica usada na prévia e no teste** fica no alto da página. Ao trocar a clínica, a página recarrega e a prévia e o teste passam a usar os dados dela.
+- **Ver prévia** abre o e-mail pronto, com os dados dessa clínica.
 - **Enviar teste para mim** manda o e-mail para o seu e-mail do Painel, com os dados da clínica escolhida em **Clínica usada na prévia e no teste**.
 - A prévia e o teste usam os textos salvos: salve antes de testar uma mudança.
 

@@ -41,6 +41,7 @@ export function mount(handle, { layout, need, log }) {
     const c = await O.config(); const mc = await PC.mailConfig(); const ready = PC.mailReady(mc);
     const st = await O.stats(); const hist = await O.history(); const rc = await Referral.config(true);
     const tenants = (await T.all()).filter((t) => t.status === 'ativa').sort((a, b) => b.id - a.id).slice(0, 60);
+    const pick = tenants.find((t) => t.id === Number(req.query.clinic)) || tenants[0] || null; const cq = pick ? `&clinic=${pick.id}` : '';
     const steps = [...c.steps, { key: '', day: '', subject: '', body: '', button: '', url: '', trialOnly: false, active: true }];
     const stepForm = (s, i) => html`<details class="card onb-step">
       <summary><b>${s.key ? `Dia ${s.day}` : '+ Adicionar e-mail'}</b> ${s.key ? html`<span>${s.subject}</span>${!s.active ? html` <span class="badge b-cancelada">pausado</span>` : ''}${s.trialOnly ? html` <span class="badge b-agendada">só em teste</span>` : ''}` : ''}</summary>
@@ -54,14 +55,17 @@ export function mount(handle, { layout, need, log }) {
         <label class="fld"><span>Botão (texto)</span><input name="s${i}_button" value="${s.button}" maxlength="60"></label>
         <label class="fld"><span>Botão (link)</span><input name="s${i}_url" value="${s.url}" maxlength="300" placeholder="{link}/agenda"></label>
         ${s.key ? html`<p class="span2 small muted" style="margin:0">Para remover este e-mail, apague o assunto ou o texto e salve.</p>
-        <div class="span2 actions"><a class="btn ghost btn-sm" href="/campanha/previa?step=${s.key}" target="_blank" rel="noopener">Ver prévia</a>
-          <button class="btn ghost btn-sm" formaction="/campanha/teste?step=${s.key}" ${ready ? '' : raw('disabled')}>Enviar teste para mim</button></div>` : ''}
+        <div class="span2 actions"><a class="btn ghost btn-sm" href="/campanha/previa?step=${s.key}${cq}" target="_blank" rel="noopener">Ver prévia</a>
+          <button class="btn ghost btn-sm" formaction="/campanha/teste?step=${s.key}${cq}" ${ready ? '' : raw('disabled')}>Enviar teste para mim</button></div>` : ''}
       </div></details>`;
     send(res, layout(req, 'Campanha de boas-vindas', html`<header class="ph"><div><p class="eyebrow">Marketing da Mentez</p><h1>Campanha de boas-vindas</h1>
       <p class="muted">E-mails automáticos com o visual da Mentez que acompanham cada clínica nova durante os ${Number(process.env.MENTEZ_TRIAL_DAYS || 14)} dias de teste: orientações de uso e canais para tirar dúvidas. Depois que a clínica assina, ela recebe o convite do “Indique e ganhe” com as regras de desconto que estiverem valendo no momento do envio.</p></div></header>
       ${!ready ? html`<p class="flash warn">O e-mail da Mentez ainda não está configurado: nada é enviado até preencher <a href="/comunicacao">Integrações → WhatsApp e e-mail</a>.</p>` : ''}
       <section class="ref-kpis onb-kpis"><div class="card ref-kpi"><span>Situação</span><b>${c.enabled ? 'Ligada' : 'Desligada'}</b></div><div class="card ref-kpi"><span>Enviados (30 dias)</span><b>${st.sent30}</b></div>
         <div class="card ref-kpi"><span>Clínicas acompanhadas</span><b>${st.clinics}</b></div><div class="card ref-kpi"><span>Com erro</span><b>${st.errs}</b></div><div class="card ref-kpi"><span>Descadastrados</span><b>${st.optouts}</b></div></section>
+      <form method="get" action="/campanha" class="card onb-clinic"><label class="fld"><span>Clínica usada na prévia e no teste</span>
+        <select name="clinic" data-autosubmit>${tenants.map((t) => html`<option value="${t.id}" ${pick?.id === t.id ? raw('selected') : ''}>${t.name}</option>`)}</select></label>
+        <noscript><button class="btn ghost btn-sm">Usar</button></noscript></form>
       <form method="post" action="/campanha">
         <section class="card form-grid"><h2 class="span2">Configuração</h2>
           <label class="check span2"><input type="checkbox" name="enabled" value="1" ${c.enabled ? raw('checked') : ''}> Campanha ligada (os e-mails saem sozinhos, das 8h às 20h, conferidos a cada hora)</label>
@@ -71,6 +75,7 @@ export function mount(handle, { layout, need, log }) {
           <details class="span2 small"><summary>Variáveis que podem ser usadas nos textos</summary><ul class="onb-vars">${O.VARS.map(([k, d]) => html`<li><code>${k}</code> ${d}</li>`)}</ul></details>
         </section>
         <h2 style="margin:22px 0 8px">Sequência do teste grátis</h2>
+        <p class="small muted" style="margin:0 0 10px">Prévia e teste com os dados de: <b>${pick ? pick.name : '—'}</b> (troque no seletor acima).</p>
         <div class="onb-steps">${steps.map(stepForm)}</div>
         <section class="card form-grid" id="indique"><h2 class="span2">Depois de assinar: Indique e ganhe</h2>
           <label class="check span2"><input type="checkbox" name="ref_enabled" value="1" ${c.ref.enabled ? raw('checked') : ''}> Enviar o convite de indicação aos administradores depois do 1º pagamento</label>
@@ -81,12 +86,11 @@ export function mount(handle, { layout, need, log }) {
           <label class="fld"><span>Botão (texto)</span><input name="ref_button" value="${c.ref.button}" maxlength="60"></label>
           <label class="fld"><span>Botão (link)</span><input name="ref_url" value="${c.ref.url}" maxlength="300"></label>
           <div class="span2"><p class="small muted" style="margin:0 0 6px">Regras que entram hoje no lugar de <code>{regras_indicacao}</code> (lidas de <a href="/indicacoes">Indicações</a> na hora do envio):</p><pre class="onb-pre">${O.rulesText(rc)}</pre></div>
-          <div class="span2 actions"><a class="btn ghost btn-sm" href="/campanha/previa?step=${O.REF_KEY}" target="_blank" rel="noopener">Ver prévia</a>
-            <button class="btn ghost btn-sm" formaction="/campanha/teste?step=${O.REF_KEY}" ${ready ? '' : raw('disabled')}>Enviar teste para mim</button></div>
+          <div class="span2 actions"><a class="btn ghost btn-sm" href="/campanha/previa?step=${O.REF_KEY}${cq}" target="_blank" rel="noopener">Ver prévia</a>
+            <button class="btn ghost btn-sm" formaction="/campanha/teste?step=${O.REF_KEY}${cq}" ${ready ? '' : raw('disabled')}>Enviar teste para mim</button></div>
         </section>
         <div class="actions" style="margin:16px 0"><button class="btn">Salvar campanha</button>
-          <button class="btn ghost" formaction="/campanha/padrao" data-confirm="Voltar todos os textos para o padrão da Mentez?">Restaurar textos padrão</button>
-          <label class="fld" style="margin-left:auto"><span class="small muted">Clínica usada na prévia e no teste</span><select name="clinic">${tenants.map((t) => html`<option value="${t.id}">${t.name}</option>`)}</select></label></div>
+          <button class="btn ghost" formaction="/campanha/padrao" data-confirm="Voltar todos os textos para o padrão da Mentez?">Restaurar textos padrão</button></div>
       </form>
       <section class="card flush"><h2 class="pad">Últimos envios</h2>${hist.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Clínica</th><th>E-mail</th><th>Para</th><th>Quando</th><th>Situação</th></tr></thead><tbody>
         ${hist.map((h) => html`<tr><td>${h.tenant_id ? html`<a href="/clinicas/${h.tenant_id}">${h.name || h.tenant_id}</a>` : '—'}</td><td>${STEP_L(c, h.step)}</td><td>${h.email}</td><td>${brDateTime(h.sent_at)}</td>
@@ -108,10 +112,10 @@ export function mount(handle, { layout, need, log }) {
       .replace(/<body([^>]*)>/, `<body$1><div style="max-width:560px;margin:0 auto 10px;font-size:13px;color:#4F5E74">Prévia para <b>${esc(t.name)}</b> · Assunto: <b>${esc(m.subject)}</b></div>`));
   });
   handle.post('/campanha/teste', need, async (req, res) => {
-    const c = await O.config(); const s = stepOf(c, String(req.query.step || '')); const t = await sampleTenant(req.body.clinic);
+    const c = await O.config(); const s = stepOf(c, String(req.query.step || '')); const t = await sampleTenant(req.query.clinic || req.body.clinic);
     if (!s || !t) return res.flash('E-mail ou clínica não encontrados.', 'err').redirect('/campanha');
     if (!req.admin?.email) return res.flash('Seu usuário do Painel não tem e-mail.', 'err').redirect('/campanha');
     try { await O.sendTest(s, t, req.admin.email, c.channels); await log(req, 'campanha-teste', t.id, s.key); res.flash(`Teste enviado para ${req.admin.email} (com os dados de ${t.name}). Lembre de salvar se mudou algum texto.`); } catch (e) { res.flash(`Não enviou: ${e.message}`, 'err'); }
-    res.redirect('/campanha');
+    res.redirect(`/campanha?clinic=${t.id}`);
   });
 }
