@@ -5,7 +5,7 @@ icone: message
 ordem: 8
 publico: equipe
 atualizado: 2026-12-10
-palavras: e-mail da clínica, código de confirmação, smtp, enviar e-mail ao paciente, whatsapp, qr code, conectar, desconectou, lembrete, confirmação, mensagem automática, modelo de mensagem, sms, e-mail, número por profissional
+palavras: whatsapp, qr code, conectar, desconectou, lembrete, confirmação, mensagem automática, modelo de mensagem, sms, e-mail, número por profissional
 ---
 # WhatsApp e lembretes
 
@@ -24,15 +24,6 @@ Lembrete da sessão, confirmação de agendamento, aviso de remarcação, termos
 
 ## Lembretes por e-mail e SMS
 [Configurações → Lembretes](/configuracoes/lembretes): lembrete também por e-mail (com o evento para a agenda do celular) e SMS, com link para confirmar ou remarcar.
-
-### E-mail da clínica sem configurar servidor
-É o e-mail de todos os avisos ao paciente: lembretes, termos, formulários, nota fiscal e aniversário.
-1. Em [Configurações → Lembretes](/configuracoes/lembretes#email-clinica), no quadro **E-mail da clínica para os pacientes**, digite o e-mail da clínica (ou o seu, se atende sozinho) e clique em **Enviar código**.
-2. Abra a caixa desse e-mail, copie o código de 6 dígitos (vale 15 minutos) e clique em **Confirmar**.
-3. Pronto: os e-mails saem pela Mentez com o nome da clínica no remetente, e as respostas dos pacientes chegam no e-mail confirmado. Use **Enviar e-mail de teste** para conferir.
-- Para trocar o e-mail, digite o novo e clique em **Trocar o e-mail** (novo código).
-- Quem prefere o próprio servidor escolhe **Pelo meu servidor de e-mail (SMTP)** em "Como enviar os e-mails" e preenche servidor, usuário e senha.
-- Há um limite diário de envios por clínica pela Mentez; se for atingido, os próximos saem no dia seguinte.
 
 ## Paciente não recebeu o lembrete?
 1. Veja se há alerta de WhatsApp desconectado no Início.

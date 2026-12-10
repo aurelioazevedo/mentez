@@ -20,7 +20,7 @@ settings.get('/', async (req, res) => {
   const chk = (v) => (v ? raw('checked') : '');
   const sel = (a, b) => (String(a) === String(b) ? raw('selected') : '');
   const t = c.templates;
-  const multi = Tenancy.multi(); const pend = multi ? await N.pendingVerify() : null;
+  const multi = N.relayOn(); const pend = multi ? await N.pendingVerify() : null;
   const relayFrom = multi ? PlatComm.senderOf(await PlatComm.mailConfig(), 'clinicas').email : '';
   const relayCard = multi ? html`<section class="card stack ntf-relay" id="email-clinica"><h2>E-mail da clínica para os pacientes</h2>
       <p class="muted small">Sem configurar servidor: confirme o e-mail da clínica com um código e os e-mails aos pacientes (lembretes, termos, formulários, nota fiscal, aniversário) saem pela Mentez, com o nome <b>${await N.clinicNameOf(c)}</b> no remetente${relayFrom ? html` (endereço ${relayFrom})` : ''}. Quando o paciente responde, a resposta chega no e-mail confirmado.</p>

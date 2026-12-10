@@ -15,6 +15,9 @@ import * as PlatComm from './platcomm.js';
 
 export const PROVIDERS = { zenvia: 'Zenvia', twilio: 'Twilio' };
 export const MODES = { sempre: 'Sempre, junto com o WhatsApp', reserva: 'Só quando o WhatsApp não alcança o paciente (sem WhatsApp, sem autorização ou falha no envio)' };
+// Envio pela Mentez (código de confirmação): desligado — consumiria a cota diária da conta de e-mail da Mentez.
+// Liga só com MENTEZ_RELAY=1 no ambiente.
+export const relayOn = () => Tenancy.multi() && process.env.MENTEZ_RELAY === '1';
 export const VIAS = { mentez: 'Pela Mentez (sem configurar servidor)', smtp: 'Pelo meu servidor de e-mail (SMTP)' };
 export const SECURE = { ssl: 'SSL (porta 465)', starttls: 'STARTTLS (porta 587)', none: 'Sem criptografia (não recomendado)' };
 export const DEFAULT_TEMPLATES = {
@@ -40,7 +43,7 @@ export async function config() {
   delete out.smtp_pass_enc; delete out.zenvia_token_enc; delete out.twilio_token_enc;
   if (!PROVIDERS[out.smsProvider]) out.smsProvider = 'zenvia';
   // quem já tinha SMTP com senha continua nele; os demais usam a Mentez (só onde há a plataforma)
-  out.emailVia = Tenancy.multi() ? (VIAS[c.emailVia] ? c.emailVia : c.smtp_pass_enc ? 'smtp' : 'mentez') : 'smtp';
+  out.emailVia = relayOn() ? (VIAS[c.emailVia] ? c.emailVia : c.smtp_pass_enc ? 'smtp' : 'mentez') : 'smtp';
   out.relayEmail = c.relayEmail || ''; out.relayVerifiedAt = c.relayVerifiedAt || '';
   return out;
 }
@@ -298,6 +301,7 @@ export async function recent(n = 12) {
 // ---------- confirmação do e-mail da clínica (envio pela Mentez) ----------
 const codeHash = (code) => crypto.createHmac('sha256', Tenancy.env('SESSION_SECRET') || 'dev').update(`relay:${code}`).digest('hex');
 export async function startVerify(email) {
+  if (!relayOn()) return { ok: false, error: 'Envio pela Mentez indisponível.' };
   email = String(email || '').trim().toLowerCase();
   if (!EMAIL_RE.test(email) || email.length > 190) return { ok: false, error: 'Informe um e-mail válido.' };
   let v = {}; try { v = JSON.parse((await getSetting('notify_verify')) || '{}'); } catch { /* novo */ }
