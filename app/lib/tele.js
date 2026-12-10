@@ -10,7 +10,7 @@ import * as Live from './live.js';
 
 export const PROVIDERS = { propria: 'Teleconsulta própria (no navegador)', meet: 'Google Meet', zoom: 'Zoom', manual: 'Outro link (informado na sessão)' };
 export const SHORT = { propria: 'Sala própria', meet: 'Google Meet', zoom: 'Zoom', manual: 'Link manual' };
-const DEFAULTS = { ownAllowed: false, meetAllowed: true, zoomAllowed: false, clinicDefault: 'meet', zoomMode: 'link', zoomAccountId: '', zoomClientId: '', openBefore: 15, linkDomain: '', turnUrl: '', turnUser: '', cfTurnKeyId: '' };
+const DEFAULTS = { ownAllowed: false, meetAllowed: true, zoomAllowed: false, clinicDefault: 'meet', zoomMode: 'link', zoomAccountId: '', zoomClientId: '', openBefore: 15, linkDomain: '', dataSaver: 'off', turnUrl: '', turnUser: '', cfTurnKeyId: '' };
 
 export async function config() {
   let c = {};
@@ -45,6 +45,7 @@ export async function saveConfig(b, cur) {
     zoomAccountId: String(b.zoomAccountId || '').trim().slice(0, 80), zoomClientId: String(b.zoomClientId || '').trim().slice(0, 80), zoom_secret_enc: keep(b.zoomSecret, cur.zoomSecret),
     openBefore: [5, 10, 15, 30].includes(Number(b.openBefore)) ? Number(b.openBefore) : 15,
     turnUrl: String(b.turnUrl || '').trim().slice(0, 200), turnUser: String(b.turnUser || '').trim().slice(0, 120), turn_pass_enc: keep(b.turnPass, cur.turnPass),
+    dataSaver: ['off', 'mobile', 'all'].includes(b.dataSaver) ? b.dataSaver : 'off',
     linkDomain: b.linkDomain === 'mentez' || (cur.domains || []).some((d) => d.domain === b.linkDomain) ? b.linkDomain : '',
     cfTurnKeyId: String(b.cfTurnKeyId || '').trim().slice(0, 80), cf_turn_token_enc: b.cfTurnRemove ? null : keep(b.cfTurnToken, cur.cfTurnToken),
   };
@@ -267,8 +268,8 @@ export async function signal(id, fromRole, msg) {
     await put(id, 'pac', { type: 'peer-joined', role: 'pro' }); Live.emit('agenda'); refreshCache();
     return true;
   }
-  if (!['offer', 'answer', 'ice', 'bye', 'state', 'chat', 'game', 'screen'].includes(msg?.type)) return false;
-  const clean = { type: msg.type, from: fromRole, sdp: msg.sdp, candidate: msg.candidate, state: msg.state, on: msg.type === 'screen' ? !!msg.on : undefined, text: msg.type === 'chat' ? String(msg.text || '').slice(0, 1000) : undefined, mid: msg.type === 'chat' ? String(msg.mid || '').slice(0, 20) : undefined,
+  if (!['offer', 'answer', 'ice', 'bye', 'state', 'chat', 'game', 'screen', 'saver'].includes(msg?.type)) return false;
+  const clean = { type: msg.type, from: fromRole, sdp: msg.sdp, candidate: msg.candidate, state: msg.state, on: ['screen', 'saver'].includes(msg.type) ? !!msg.on : undefined, text: msg.type === 'chat' ? String(msg.text || '').slice(0, 1000) : undefined, mid: msg.type === 'chat' ? String(msg.mid || '').slice(0, 20) : undefined,
     g: msg.type === 'game' && msg.g && typeof msg.g === 'object' ? msg.g : undefined }; // jogo da Brinquedoteca (quando o canal direto falha)
   if (JSON.stringify(clean).length > 100e3) return false;
   if (msg.type === 'bye' && fromRole === 'pro') await q('UPDATE tele_rooms SET admitted = 0 WHERE appt_id = ?', [id]);
