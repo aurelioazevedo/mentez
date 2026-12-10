@@ -15,6 +15,7 @@ import * as RT from './richtext.js';
 
 export const MAX_BYTES = 24 * 1024 * 1024; // limite de arquivo dos provedores de transcrição (25 MB)
 export const MAX_CHUNK = 3 * 1024 * 1024;
+const IDLE_MIN = 8; // sem receber áudio há 8 min: a gravação acabou (o navegador manda uma parte a cada 10 s)
 export const DEFAULT_TEMPLATE = `Demanda e temas trazidos:
 Intervenções e técnicas utilizadas:
 Observações clínicas (humor, afeto, comportamento):
@@ -88,7 +89,7 @@ export const revoke = (pid) => q('UPDATE patients SET ai_rec_revoked_at = NOW() 
 const shape = (r) => r && ({ ...r, transcript: r.transcript_enc ? safe(r.transcript_enc) : '', draft: r.draft_enc ? safe(r.draft_enc) : '', alerts: r.alerts_enc ? safe(r.alerts_enc) : '' });
 function safe(x) { try { return decrypt(x); } catch { return ''; } }
 export const get = async (id) => shape(await one('SELECT * FROM session_rec WHERE id = ?', [id]));
-export const openFor = async (pid, uid) => (await q("SELECT * FROM session_rec WHERE patient_id = ? AND user_id = ? AND status IN ('gravando','processando','pronto','erro') ORDER BY id DESC LIMIT 5", [pid, uid])).map(shape);
+export const openFor = async (pid, uid) => (await q("SELECT * FROM session_rec WHERE patient_id = ? AND user_id = ? AND status IN ('gravando','processando','pronto','erro') AND COALESCE(step, '') <> 'juntada' ORDER BY id DESC LIMIT 5", [pid, uid])).map(shape);
 export const chunkCount = async (id) => Number((await one('SELECT COUNT(*) n FROM session_rec_chunks WHERE rec_id = ?', [id])).n);
 
 async function apptFor(pid) {
@@ -155,6 +156,20 @@ Regras:
 async function step(id, s) { await q('UPDATE session_rec SET step = ? WHERE id = ?', [s, id]); }
 async function fail(id, msg) { await q("UPDATE session_rec SET status = 'erro', step = NULL, error = ? WHERE id = ?", [String(msg).slice(0, 300), id]); Live.emit('sessao-ia'); }
 
+// Transcreve o áudio guardado de uma gravação (as partes, em ordem)
+async function transcribeRec(rec, k) {
+  const parts = await q('SELECT data FROM session_rec_chunks WHERE rec_id = ? ORDER BY seq', [rec.id]);
+  if (!parts.length) return { error: 'Nenhum áudio foi recebido. Verifique o microfone e grave de novo.' };
+  let buf;
+  try { buf = Buffer.concat(parts.map((x) => decryptBuf(x.data))); } catch { return { error: 'Não foi possível ler o áudio gravado.' }; }
+  const mime = rec.mime || 'audio/webm';
+  const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : /ogg/.test(mime) ? 'ogg' : 'webm';
+  try {
+    return { text: String(await AP.transcribe(k.provider, k.key, k.baseUrl, { buf, mime: mime.split(';')[0], filename: `sessao.${ext}`, model: k.model, prompt: 'Sessão de psicoterapia em português do Brasil.' }) || '').trim() };
+  } catch (e) {
+    return { error: `Transcrição: ${e.message}${k.owner === 'profissional' ? ' (sua chave)' : ''}` };
+  }
+}
 async function run(id) {
   const rec = await one('SELECT * FROM session_rec WHERE id = ?', [id]);
   if (!rec || rec.status !== 'processando') return;
@@ -167,22 +182,26 @@ async function run(id) {
     await step(id, 'transcrevendo');
     const k = await sttKeyFor(c, user.id);
     if (k.error) return fail(id, k.error);
-    const parts = await q('SELECT data FROM session_rec_chunks WHERE rec_id = ? ORDER BY seq', [id]);
-    if (!parts.length) return fail(id, 'Nenhum áudio foi recebido. Verifique o microfone e grave de novo.');
-    let buf;
-    try { buf = Buffer.concat(parts.map((x) => decryptBuf(x.data))); } catch { return fail(id, 'Não foi possível ler o áudio gravado.'); }
-    const mime = rec.mime || 'audio/webm';
-    const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : /ogg/.test(mime) ? 'ogg' : 'webm';
-    try {
-      transcript = await AP.transcribe(k.provider, k.key, k.baseUrl, { buf, mime: mime.split(';')[0], filename: `sessao.${ext}`, model: k.model, prompt: 'Sessão de psicoterapia em português do Brasil.' });
-    } catch (e) {
-      return fail(id, `Transcrição: ${e.message}${k.owner === 'profissional' ? ' (sua chave)' : ''}`);
+    // a sala recarregou e a gravação recomeçou: os pedaços anteriores da mesma sessão (que ficaram sem encerrar)
+    // são transcritos antes, em ordem, e tudo vira um rascunho só
+    const sibs = rec.source === 'gravacao' && rec.appointment_id
+      ? await q("SELECT id, mime, bytes FROM session_rec WHERE user_id = ? AND appointment_id = ? AND id < ? AND source = 'gravacao' AND status = 'gravando' AND bytes > 0 ORDER BY id", [rec.user_id, rec.appointment_id, id]) : [];
+    if (sibs.length) await q(`UPDATE session_rec SET status = 'processando', step = 'juntada', error = ? WHERE id IN (${sibs.map(() => '?').join(',')}) AND status = 'gravando'`, [`Juntada à gravação ${id}`, ...sibs.map((x) => x.id)]);
+    const release = () => (sibs.length ? q(`UPDATE session_rec SET status = 'gravando', step = NULL, error = NULL WHERE id IN (${sibs.map(() => '?').join(',')}) AND step = 'juntada'`, sibs.map((x) => x.id)) : null);
+    const texts = [];
+    for (const part of [...sibs, { id, mime: rec.mime, bytes: rec.bytes, main: true }]) {
+      const out = await transcribeRec(part, k);
+      if (out.error) { if (!part.main && /Nenhum áudio/.test(out.error)) continue; await release(); return fail(id, out.error); }
+      if (out.text) texts.push(out.text);
     }
-    // sem a duração (arquivo que o navegador não leu): estimativa pelo tamanho e formato
-    const dur = rec.duration_s || Math.round(rec.bytes / (/wav/.test(mime) ? 32000 : /webm|ogg|opus/.test(mime) ? 3000 : 16000));
+    transcript = texts.join('\n\n[a gravação foi retomada]\n\n');
+    // sem a duração (arquivo que o navegador não leu ou sala fechada sem encerrar): estimativa pelo tamanho e formato
+    const est = (x) => Math.round(x.bytes / (/wav/.test(x.mime || '') ? 32000 : /webm|ogg|opus/.test(x.mime || 'webm') ? 3000 : 16000));
+    const dur = (rec.duration_s || est(rec)) + sibs.reduce((t, x) => t + est(x), 0);
     const price = AP.STT[k.provider]?.usdPerMin?.[k.model] || 0;
     await PsyDocs.logUse(user.id, k, 'transcricao', k.model, 0, 0, Number(((dur / 60) * price).toFixed(5)));
-    await q('DELETE FROM session_rec_chunks WHERE rec_id = ?', [id]); // o áudio é apagado logo após a transcrição
+    for (const x of [...sibs, { id }]) await q('DELETE FROM session_rec_chunks WHERE rec_id = ?', [x.id]); // o áudio é apagado logo após a transcrição
+    if (sibs.length) await q(`UPDATE session_rec SET status = 'descartado', step = 'juntada' WHERE id IN (${sibs.map(() => '?').join(',')})`, sibs.map((x) => x.id));
     if (!transcript) return fail(id, 'A transcrição voltou vazia (áudio sem fala ou muito baixo).');
     await q('UPDATE session_rec SET transcript_enc = ?, duration_s = ? WHERE id = ?', [encrypt(transcript), dur, id]);
   }
@@ -246,10 +265,20 @@ export async function summarize(rec) {
   return { ok: true, summary: w.text.replace(/\*\*/g, '').replace(/\{paciente\}/g, first).trim() };
 }
 
-// Limpeza: processamento interrompido vira erro; áudio esquecido some em 24 h; rascunhos não salvos em 7 dias.
+// Limpeza: processamento interrompido vira erro; gravação parada é encerrada e transcrita; áudio com erro some em 48 h; rascunhos não salvos em 7 dias.
 export async function tick() {
-  await q("UPDATE session_rec SET status = 'erro', step = NULL, error = 'O processamento foi interrompido. Tente de novo.' WHERE status = 'processando' AND updated_at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)");
-  const old = await q("SELECT id FROM session_rec WHERE status IN ('gravando','erro') AND updated_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)");
+  await q("UPDATE session_rec SET status = 'gravando', step = NULL, error = NULL WHERE status = 'processando' AND step = 'juntada' AND updated_at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)");
+  await q("UPDATE session_rec SET status = 'erro', step = NULL, error = 'O processamento foi interrompido. Tente de novo.' WHERE status = 'processando' AND COALESCE(step, '') <> 'juntada' AND updated_at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)");
+  // gravação que parou de receber áudio (sala ou aba fechada sem encerrar, queda): encerra e transcreve sozinha.
+  // Se há uma gravação mais nova da mesma sessão ainda em andamento (ou com erro para tentar de novo), ela junta esta.
+  const idle = await q(`SELECT r.* FROM session_rec r WHERE r.status = 'gravando' AND r.bytes > 0 AND r.updated_at < DATE_SUB(NOW(), INTERVAL ${IDLE_MIN} MINUTE)
+    AND NOT EXISTS (SELECT 1 FROM session_rec n WHERE n.user_id = r.user_id AND n.appointment_id = r.appointment_id AND n.id > r.id AND n.source = 'gravacao' AND n.status IN ('gravando','processando','erro'))
+    ORDER BY r.id DESC`);
+  for (const r of idle) {
+    const cur = await one('SELECT * FROM session_rec WHERE id = ?', [r.id]);
+    if (cur?.status === 'gravando') { await finish(cur, 0); console.log(`IA na sessão: gravação ${r.id} parada há mais de ${IDLE_MIN} min, encerrada e enviada para a transcrição`); }
+  }
+  const old = await q("SELECT id FROM session_rec WHERE status IN ('gravando','erro') AND updated_at < DATE_SUB(NOW(), INTERVAL 48 HOUR)");
   for (const r of old) await discard(r);
   const stale = await q("SELECT id FROM session_rec WHERE status = 'pronto' AND updated_at < DATE_SUB(NOW(), INTERVAL 7 DAY)");
   for (const r of stale) await discard(r);

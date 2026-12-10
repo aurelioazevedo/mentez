@@ -40,6 +40,8 @@ O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, j
 - **Economizar**: liga a economia de dados — o vídeo vai em qualidade menor (360p) e a outra pessoa passa a enviar no mesmo limite, então vale para o que você envia e recebe. Em 45 min, o gasto cai de cerca de 0,5 a 1,7 GB por aparelho (HD) para 250 a 350 MB. Toque de novo para voltar ao HD; o aparelho lembra a escolha. A clínica define o padrão em [Configurações → Teleconsulta](/configuracoes/teleconsulta): desligado, ligado no celular ou sempre ligado.
 - **Seu vídeo (o pequeno) na vertical**: com o celular em pé, ele já aparece na vertical, acompanhando a câmera. O botão ▭/▯ no canto do vídeo pequeno (ao lado do **P/M/G**, que muda o tamanho) deixa na vertical ou na horizontal; o aparelho lembra a escolha.
 
+**Transcrição ligada:** prefira **Encerrar** para terminar. **Sair da sala** também encerra e envia o áudio antes de sair; se a aba for fechada de outro jeito, o sistema conclui a transcrição sozinho em alguns minutos (veja [IA na sessão](/ajuda/prontuario-e-sessao)).
+
 ## Efeitos de vídeo: filtros e fundo
 Na sala própria da Mentez, o botão **Efeitos** (na barra) — ou **Filtros e fundo**, antes de entrar — abre o painel **Efeitos de vídeo**. Vale para a profissional e para o paciente, e também na página de teste de câmera.
 - **Filtros** (dá para combinar): **Pele suave** suaviza a pele sem borrar olhos e contornos; **Maquiagem discreta** dá um tom levemente corado à pele e define um pouco os lábios; **Câmera profissional** ajusta contraste, cores e luz, escurece de leve os cantos e desfoca suavemente o fundo, como numa câmera de lente boa.

@@ -99,3 +99,5 @@ Grava a sessão (com autorização do paciente), transcreve e escreve um **rascu
 2. O paciente aceita a autorização de gravação/IA (termo enviado por link).
 3. Na sessão, toque em **Gravar**. Ao encerrar, o rascunho aparece no editor.
 4. Revise e corrija antes de salvar. Nome e CPF do paciente são trocados antes do envio para a IA.
+- **Se a gravação não foi encerrada** (a aba ou a sala da teleconsulta foi fechada sem **Encerrar**, o aparelho desligou, a internet caiu): depois de 8 minutos sem receber áudio, o sistema encerra a gravação sozinho e gera o rascunho. Ele aparece no painel **Gravação e transcrição** da sessão alguns minutos depois. Não é preciso gravar de novo.
+- **Se a sala recarregou e a gravação recomeçou**, os pedaços da mesma sessão são transcritos em ordem e viram um rascunho só (no texto aparece “[a gravação foi retomada]” entre eles).
