@@ -1368,6 +1368,16 @@ document.addEventListener('click', (e) => {
   if (!form?.recEditor) return;
   form.recEditor.append(b.dataset.bqInsert); b.textContent = 'Inserido ✓'; b.disabled = true;
 });
+// Tela da sessão: redigir a evolução com a IA a partir das anotações feitas na teleconsulta
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-notes-ai]'); if (!b) return;
+  b.disabled = true; const t0 = b.textContent; b.textContent = 'Enviando à IA…';
+  try {
+    const r = await fetch('/sessao-ia/notas', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ pid: b.dataset.notesAi, appt: b.dataset.appt }) });
+    const d = await r.json().catch(() => ({})); if (!r.ok || d.ok === false) throw new Error(d.error || `erro ${r.status}`);
+    location.hash = 'sessao-ia'; location.reload(); // o painel “Gravação e transcrição” mostra o andamento e o rascunho
+  } catch (err) { b.disabled = false; b.textContent = t0; mzAlert(`Não foi possível: ${err.message}`); }
+});
 function initRecordForm() {
   // Editor (contenteditable) → campo escondido, e API para a IA colocar texto
   document.querySelectorAll('[data-rte]').forEach((box) => {

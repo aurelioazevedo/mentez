@@ -790,6 +790,17 @@ const SCHEMA = [
     PRIMARY KEY (rec_id, seq),
     FOREIGN KEY (rec_id) REFERENCES session_rec(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Anotações da profissional durante a sessão (teleconsulta): texto e links, cifrados; só quem escreveu vê
+  `CREATE TABLE IF NOT EXISTS session_notes (
+    appointment_id INT NOT NULL,
+    user_id INT NOT NULL,
+    patient_id INT NOT NULL,
+    data_enc MEDIUMTEXT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (appointment_id, user_id), INDEX (patient_id, user_id),
+    FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Portal do paciente: códigos de entrada (WhatsApp), links enviados pela clínica e acessos por aparelho
   `CREATE TABLE IF NOT EXISTS portal_codes (
     id INT AUTO_INCREMENT PRIMARY KEY,

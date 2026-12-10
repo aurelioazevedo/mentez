@@ -47,6 +47,19 @@ r.post('/iniciar', json, async (req, res) => {
   await audit(req, 'sessao-ia-iniciar', `patient:${g.p.id} rec:${id} ${b.source === 'arquivo' ? 'arquivo' : 'gravacao'}`);
   res.json({ ok: true, id, maxBytes: S.MAX_BYTES, maxMin: g.c.maxMin, chunk: S.MAX_CHUNK });
 });
+// Redigir a evolução só com as anotações feitas na teleconsulta (sessão sem gravação)
+r.post('/notas', json, async (req, res) => {
+  const b = req.body || {};
+  const g = await gate(req, res, int(b.pid));
+  if (!g) return;
+  const a = await one('SELECT id, patient_id FROM appointments WHERE id = ? AND patient_id = ?', [int(b.appt), g.p.id]);
+  if (!a) return deny(res, 'Sessão não encontrada.', 404);
+  const N = await import('../lib/sessnotes.js'); const n = await N.get(a.id, req.user.id);
+  if (N.isEmpty(n)) return deny(res, 'Não há anotações nesta sessão.');
+  const id = await S.fromText(g.p, req.user, N.asText(n), { apptId: a.id, notes: true });
+  await audit(req, 'sessao-ia-notas', `patient:${g.p.id} rec:${id} appointment:${a.id}`);
+  res.json({ ok: true, id });
+});
 r.post('/texto', json, async (req, res) => {
   const b = req.body || {};
   const g = await gate(req, res, int(b.pid));
