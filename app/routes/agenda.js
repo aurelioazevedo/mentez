@@ -770,23 +770,30 @@ r.post('/:id/mover', express.json({ limit: '4kb' }), async (req, res) => {
 });
 
 // Repetir a sessão na semana seguinte (mesmo horário)
+// Marca a sessão seguinte (mesmo paciente, duração, modalidade e convênio) em `start` — usada por “Repetir” e pelo fechamento da sessão.
+export async function scheduleNext(a, start, userId) {
+  const chk = await SC.checkSlot(a.owner_id, start, a.duration_min);
+  if (!chk.ok) return { ok: false, error: `${brDate(start)}: ${chk.reason}` };
+  const c = await conflicts(start, a.duration_min, a.owner_id);
+  if (c.length) return { ok: false, error: `conflito com ${nm(c[0])} às ${c[0].starts_at.slice(11, 16)} em ${brDate(start)}` };
+  const gchk = await GC.check(a.owner_id, start, a.duration_min); const gact = GC.action(gchk, start, userId);
+  if (gact === 'bloquear') return { ok: false, error: `${brDate(start)} às ${start.slice(11, 16)}: horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}` };
+  const pend = gact === 'autorizar';
+  const ins = await q('INSERT INTO appointments (patient_id, starts_at, duration_min, modality, meeting_link, created_by, plan_id, auth_pending, auth_requested_by) VALUES (?,?,?,?,?,?,?,?,?)', [a.patient_id, start, a.duration_min, a.modality, a.modality === 'online' ? a.meeting_link : null, userId, a.plan_id || null, pend ? 1 : 0, pend ? userId : null]);
+  syncLater([ins.insertId]);
+  if (pend) await GC.askOwner([ins.insertId], userId);
+  const when = `${weekday(start.slice(0, 10))}, ${brDate(start)} às ${start.slice(11, 16)}`;
+  return { ok: true, id: ins.insertId, when, warn: pend ? `Aguarda a autorização de ${GC.proFirst(gchk.owner)} (horário ocupado na Agenda Google).` : gact === 'avisar' ? 'Atenção: horário ocupado na Agenda Google.' : '' };
+}
 r.post('/:id/repetir', async (req, res, next) => {
   const a = await one('SELECT a.*, p.owner_id FROM appointments a JOIN patients p ON p.id = a.patient_id WHERE a.id = ?', [int(req.params.id)]);
   if (!a) return next();
   const back = safeBack(req.body.back, '/agenda');
   const start = `${addDays(a.starts_at.slice(0, 10), 7)} ${a.starts_at.slice(11, 19)}`;
-  const chk = await SC.checkSlot(a.owner_id, start, a.duration_min);
-  if (!chk.ok) return res.flash(`Não repetido — ${brDate(start)}: ${chk.reason}.`, 'err').redirect(back);
-  const c = await conflicts(start, a.duration_min, a.owner_id);
-  if (c.length) return res.flash(`Não repetido — conflito com ${nm(c[0])} às ${c[0].starts_at.slice(11, 16)} em ${brDate(start)}.`, 'err').redirect(back);
-  const gchk = await GC.check(a.owner_id, start, a.duration_min); const gact = GC.action(gchk, start, req.user.id);
-  if (gact === 'bloquear') return res.flash(`Não repetido — ${brDate(start)} às ${start.slice(11, 16)}: horário ocupado na Agenda Google de ${GC.proFirst(gchk.owner)}.`, 'err').redirect(back);
-  const pend = gact === 'autorizar';
-  const ins = await q('INSERT INTO appointments (patient_id, starts_at, duration_min, modality, meeting_link, created_by, auth_pending, auth_requested_by) VALUES (?,?,?,?,?,?,?,?)', [a.patient_id, start, a.duration_min, a.modality, a.modality === 'online' ? a.meeting_link : null, req.user.id, pend ? 1 : 0, pend ? req.user.id : null]);
-  syncLater([ins.insertId]);
-  if (pend) await GC.askOwner([ins.insertId], req.user.id);
-  await audit(req, 'agenda-repetir', `appointment:${a.id} -> ${ins.insertId}`);
-  res.flash(`Sessão repetida em ${weekday(start.slice(0, 10))}, ${brDate(start)} às ${start.slice(11, 16)}.${pend ? ` Aguarda a autorização de ${GC.proFirst(gchk.owner)} (horário ocupado na Agenda Google).` : gact === 'avisar' ? ' Atenção: horário ocupado na Agenda Google.' : ''}`, pend || gact === 'avisar' ? 'warn' : 'ok').redirect(back);
+  const out = await scheduleNext(a, start, req.user.id);
+  if (!out.ok) return res.flash(`Não repetido — ${out.error}.`, 'err').redirect(back);
+  await audit(req, 'agenda-repetir', `appointment:${a.id} -> ${out.id}`);
+  res.flash(`Sessão repetida em ${out.when}.${out.warn ? ` ${out.warn}` : ''}`, out.warn ? 'warn' : 'ok').redirect(back);
 });
 
 // Horário ocupado na Agenda Google: o(a) profissional autoriza ou recusa (recusar cancela a sessão)

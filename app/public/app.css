@@ -4326,3 +4326,63 @@ img.mz2-avxl{display:block}
 @media (max-width: 760px) {
   .tele-chat { inset: 0; width: auto; max-width: none; border-radius: 0; box-shadow: none; }
 }
+
+/* Selo “Em atendimento” no topo (quem atende vê de qualquer tela e volta à sessão) */
+.tatt { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 14px 7px 12px; border-radius: 999px; background: color-mix(in srgb, var(--ok, #4f6b3a) 14%, var(--surface, #fff)); color: var(--ok, #4f6b3a); border: 1px solid color-mix(in srgb, var(--ok, #4f6b3a) 35%, transparent); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.tatt i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok, #4f6b3a); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok, #4f6b3a) 60%, transparent); animation: tatt-pulse 1.8s ease-out infinite; }
+.tatt b { font-weight: 600; } .tatt:hover { background: color-mix(in srgb, var(--ok, #4f6b3a) 22%, var(--surface, #fff)); }
+@keyframes tatt-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok, #4f6b3a) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) { .tatt i { animation: none; } }
+@media (max-width: 760px) { .tatt .tatt-who, .tatt .tatt-t { display: none; } .tatt { padding: 6px 10px; } }
+
+/* Início: cartão “Próxima sessão” de quem atende */
+.nx { margin-bottom: 18px; padding: 18px 20px; border-left: 4px solid var(--terracota); }
+.nx-main { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.nx-main.on { border-left-color: var(--ok); }
+.nx:has(.nx-main.on) { border-left-color: var(--ok); }
+.nx-who h2 { margin: 2px 0 4px; font-size: 22px; } .nx-who h2 a { color: inherit; text-decoration: none; } .nx-who h2 a:hover { text-decoration: underline; }
+.nx-who .eyebrow { margin: 0; }
+.nx-st { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--muted); }
+.nx-st i { width: 9px; height: 9px; border-radius: 50%; background: var(--st-off, #b3a597); flex: 0 0 auto; }
+.nx-st.fq-chegou, .nx-st.fq-atendendo { color: var(--ok); font-weight: 600; } .nx-st.fq-atrasado { color: var(--err); } .nx-st.fq-atendendo i { background: var(--ok); }
+.nx-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nx-start { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0; }
+.nx-start .btn:not(.sm) { padding: 12px 22px; font-size: 16px; }
+.nx-rec { display: inline-flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.nx-rec label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.nx-rec.na label { color: var(--muted); cursor: default; } .nx-rec .link { font-size: 12px; }
+.nx-falta { position: relative; } .nx-falta[open] { width: auto; }
+.nx-falta form { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(340px, 86vw); padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .14); display: grid; gap: 8px; }
+.nx-falta form p { margin: 0; }
+.nx-later { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.nx-later ul { flex: 1; display: grid; gap: 6px; margin: 0; }
+.nx-later li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nx-later li a { font-weight: 600; } .nx-later li small { color: var(--muted); flex: 1; }
+.nx-later .nx-start { margin-left: auto; }
+.nx-main.done h2 { color: var(--ok); }
+@media (max-width: 760px) { .nx-act, .nx-start { width: 100%; } .nx-start .btn:not(.sm) { flex: 1; } .nx-falta form { left: 0; right: auto; } }
+
+/* Fechamento da sessão (tela da sessão e fim da teleconsulta) */
+.fc-dlg { width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.fc header { margin-bottom: 6px; } .fc header .eyebrow { margin: 0; } .fc header h2 { margin: 2px 0 0; }
+.fc section { padding: 14px 0; border-top: 1px solid var(--line); } .fc section:first-of-type { border-top: 0; }
+.fc h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.fc-opts { display: grid; gap: 8px; } .fc-opts.two { grid-template-columns: 1fr 1fr; }
+.fc-opt { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--surface, transparent); }
+.fc-opt:has(input:checked) { border-color: var(--terracota); background: color-mix(in srgb, var(--terracota) 8%, transparent); }
+.fc-opt input[type=radio] { margin-top: 3px; accent-color: var(--terracota); }
+.fc-opt span { display: flex; flex-direction: column; gap: 2px; } .fc-opt small { color: var(--muted); }
+.fc-opt select { margin-top: 4px; max-width: 220px; }
+.fc-opt.off { opacity: .6; cursor: default; }
+.fc-q, .fc-info { margin: 0 0 8px; } .fc-info.ok { color: var(--ok); }
+.fc .check { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; cursor: pointer; }
+.fc-step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
+.fc-step > b { margin-right: 4px; }
+.fc-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding-left: 24px; }
+.fc-when input { width: auto; }
+.fc-remarcar { margin-top: 10px; }
+.fc .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+.fc-lines { margin: 10px 0 14px; padding-left: 20px; display: grid; gap: 6px; } .fc-lines .warn { color: var(--err); }
+.fc-next { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+.fc-next span { display: flex; flex-direction: column; } .fc-next small { color: var(--muted); }
+@media (max-width: 560px) { .fc-opts.two { grid-template-columns: 1fr; } .fc-when { padding-left: 0; } }

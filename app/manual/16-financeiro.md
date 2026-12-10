@@ -5,7 +5,7 @@ icone: wallet
 ordem: 16
 publico: equipe
 atualizado: 2026-12-10
-palavras: recibo assinado, assinatura digital, certificado, financeiro, pagamento, receber, pix, boleto, cartão, cobrança, recibo, receita saúde, nota fiscal, nfs-e, pacote, conciliação, extrato, repasse, acerto, despesa, conta a pagar, fluxo de caixa, inadimplência, valor social, voluntário, gratuito, abatido
+palavras: fechamento da sessão, recibo assinado, assinatura digital, certificado, financeiro, pagamento, receber, pix, boleto, cartão, cobrança, recibo, receita saúde, nota fiscal, nfs-e, pacote, conciliação, extrato, repasse, acerto, despesa, conta a pagar, fluxo de caixa, inadimplência, valor social, voluntário, gratuito, abatido
 ---
 # Financeiro
 
@@ -14,7 +14,7 @@ palavras: recibo assinado, assinatura digital, certificado, financeiro, pagament
 O psicólogo vê **Minhas finanças**; a administração vê a clínica toda.
 
 ## Receber de um paciente
-1. Ao finalizar a sessão, registre o pagamento (Pix, dinheiro, cartão, transferência) ou deixe em aberto.
+1. Ao finalizar a sessão, o **Fechamento da sessão** pergunta o pagamento: **Recebi agora** (Pix, dinheiro, cartão, transferência…), **Enviar a cobrança pelo WhatsApp agora** ou **Cobrar depois**. Com o pagamento registrado, dá para mandar o recibo (WhatsApp ou e-mail) e emitir a NFS-e ali mesmo.
 2. Para dar baixa depois: **Financeiro → Pacientes** ([abrir](/financeiro/receber)) → o lançamento → **Receber**.
 
 ## Valor social e atendimento voluntário

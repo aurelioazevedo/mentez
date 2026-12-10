@@ -4,7 +4,7 @@ resumo: Marcar, remarcar, repetir e cancelar sessões; situações da sessão, c
 icone: calendar
 ordem: 2
 publico: equipe
-atualizado: 2026-12-08
+atualizado: 2026-12-10
 palavras: agendar, excluir sessão, apagar sessão, botão direito, autorizar sessão, marcar sessão, consulta, horário, recorrente, semanal, quinzenal, remarcar, cancelar, falta, confirmada, bloqueio, férias, google agenda, cores
 ---
 # Agenda
@@ -22,7 +22,7 @@ palavras: agendar, excluir sessão, apagar sessão, botão direito, autorizar se
 - **Excluir**: botão direito sobre a sessão → **Excluir sessão**, ou abra a sessão e use **Excluir sessão** no fim da página. Apaga de vez (some da agenda, do Google Agenda e dos lembretes). Sessões com pagamento recebido não podem ser excluídas: cancele. Para manter o histórico, prefira cancelar.
 
 ## Menu do botão direito
-Clique com o botão direito (no celular, toque e segure) sobre a sessão para: abrir a sessão, mudar a situação (confirmar, chegou, iniciar, realizada, falta, cancelar), remarcar, repetir na próxima semana, enviar lembrete ou abrir a conversa no WhatsApp, copiar o link da chamada, abrir a ficha, registrar evolução, registrar ou cobrar o pagamento e excluir. Em sessão aguardando autorização, a profissional vê também **Autorizar** e **Recusar**.
+Clique com o botão direito (no celular, toque e segure) sobre a sessão para: abrir a sessão, mudar a situação (confirmar, chegou, iniciar, realizada, falta, cancelar), remarcar, repetir na próxima semana (as mesmas condições, inclusive o convênio), enviar lembrete ou abrir a conversa no WhatsApp, copiar o link da chamada, abrir a ficha, registrar evolução, registrar ou cobrar o pagamento e excluir. Em sessão aguardando autorização, a profissional vê também **Autorizar** e **Recusar**.
 
 ## Situações da sessão
 Agendada → Confirmada (o paciente respondeu ao lembrete) → Aguardando (chegou na recepção) → Em atendimento → Realizada. Também: Falta e Cancelada.

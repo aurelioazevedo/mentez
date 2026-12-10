@@ -172,6 +172,8 @@ export function page(req, { title, active = '', body, flash = '', live = null })
   ${u ? html`<header class="topbar">
     ${ui === 'topo' ? html`<div class="tnav-wrap">${brandLink()}<nav class="tnav" data-glass-nav aria-label="Menu principal">${navLinks}</nav></div>` : ''}
     ${can(u, 'cadastro') ? html`<form class="tsearch" action="/pacientes" method="get" role="search">${icon('busca')}<input type="search" name="q" placeholder="${ui === 'topo' ? 'Buscar paciente' : 'Buscar paciente por nome ou telefone'}" aria-label="Buscar paciente"></form>` : html`<div class="tsearch-gap"></div>`}
+    ${req.attending ? (() => { const at = req.attending; const first = String(at.social_name || at.name || '').trim().split(/\s+/)[0];
+      return html`<a class="tatt" href="/pacientes/${at.patient_id}/sessao?a=${at.id}" title="Voltar à sessão em atendimento (finalizar por lá)"><i aria-hidden="true"></i><b>Em atendimento</b><span class="tatt-who">· ${first}</span>${at.started_at ? html`<span class="tatt-t" data-since="${String(at.started_at).slice(0, 19)}" data-tpl="· {m} min">· ${Math.max(0, Math.floor((Date.now() - Date.parse(`${String(at.started_at).slice(0, 19).replace(' ', 'T')}-03:00`)) / 60000)) || 0} min</span>` : ''}</a>`; })() : ''}
     <div class="tactions">
       <button type="button" class="tinstall" data-install hidden title="Instalar o sistema como aplicativo neste aparelho">${icon('baixar')}<span class="ti-long">Instalar aplicativo</span><span class="ti-short">Instalar</span></button>
       <button type="button" class="ticon" data-theme-toggle title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro"><span class="theme-ico-moon">${icon('lua')}</span><span class="theme-ico-sun">${icon('sol')}</span></button>

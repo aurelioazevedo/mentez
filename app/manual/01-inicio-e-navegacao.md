@@ -4,8 +4,8 @@ resumo: Como se localizar no sistema: menu lateral, busca, notificações, modo 
 icone: home
 ordem: 1
 publico: equipe
-atualizado: 2026-12-09
-palavras: menu, painel, dashboard, busca, notificação, sino, modo escuro, instalar aplicativo, celular, seu dia, resumo
+atualizado: 2026-12-10
+palavras: próxima sessão, iniciar sessão, em atendimento, menu, painel, dashboard, busca, notificação, sino, modo escuro, instalar aplicativo, celular, seu dia, resumo
 ---
 # Início, menu e navegação
 
@@ -20,7 +20,11 @@ palavras: menu, painel, dashboard, busca, notificação, sino, modo escuro, inst
 - **Financeiro**, **Relatórios**, **Locação** (se ligada) e **Usuários**.
 - **Recolher menu** deixa só os ícones. No celular, o menu abre pelo botão no topo.
 
+## Próxima sessão (para quem atende)
+No topo do Início, o cartão **Próxima sessão** mostra o próximo paciente do dia com **▶ Iniciar sessão**, a opção **Gravar e transcrever**, o botão **Faltou** (quando o paciente está atrasado) e a lista **Depois:**. Durante o atendimento, vira **Em atendimento há X min** com **Voltar à sessão** e **■ Finalizar**. Veja [Registro da sessão](/ajuda/prontuario-e-sessao).
+
 ## Barra do topo
+- **● Em atendimento**: aparece enquanto você tem uma sessão em andamento, com o nome do paciente e há quantos minutos; toque para voltar à sessão.
 - **Busca**: digite nome ou telefone do paciente e abra a ficha.
 - **Lua**: liga o modo escuro.
 - **?**: abre o Zelo, o assistente de ajuda, que responde dúvidas sobre o sistema.

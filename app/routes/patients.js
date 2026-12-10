@@ -472,7 +472,7 @@ r.get('/:id/sessao', async (req, res, next) => {
   const p = await loadPatient(int(req.params.id));
   if (!p) return next();
   await audit(req, 'sessao-abrir', `patient:${p.id}${int(req.query.a) ? ` appointment:${int(req.query.a)}` : ''}`);
-  send(res, page(req, { title: `Sessão · ${nm(p)}`, active: 'pacientes', live: 'sessao', body: await sessionPage(req, p, { apptId: int(req.query.a), auto: req.query.auto === '1', fim: req.query.fim === '1' }) }));
+  send(res, page(req, { title: `Sessão · ${nm(p)}`, active: 'pacientes', live: 'sessao', body: await sessionPage(req, p, { apptId: int(req.query.a), auto: req.query.auto === '1', rec: req.query.rec, fim: req.query.fim === '1' }) }));
 });
 // Rascunho salvo sozinho (a cada pausa na digitação)
 r.post('/:id/conferido', async (req, res, next) => {

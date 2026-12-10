@@ -209,7 +209,7 @@ async function aiFor(req, a) {
   const consent = await S.consentOf(p);
   // auto: veio do “Iniciar” e a profissional escolheu começar a gravar sozinho
   const pref = Number((await one('SELECT auto_rec FROM users WHERE id = ?', [req.user.id]))?.auto_rec || 0) === 1;
-  const base = { pid: p.id, appt: a.id, prontuario: `/pacientes/${p.id}/sessao?a=${a.id}`, termos: `/pacientes/${p.id}?aba=termos`, maxMin: c.maxMin, pref, auto: pref && req.query.auto === '1' };
+  const base = { pid: p.id, appt: a.id, prontuario: `/pacientes/${p.id}/sessao?a=${a.id}`, termos: `/pacientes/${p.id}?aba=termos`, maxMin: c.maxMin, pref, auto: (req.query.rec === '1' || (req.query.rec !== '0' && pref)) && req.query.auto === '1' }; // rec: escolha do cartão do Início
   if (!consent.ok) return { ...base, state: 'sem-autorizacao', reason: 'O paciente ainda não autorizou a gravação e o uso de IA (termo “Gravação e uso de IA”).' };
   const k = await S.sttKeyFor(c, req.user.id); const w = await PD.aiKeyFor(await PD.aiConfig(), req.user.id);
   if (k.error || w.error) return { ...base, state: 'erro', reason: k.error || `Redação: ${w.error}` };
