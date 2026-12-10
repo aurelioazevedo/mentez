@@ -4386,3 +4386,16 @@ img.mz2-avxl{display:block}
 .fc-next { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
 .fc-next span { display: flex; flex-direction: column; } .fc-next small { color: var(--muted); }
 @media (max-width: 560px) { .fc-opts.two { grid-template-columns: 1fr; } .fc-when { padding-left: 0; } }
+
+/* vídeo pequeno na vertical (automático com o celular em pé, ou pelo botão ▯) */
+.tele { --pip-h: calc(var(--tv-pip) * .75); }
+.tele[data-pshape="v"] { --pip-w: calc(var(--tv-pip) * .62); --pip-h: calc(var(--tv-pip) * .62 * 4 / 3); }
+.tele[data-pshape="v"]:not([data-lay="lado"]):not([data-playing="on"]):not([data-main="local"]) .tele-local,
+.tele[data-pshape="v"]:not([data-lay="lado"]):not([data-playing="on"])[data-main="local"] .tele-remote { width: var(--pip-w); aspect-ratio: 3 / 4; }
+.tele .tele-pipsize { bottom: calc(14px + var(--pip-h) - 32px); }
+.tele-pipturn { position: absolute; right: 50px; bottom: calc(14px + var(--pip-h) - 32px); z-index: 4; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; transition: bottom 220ms cubic-bezier(.23, 1, .32, 1); }
+.tele-pipturn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform 220ms cubic-bezier(.23, 1, .32, 1); }
+.tele[data-pshape="v"] .tele-pipturn svg { transform: rotate(90deg); }
+.tele-pipturn[hidden], .tele[data-playing="on"] .tele-pipturn, .tele.tele-ended .tele-pipturn { display: none; }
+@media (min-width: 761px) { .tele[data-chatopen]:not([data-playing="on"]) .tele-pipturn { right: 434px; } }
+@media (max-width: 640px) { .tele[data-pshape="v"] { --pip-w: calc(var(--tv-pip) * .85); --pip-h: calc(var(--tv-pip) * .85 * 4 / 3); } .tele .tele-pipsize, .tele-pipturn { bottom: calc(10px + var(--pip-h) - 32px); } .tele-pipsize { right: 14px; } .tele-pipturn { right: 46px; } }
