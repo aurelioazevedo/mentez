@@ -67,7 +67,7 @@ export async function signCloud({ kind, refId, userId, provider, token, reason, 
 // PDF assinado fora: tem de ser o PDF base baixado daqui com a assinatura acrescentada
 export async function acceptUpload({ kind, refId, userId, buf }) {
   const b = await base(kind, refId, userId);
-  if (!b) throw new Error('baixe o PDF nesta página antes de assinar (o arquivo base não foi encontrado).');
+  if (!b) throw new Error('o PDF enviado não é o do botão “Baixar o PDF” deste quadro. O PDF gerado pelo Imprimir/salvar em PDF do navegador não serve, porque o sistema não consegue conferir que é o mesmo documento. Clique em “Baixar o PDF”, assine esse arquivo e envie o arquivo assinado.');
   let same = buf.length > b.length && buf.subarray(0, b.length).equals(b); // assinador que acrescenta a assinatura ao fim do arquivo
   if (!same) { // assinador que regrava o arquivo: confere a identificação gravada no PDF base
     try {
@@ -76,7 +76,7 @@ export async function acceptUpload({ kind, refId, userId, buf }) {
       same = !!want && got === want;
     } catch { same = false; }
   }
-  if (!same) throw new Error('este PDF não é o arquivo baixado aqui. Baixe o PDF desta página, assine e envie o arquivo assinado.');
+  if (!same) throw new Error('o PDF enviado não é o do botão “Baixar o PDF” deste quadro. O PDF gerado pelo Imprimir/salvar em PDF do navegador não serve, porque o sistema não consegue conferir que é o mesmo documento. Clique em “Baixar o PDF”, assine esse arquivo e envie o arquivo assinado.');
   const v = await ICP.verifyPdf(buf);
   if (!v.signatures?.length) throw new Error('o arquivo não tem assinatura digital.');
   if (!v.ok) throw new Error(`${v.problems.join('; ') || (v.modifiedAfter ? 'o arquivo foi alterado depois da assinatura' : 'assinatura inválida')}.`);

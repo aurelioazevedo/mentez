@@ -31,7 +31,7 @@ O psicólogo vê **Minhas finanças**; a administração vê a clínica toda.
 ### Recibo com assinatura digital
 Na página do recibo, o(a) profissional do atendimento vê o quadro **Assinatura digital**:
 - **Assinar com o certificado em nuvem** (BirdID, VIDaaS…) e aprovar no celular, ou **Assinar com o A1** (senha do certificado).
-- Token A3, outro certificado ou **gov.br**: baixe o PDF no quadro, assine em assinador.iti.br e envie o PDF assinado de volta.
+- Token A3, outro certificado ou **gov.br**: clique em **Baixar o PDF** no quadro, assine esse arquivo em assinador.iti.br e envie o arquivo assinado (…_assinado.pdf) de volta. O PDF do **Imprimir / salvar em PDF** do navegador não é aceito: o sistema só confere o arquivo baixado pelo botão do quadro.
 - Depois de assinado, aparece **Baixar o PDF assinado**. O paciente também baixa o recibo assinado no app (Recibos → Baixar o recibo com assinatura digital).
 - A assinatura é sempre com o certificado pessoal de quem atendeu. Recibo emitido em nome da clínica (CNPJ) é assinado com o certificado da pessoa que atendeu, não com o e-CNPJ.
 

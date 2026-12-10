@@ -16,9 +16,9 @@ export async function signPanel({ kind, ref, userId, flash = null }) {
         ${o.cert.remembered ? '' : html`<input type="password" name="senha" placeholder="Senha do certificado" autocomplete="off" required aria-label="Senha do certificado">`}<button class="btn">Assinar com o A1</button></form>` : ''}
     ${!o.cloud && !o.cert ? html`<p class="small">${o.certExpired ? 'O seu certificado A1 venceu. ' : ''}<a class="link" href="/conta#certificado">Cadastre o seu certificado (A1 ou em nuvem)</a> para assinar sem sair do sistema.</p>` : ''}
     <details class="psy-icp-ext"${o.cert || o.cloud ? '' : raw(' open')}><summary><b>Com token A3, outro certificado ou a assinatura gov.br</b></summary><ol class="small">
-      <li><a class="link" href="${base}/base.pdf">Baixe o PDF</a>.</li>
+      <li><a class="btn ghost" href="${base}/base.pdf">Baixar o PDF</a> <small class="muted">(use este botão, não o Imprimir/salvar em PDF do navegador)</small></li>
       <li>Assine no aplicativo da sua certificadora ou em <b>assinador.iti.br</b> (certificado ICP-Brasil ou conta gov.br prata/ouro).</li>
-      <li>Envie aqui o PDF assinado: o sistema confere a assinatura e se é o mesmo arquivo.</li></ol>
+      <li>Envie aqui o arquivo assinado (ex.: <i>…_assinado.pdf</i>): o sistema confere a assinatura e se é o mesmo arquivo.</li></ol>
       <label class="btn ghost file-btn"><input type="file" accept="application/pdf" data-upload="${base}/enviar" hidden>Enviar o PDF assinado</label><p class="small" data-upload-msg></p>
     </details>`;
   return html`${flash ? html`<div class="flash ${flash.type || 'ok'} no-print sign-flash">${flash.text || flash}</div>` : ''}<section class="card psy-icp no-print sign-panel${last ? ' ok' : ''}" id="assinatura">

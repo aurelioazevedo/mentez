@@ -20,7 +20,7 @@ Jogos registrados com **📝 Registrar** (na teleconsulta ou no consultório) ap
 
 ## Prontuário impresso com assinatura digital
 Ficha do paciente → aba **Prontuário** → **Imprimir ou assinar**: sai em papel timbrado só com os seus registros. No quadro **Assinatura digital** (não aparece na impressão):
-1. **Assinar com o certificado em nuvem** (aprova no celular) ou **Assinar com o A1**; com token A3 ou **gov.br**, baixe o PDF, assine em assinador.iti.br e envie de volta.
+1. **Assinar com o certificado em nuvem** (aprova no celular) ou **Assinar com o A1**; com token A3 ou **gov.br**, clique em **Baixar o PDF** no quadro (não use o Imprimir/salvar em PDF do navegador), assine esse arquivo em assinador.iti.br e envie de volta.
 2. Depois, **Baixar o PDF assinado**: um PDF com todos os seus registros até aquela data, assinado digitalmente (ICP-Brasil, ou gov.br como assinatura avançada).
 3. Novos registros não entram no PDF já assinado: assine de novo quando precisar de uma versão atualizada.
 
