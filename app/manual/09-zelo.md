@@ -4,8 +4,8 @@ resumo: Como ligar e configurar o Zelo no WhatsApp, no site e no portal; o que e
 icone: bot
 ordem: 9
 publico: equipe
-atualizado: 2026-12-08
-palavras: zelo, atendente virtual, ia, robô, chatbot, inteligência artificial, whatsapp, agendar automático, transferir, humano, simulador, provedor, chave api, claude, groq, painel do zelo, conversas, chat do site, valor social, gratuito, desconto
+atualizado: 2026-12-10
+palavras: zelo, atendente virtual, ia, robô, chatbot, inteligência artificial, whatsapp, agendar automático, transferir, humano, simulador, provedor, chave api, claude, groq, painel do zelo, conversas, chat do site, valor social, gratuito, desconto, recibo
 ---
 # Zelo, o atendente virtual
 
@@ -23,6 +23,7 @@ O Zelo conversa com pacientes e interessados pelo WhatsApp (e pelo chat do site 
 - Remarca e cancela respeitando os prazos; coloca na lista de espera.
 - Entende mensagens de voz (áudio).
 - Envia Pix de valores em aberto, se você permitir.
+- Envia o **recibo em PDF** quando o paciente pede, se você permitir (Configurações → Atendente virtual → *Envia o recibo em PDF quando o paciente pedir*; vem desligado). Só manda recibos de pagamentos já registrados como pagos do próprio paciente; se o profissional já assinou o recibo digitalmente, vai o assinado. Nota fiscal, declaração ou recibo de outra pessoa continuam com a equipe.
 - Depois do primeiro agendamento, envia os termos e o formulário de primeira consulta.
 - Registra contatos novos no CRM (sem detalhes clínicos).
 - Retoma com gentileza, uma única vez, quem viu horários e não marcou.
