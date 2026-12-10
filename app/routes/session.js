@@ -104,7 +104,7 @@ async function playBlock(req, p, a) {
       <div class="bq-ses-a"><button type="button" class="btn ghost sm" data-bq-insert="${l.summary}">Inserir no registro</button>
       <form method="post" action="/jogos/registro/${l.id}/apagar" data-confirm="Apagar este registro do jogo?"><input type="hidden" name="back" value="/pacientes/${p.id}/sessao${a ? `?a=${a.id}` : ''}"><button class="btn ghost sm danger" title="Apagar">Apagar</button></form></div></li>`)}</ul></section>`;
 }
-export async function sessionPage(req, p, { apptId, auto, fim }) {
+export async function sessionPage(req, p, { apptId, auto, rec: recPick, fim }) {
   const a = await currentAppt(p.id, apptId);
   const draft = await Rec.draftOf(req.user.id, p.id);
   const dx = await Rec.latestDiagnosis(p.id, req.user.id);
@@ -121,21 +121,11 @@ export async function sessionPage(req, p, { apptId, auto, fim }) {
       ${canFinish ? html`<button type="button" class="btn" data-ses-finish="${a.id}">■ Finalizar sessão</button>` : ''}
     </div></header>
   <div class="ses-wrap" data-ses="${p.id}" data-ses-appt="${a?.id || ''}" data-ses-fim="${fim && a ? '1' : ''}">
-    ${await sessionAiPanel(req, p, { auto, appt: a?.id })}
+    ${await sessionAiPanel(req, p, { auto, rec: recPick, appt: a?.id })}
     ${await playBlock(req, p, a)}
     ${recordForm({ action: `/pacientes/${p.id}/registros`, rec, apptId: a?.id, saiRec: draft?.sai_rec || '', draftUrl: `/pacientes/${p.id}/rascunho` })}
   </div>
-  <dialog class="ask-dlg" data-pay-dlg aria-labelledby="pay-t"><form method="dialog" class="ask-box" data-pay-form>
-    <h2 id="pay-t">Sessão finalizada ✓</h2>
-    <p data-pay-q>O paciente pagou esta sessão para você?</p>
-    <div class="ask-opts two">
-      <label class="ask-opt"><input type="radio" name="pago" value="sim"><b>Pago</b><small>Registra o recebimento agora.</small></label>
-      <label class="ask-opt"><input type="radio" name="pago" value="nao" checked><b>Não pago</b><small>Fica a receber, como nas regras da recepção.</small></label>
-    </div>
-    <label class="fld" data-pay-method hidden><span>Forma de pagamento</span><select name="method">${['pix', 'dinheiro', 'cartao', 'transferencia', 'outro'].map((m) => html`<option value="${m}">${label(m)}</option>`)}</select></label>
-    <p class="sai-msg small" data-pay-msg role="status"></p>
-    <div class="actions"><button type="button" class="btn" data-pay-ok>Confirmar</button></div>
-  </form></dialog>`;
+  <dialog class="ask-dlg fc-dlg" data-fc-dlg aria-labelledby="fc-t"><div class="ask-box" data-fc-box></div></dialog>`;
 }
 
 // ---------- prontuário em linha do tempo ----------

@@ -1,19 +1,36 @@
 ---
 titulo: Registro da sessão e prontuário
-resumo: Escrever a evolução com rascunho automático, finalizar a sessão com pagamento e usar a IA na sessão.
+resumo: Iniciar a sessão pelo Início, escrever a evolução, fechar a sessão (pagamento, recibo, próxima sessão) e usar a IA na sessão.
 icone: file-text
 ordem: 5
 publico: equipe
 atualizado: 2026-12-10
-palavras: prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, ia na sessão, transcrição, gravação, resumo
+palavras: prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
 
+## Iniciar a sessão pelo Início
+No **Início**, quem atende vê o cartão **Próxima sessão**: paciente, horário, modalidade e se já chegou (ou quantos minutos de atraso).
+1. Marque ou desmarque **Gravar e transcrever** (vem marcada se você liga “começar a gravar automaticamente”). Sem a autorização do paciente, a caixa fica desativada, com o atalho **enviar o termo**.
+2. Clique em **▶ Iniciar sessão**: presencial abre a tela da sessão; on-line abre a sala da teleconsulta.
+3. Abaixo, **Depois:** lista as próximas 3 sessões do dia, cada uma com **▶ Iniciar**.
+4. Paciente atrasado (10 min ou mais)? **Faltou** mostra a política de faltas da clínica e registra a falta. Se o paciente autorizou WhatsApp, dá para enviar junto uma mensagem oferecendo remarcar.
+
+Durante o atendimento, o cartão mostra **Em atendimento há X min**, com **Voltar à sessão** e **■ Finalizar**, e o topo de todas as telas mostra o selo **● Em atendimento** (toque para voltar à sessão).
+
 ## Registrar uma sessão (evolução)
-1. Abra a sessão na **Agenda** ou na ficha do paciente → **Sessão / registro**.
+1. Abra a sessão no **Início**, na **Agenda** ou na ficha do paciente → **Sessão / registro**.
 2. Escreva a evolução no editor. O texto é salvo sozinho como rascunho enquanto você digita.
 3. Se quiser, informe o CID.
-4. Clique em **Finalizar**: a sessão fica como realizada e você registra o pagamento (ou deixa em aberto).
+4. Clique em **■ Finalizar sessão** (ou **Encerrar** na teleconsulta): a gravação, se houver, vai para a transcrição e abre o **Fechamento da sessão**.
+
+## Fechamento da sessão
+Um painel só, em 3 passos:
+1. **Como foi**: realizada ou o paciente faltou (mostra a política de faltas e, com WhatsApp autorizado, oferece mandar a mensagem para remarcar).
+2. **Pagamento**, conforme o caso: particular — **Recebi agora** (com a forma de pagamento), **Enviar a cobrança pelo WhatsApp agora** (Pix ou link de pagamento) ou **Cobrar depois**; pacote, convênio e voluntário — só informa, não há o que cobrar; se o seu perfil não registra recebimentos, fica para a recepção.
+3. **Próximos passos**: com o pagamento registrado, **Recibo** pelo WhatsApp e/ou e-mail (vai o recibo assinado, se você já assinou) e **emitir a NFS-e** (quando a nota não é automática); **Agendar a próxima sessão**, já preenchida com o mesmo dia da semana e horário, 7 dias depois (se já houver uma marcada, ela aparece e a caixa vem desmarcada).
+
+Clique em **Concluir**: aparece o resumo do que foi feito e a **Próxima** sessão do dia, com **▶ Iniciar**. **Revisar o registro** fecha o painel e volta ao editor. **Agora não** fecha sem mudar nada (a sessão já está finalizada; o pagamento fica a receber).
 
 ## Jogos na sessão
 Jogos registrados com **📝 Registrar** (na teleconsulta ou no consultório) aparecem no quadro **Jogos nesta sessão**. **Inserir no registro** coloca o resumo no texto da evolução. No prontuário, eles também aparecem na linha do tempo, num cartão **🎲 Jogos** por dia (só para quem jogou). Veja [Jogos](/ajuda/jogos).

@@ -1528,42 +1528,55 @@ document.addEventListener('live:updated', initRecordForm);
 
   // Finalizar a sessão: encerra a gravação (vai para a transcrição), muda para Finalizado na recepção e pergunta o pagamento
   const wrap = document.querySelector('[data-ses]');
-  const payDlg = document.querySelector('[data-pay-dlg]');
+  const fcDlg = document.querySelector('[data-fc-dlg]');
   async function finish(apptId, btn) {
     if (btn) { btn.disabled = true; btn.textContent = 'Finalizando…'; }
     try {
       if (window.__saiStop) await window.__saiStop();
-      const d = await jpost(`/recepcao/${apptId}/finalizar`, {});
+      await jpost(`/recepcao/${apptId}/finalizar`, {});
       document.querySelectorAll('.ses-st').forEach((el) => { el.className = 'ses-st ses-realizada'; el.innerHTML = '<i aria-hidden="true"></i><span>Finalizado</span>'; });
       btn?.remove();
-      openPay(apptId, d);
+      document.querySelectorAll('.tatt').forEach((el) => el.remove()); // selo “Em atendimento” do topo
+      openClose(apptId);
     } catch (err) { if (btn) { btn.disabled = false; btn.textContent = '■ Finalizar sessão'; } mzAlert(`Não foi possível finalizar: ${err.message}`); }
   }
-  function openPay(apptId, d) {
-    if (!payDlg) return;
-    const q = payDlg.querySelector('[data-pay-q]'); const msg = payDlg.querySelector('[data-pay-msg]'); const opts = payDlg.querySelector('.ask-opts'); const ok = payDlg.querySelector('[data-pay-ok]'); const meth = payDlg.querySelector('[data-pay-method]');
-    msg.textContent = '';
-    if (!d.pay || !d.ask) {
-      opts.hidden = true; meth.hidden = true;
-      q.textContent = d.pay ? (d.pay.paid ? `Pagamento de ${d.pay.amountText} já registrado${d.pay.method ? ` (${d.pay.method})` : ''}.` : `Pagamento de ${d.pay.amountText} a receber pela recepção.`) : (d.info || 'Nada a cobrar nesta sessão.');
-      ok.textContent = 'Fechar'; ok.onclick = () => payDlg.close();
-    } else {
-      opts.hidden = false;
-      q.textContent = `O paciente pagou esta sessão (${d.pay.amountText})${d.pay.receiver === 'profissional' ? ' para você' : ''}?`;
-      const sync = () => { meth.hidden = payDlg.querySelector('[name=pago]:checked')?.value !== 'sim'; };
-      payDlg.querySelectorAll('[name=pago]').forEach((r) => { r.onchange = sync; }); sync();
-      ok.textContent = 'Confirmar';
-      ok.onclick = async () => {
-        ok.disabled = true;
-        try {
-          const r = await jpost(`/recepcao/${apptId}/pagamento`, { pago: payDlg.querySelector('[name=pago]:checked')?.value, method: payDlg.querySelector('[name=method]').value });
-          opts.hidden = true; meth.hidden = true; q.textContent = r.message || 'Registrado.'; ok.textContent = 'Fechar'; ok.onclick = () => payDlg.close();
-        } catch (err) { msg.textContent = err.message; }
-        ok.disabled = false;
-      };
-    }
-    try { payDlg.showModal(); } catch (e) { payDlg.setAttribute('open', ''); }
-    // a transcrição continua no painel; o editor recebe o rascunho quando ficar pronto
+  // Fechamento da sessão: como foi → pagamento → próximos passos (recibo, NFS-e, próxima sessão)
+  async function openClose(apptId) {
+    if (!fcDlg) return;
+    const box = fcDlg.querySelector('[data-fc-box]');
+    try {
+      const r = await fetch(`/recepcao/${apptId}/fechamento`, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      box.innerHTML = await r.text();
+    } catch (err) { mzAlert(`Sessão finalizada. Não foi possível abrir o fechamento: ${err.message}`); return; }
+    const f = box.querySelector('[data-fc-form]'); const msg = box.querySelector('[data-fc-msg]');
+    const sync = () => {
+      const falta = f.querySelector('[name=como]:checked')?.value === 'falta';
+      f.querySelector('[data-fc-pay]').hidden = falta;
+      f.querySelectorAll('[data-fc-falta]').forEach((el) => { el.hidden = !falta; });
+      const rc = f.querySelector('[data-fc-receipt]');
+      if (rc && !rc.dataset.paid) rc.dataset.paid = rc.hidden ? '0' : '1';
+      if (rc) rc.hidden = falta || !(rc.dataset.paid === '1' || f.querySelector('[data-fc-paid]')?.checked);
+      const w = f.querySelector('[data-fc-when]'); const sc = f.querySelector('[data-fc-sched]'); if (w && sc) w.hidden = !sc.checked;
+    };
+    f.addEventListener('change', sync); sync();
+    f.querySelector('select[name=method]')?.addEventListener('focus', () => { const r = f.querySelector('[data-fc-paid]'); if (r) { r.checked = true; sync(); } });
+    f.querySelector('[data-fc-close]').onclick = () => fcDlg.close();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const ok = f.querySelector('[data-fc-ok]'); ok.disabled = true; msg.textContent = 'Concluindo…';
+      const body = {}; new FormData(f).forEach((v, k) => { const el = f.querySelector(`[name="${k}"]`); if (!el?.closest('[hidden]')) body[k] = v; });
+      try {
+        const d = await jpost(`/recepcao/${apptId}/fechar`, body);
+        const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        box.innerHTML = `<div class="fc fc-done"><header><p class="eyebrow">Fechamento da sessão</p><h2 id="fc-t">Tudo certo ✓</h2></header>
+          <ul class="fc-lines">${d.lines.map((l) => `<li>${esc(l)}</li>`).join('')}${d.warn.map((l) => `<li class="warn">${esc(l)}</li>`).join('')}</ul>
+          ${d.next ? `<form method="post" action="/recepcao/${d.next.id}/iniciar" class="fc-next"><input type="hidden" name="back" value="/"><span>Próxima: <b>${esc(d.next.hm)} · ${esc(d.next.name)}</b><small>${esc(d.next.status)}</small></span><button class="btn">▶ Iniciar</button></form>` : ''}
+          <div class="actions"><button type="button" class="btn ${d.next ? 'ghost' : ''}" data-fc-close>Revisar o registro</button></div></div>`;
+        box.querySelector('[data-fc-close]').onclick = () => fcDlg.close();
+      } catch (err) { msg.textContent = err.message; ok.disabled = false; }
+    };
+    try { fcDlg.showModal(); } catch (e) { fcDlg.setAttribute('open', ''); }
   }
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-ses-finish]'); if (!b) return;

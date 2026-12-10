@@ -181,6 +181,7 @@ r.get('/', async (req, res) => {
     else if (!wc) Evolution.provisionLater(Tenancy.current(), 'painel-clinica'); // clínica antiga sem instância: prepara agora
   }
   const me = isClinician(u.role) ? await one('SELECT id, name, attends, brief_cfg FROM users WHERE id = ?', [u.id]) : null;
+  const nextSes = me ? await (await import('./recepcao.js')).nextCard(req).catch((e) => { console.error('próxima sessão:', e.message); return ''; }) : '';
   const seuDia = me?.attends && Briefing.cfgOf(me).home ? await seuDiaCard(me).catch((e) => { console.error('seu dia:', e.message); return ''; }) : '';
   send(res, page(req, {
     title: 'Início', active: 'home',
@@ -188,6 +189,7 @@ r.get('/', async (req, res) => {
     <header class="ph dash-h"><div><h1>Dashboard</h1><p class="muted">Bem-vind${u.title === 'Dr.' ? 'o' : 'a'} de volta, ${u.name.split(' ')[0]}! Veja o que acontece hoje.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/agenda/nova">${icon('agenda')} Nova sessão</a>${can(u, 'cadastro') ? html`<a class="btn" href="/pacientes/novo">${icon('pacientes')} Cadastrar paciente</a>` : ''}</div></header>
 
+    ${nextSes}
     ${await stepsCard(req).catch((e) => { console.error('primeiros passos:', e.message); return ''; })}
     ${seuDia}
     ${waCard}

@@ -156,11 +156,12 @@ export async function panel(req, p, opts = {}) {
   if (!S.allowed(c, req.user)) return '';
   const pref = Number((await one('SELECT auto_rec FROM users WHERE id = ?', [req.user.id]))?.auto_rec || 0) === 1;
   const consent = await S.consentOf(p);
+  const want = opts.rec === '1' ? true : opts.rec === '0' ? false : pref; // escolha do cartão do Início vale para esta sessão
   const prefBox = html`<label class="fld check sai-pref"><input type="checkbox" data-sai-autopref ${pref ? raw('checked') : ''}><span>Começar a gravar automaticamente sempre que eu iniciar uma sessão <small class="muted">(presencial e on-line)</small></span></label>`;
   if (!consent.ok) {
     return html`<section class="card sai" id="sessao-ia" data-sai-noconsent="${p.id}">
       <header class="row-head"><h2>Gravação e transcrição</h2><span class="badge b-agendada">sem autorização</span></header>
-      ${opts.auto && pref ? consentAsk(p, { modal: true, revoked: consent.revoked }) : ''}
+      ${opts.auto && want ? consentAsk(p, { modal: true, revoked: consent.revoked }) : ''}
       ${consentAsk(p, { revoked: consent.revoked })}
       ${prefBox}
     </section>`;
@@ -169,7 +170,7 @@ export async function panel(req, p, opts = {}) {
   const w = await PsyDocs.aiKeyFor(await PsyDocs.aiConfig(), req.user.id);
   const open = await S.openFor(p.id, req.user.id);
   const problem = k.error || (w.error ? `Redação: ${w.error}` : '');
-  const autostart = !!(opts.auto && pref && !problem && !open.some((x) => ['gravando', 'processando'].includes(x.status)));
+  const autostart = !!(opts.auto && want && !problem && !open.some((x) => ['gravando', 'processando'].includes(x.status)));
   return html`<section class="card sai" id="sessao-ia" data-sai="${p.id}" data-appt="${opts.appt || ''}" data-max-min="${c.maxMin}" data-autostart="${autostart ? '1' : ''}" data-open="${JSON.stringify(open.map((x) => ({ id: x.id, status: x.status, created: x.created_at, source: x.source, bytes: x.bytes })))}">
     <header class="row-head"><h2>Gravação e transcrição</h2><small class="muted">autorizado (${consent.how}, ${brDateTime(consent.at)})</small></header>
     ${problem ? html`<p class="flash err">${problem}</p>` : html`

@@ -15,6 +15,8 @@ import * as Tele from '../lib/tele.js';
 const r = router();
 const METHODS = Fin.METHODS;
 const nm = (p) => p.social_name || p.name;
+const addDaysYmd = (d, n) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const weekdayOf = (dt) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(`${String(dt).slice(0, 10)}T12:00:00Z`).getUTCDay()];
 const hm = (dt) => (dt ? String(dt).slice(11, 16) : '');
 const COLS = [['agendado', 'Agendados'], ['aguardando', 'Aguardando'], ['em_atendimento', 'Em atendimento'], ['realizada', 'Finalizados']];
 const colOf = (st) => (['agendada', 'confirmada'].includes(st) ? 'agendado' : st);
@@ -164,7 +166,7 @@ function arrival(a) {
   if (m <= 0) return { k: 'agora', t: 'Horário agora · ainda não chegou' };
   return { k: 'aguarda', t: m < 60 ? `Ainda não chegou · em ${m} min` : 'Ainda não chegou' };
 }
-const queueRows = (ownerId) => q(`SELECT a.*, p.name, p.social_name, p.owner_id, u.name pro, u.title pro_title FROM appointments a JOIN patients p ON p.id = a.patient_id LEFT JOIN users u ON u.id = p.owner_id
+const queueRows = (ownerId) => q(`SELECT a.*, p.name, p.social_name, p.owner_id, p.phone, p.whatsapp_optin, u.name pro, u.title pro_title FROM appointments a JOIN patients p ON p.id = a.patient_id LEFT JOIN users u ON u.id = p.owner_id
   WHERE DATE(a.starts_at) = CURDATE() AND a.status <> 'cancelada' ${ownerId ? 'AND p.owner_id = ?' : ''} ORDER BY a.starts_at, a.id`, ownerId ? [ownerId] : []);
 const startBtn = (a, back, label = '▶ Iniciar') => html`<form method="post" action="/recepcao/${a.id}/iniciar" class="inline"><input type="hidden" name="back" value="${back}"><button class="btn sm">${label}</button></form>`;
 const arrivedBtn = (a, back) => html`<form method="post" action="/recepcao/${a.id}/chegou" class="inline"><input type="hidden" name="back" value="${back}"><button class="btn ghost sm">✓ Chegou</button></form>`;
@@ -240,6 +242,59 @@ export async function attendanceBanner(req, p) {
   </section>`;
 }
 
+// ---------- cartão “Próxima sessão” no Início de quem atende ----------
+export async function nextCard(req) {
+  const u = req.user;
+  if (!['admin', 'psicologo'].includes(u.role) || !can(u, 'prontuario') || !can(u, 'agenda')) return '';
+  const rows = await queueRows(u.id);
+  if (!rows.length) return '';
+  const cur = rows.find((a) => a.status === 'em_atendimento');
+  const open = rows.filter((a) => ['agendada', 'confirmada', 'aguardando'].includes(a.status));
+  const back = '/';
+  const sess = (a) => `/pacientes/${a.patient_id}/sessao?a=${a.id}`;
+  const mod = (a) => (a.modality === 'online' ? 'on-line' : 'presencial');
+  const first = (a) => nm(a).split(' ')[0];
+  // gravação: caixa marcada conforme a preferência; sem autorização do paciente, desativada com o atalho para o termo
+  const S = await import('../lib/sessionai.js'); const sc = await S.config().catch(() => null);
+  const aiOn = sc && S.allowed(sc, u);
+  const pref = aiOn ? Number((await one('SELECT auto_rec FROM users WHERE id = ?', [u.id]))?.auto_rec || 0) === 1 : false;
+  const recBox = async (a) => {
+    if (!aiOn) return '';
+    const consent = await S.consentOf(await one('SELECT * FROM patients WHERE id = ?', [a.patient_id]));
+    if (!consent.ok) return html`<span class="nx-rec na"><input type="hidden" name="rec" value="0"><label><input type="checkbox" disabled> Gravar e transcrever</label><a class="link" href="/pacientes/${a.patient_id}?aba=termos">sem autorização · enviar o termo</a></span>`;
+    return html`<span class="nx-rec"><input type="hidden" name="rec" value="0"><label><input type="checkbox" name="rec" value="1" ${pref ? raw('checked') : ''}> Gravar e transcrever</label></span>`;
+  };
+  const pol = await Fin.policy();
+  const lateMin = (a) => -minsUntil(a.starts_at);
+  const faltaBtn = (a) => (a.status === 'aguardando' || arrival(a).k === 'chegou' || lateMin(a) < 10 ? '' : html`<details class="rc-pop nx-falta"><summary class="btn ghost">Faltou</summary>
+    <form method="post" action="/recepcao/${a.id}/falta" class="rc-form"><input type="hidden" name="back" value="${back}">
+      <p class="small"><b>${first(a)} não veio?</b> Pela política da clínica, ${Fin.policyText(pol)}.</p>
+      ${a.whatsapp_optin ? html`<label class="fld check small"><input type="checkbox" name="remarcar" value="1" checked><span>Enviar mensagem pelo WhatsApp oferecendo remarcar</span></label>` : html`<p class="muted small">O paciente não autorizou WhatsApp: combine a remarcação por telefone.</p>`}
+      <button class="btn sm">Confirmar falta</button></form></details>`);
+  const startForm = async (a, big) => html`<form method="post" action="/recepcao/${a.id}/iniciar" class="nx-start"><input type="hidden" name="back" value="${back}">
+      ${big ? await recBox(a) : ''}<button class="btn ${big ? '' : 'sm ghost'}">▶ ${big ? 'Iniciar sessão' : 'Iniciar'}</button></form>`;
+  let main;
+  if (cur) {
+    const tel = cur.modality === 'online' ? Tele.staffLink(cur) : null;
+    main = html`<div class="nx-main on"><div class="nx-who"><p class="eyebrow">Em atendimento</p><h2><a href="/pacientes/${cur.patient_id}">${nm(cur)}</a></h2>
+        <p class="nx-st fq-atendendo"><i aria-hidden="true"></i><span data-since="${String(cur.started_at || '').slice(0, 19)}" data-tpl="Há {m} min · sessão das ${hm(cur.starts_at)} · ${mod(cur)}">Há ${minsSince(cur.started_at)} min · sessão das ${hm(cur.starts_at)} · ${mod(cur)}</span></p></div>
+      <div class="nx-act">${tel ? html`<a class="btn ghost" href="${tel}" ${/^\//.test(tel) ? '' : raw('target="_blank" rel="noopener"')}>Abrir a chamada</a>` : ''}<a class="btn ghost" href="${sess(cur)}">Voltar à sessão</a><a class="btn" href="${sess(cur)}&fim=1">■ Finalizar</a></div></div>`;
+  } else if (open.length) {
+    const a = open[0]; const st = arrival(a);
+    main = html`<div class="nx-main"><div class="nx-who"><p class="eyebrow">Próxima sessão · ${hm(a.starts_at)} · ${mod(a)}</p><h2><a href="/pacientes/${a.patient_id}">${nm(a)}</a></h2>
+        <p class="nx-st fq-${st.k}"><i aria-hidden="true"></i><span ${st.since ? raw(`data-since="${st.since}" data-tpl="${st.tpl}"`) : ''}>${st.t}</span></p></div>
+      <div class="nx-act">${await startForm(a, true)}${faltaBtn(a)}</div></div>`;
+  } else {
+    const done = rows.filter((a) => a.status === 'realizada').length;
+    main = html`<div class="nx-main done"><div class="nx-who"><p class="eyebrow">Sessões de hoje</p><h2>Tudo finalizado ✓</h2><p class="muted small">${done} realizada(s) hoje.</p></div></div>`;
+  }
+  const later = (cur ? open : open.slice(1)).slice(0, 3);
+  const laterRows = [];
+  for (const a of later) { const st = arrival(a); laterRows.push(html`<li class="fq-${st.k}"><b>${hm(a.starts_at)}</b><a href="/pacientes/${a.patient_id}">${nm(a)}</a><small>${mod(a)} · ${st.t}</small>${cur ? '' : await startForm(a, false)}</li>`); }
+  return html`<section class="card nx" aria-label="Próxima sessão">${main}
+    ${later.length ? html`<div class="nx-later"><b>Depois:</b><ul class="plain">${laterRows}</ul></div>` : ''}</section>`;
+}
+
 // ---------- ações ----------
 async function pushArrival(a, userId) {
   if (a.owner_id && a.owner_id !== userId) notify(a.owner_id, { title: '🔔 Paciente chegou', body: `${nm(a).split(' ')[0]} chegou para a sessão das ${hm(a.starts_at)}.`, url: '/recepcao', tag: `chegou-${a.id}` });
@@ -286,8 +341,9 @@ r.post('/:id/iniciar', async (req, res, next) => {
   // quem atende vai direto para a tela da sessão (a recepção continua na fila); on-line na sala própria → sala de vídeo
   if (can(req.user, 'prontuario') && a.owner_id === req.user.id) {
     const link = a.modality === 'online' ? Tele.staffLink(a) : null;
-    if (link && link.startsWith('/')) return res.redirect(`${link}?auto=1`);
-    return res.redirect(`/pacientes/${a.patient_id}/sessao?a=${a.id}&auto=1`);
+    const rec = ['0', '1'].includes(String(req.body.rec)) ? `&rec=${req.body.rec}` : ''; // caixa “Gravar e transcrever” do cartão do Início
+    if (link && link.startsWith('/')) return res.redirect(`${link}?auto=1${rec}`);
+    return res.redirect(`/pacientes/${a.patient_id}/sessao?a=${a.id}&auto=1${rec}`);
   }
   res.redirect(back(req));
 });
@@ -301,6 +357,15 @@ async function payJson(req, a) {
   const canAct = x.receiver === 'profissional' ? (x.professional_id === req.user.id || can(req.user, 'financeiro')) : (can(req.user, 'financeiro') || x.professional_id === req.user.id);
   return { pay: { id: x.id, amount: Number(x.amount), amountText: money(x.amount), receiver: x.receiver, paid: !!x.paid_at, method: x.method ? label(x.method) : '' }, ask: !x.paid_at && canAct };
 }
+// Recebimento informado por quem atendeu, ao fim da sessão (as mesmas regras da recepção)
+async function receiveAtEnd(req, x, method) {
+  if (x.receiver === 'clinica' && can(req.user, 'financeiro')) return Fin.receive(x.id, { method, paidAt: todayLocal(), receiver: 'clinica', userId: req.user.id, detail: `Ao finalizar a sessão · ${label(method)}` });
+  if (x.receiver === 'profissional' ? (x.professional_id === req.user.id || can(req.user, 'financeiro')) : x.professional_id === req.user.id) {
+    if (x.receiver !== 'profissional') { await q("UPDATE payments SET receiver = 'profissional' WHERE id = ?", [x.id]); await Fin.logPay(x.id, 'direto', req.user.id, 'Pago ao profissional (informado ao finalizar a sessão)'); }
+    return Fin.receive(x.id, { method, paidAt: todayLocal(), receiver: 'profissional', userId: req.user.id, action: 'confirmado', detail: `Ao finalizar a sessão · ${label(method)}` });
+  }
+  return { ok: false, forbidden: true, error: 'Seu perfil não registra este recebimento. A recepção registra.' };
+}
 r.post('/:id/pagamento', express.json(), async (req, res) => {
   const a = await loadAppt(req, int(req.params.id));
   if (!a) return res.status(404).json({ ok: false, error: 'Sessão não encontrada.' });
@@ -313,12 +378,8 @@ r.post('/:id/pagamento', express.json(), async (req, res) => {
     return res.json({ ok: true, message: `Pagamento de ${money(x.amount)} ficou pendente. A recepção e os lembretes seguem as regras de cobrança.` });
   }
   const method = Fin.METHODS.includes(req.body?.method) ? req.body.method : 'pix';
-  let out;
-  if (x.receiver === 'clinica' && can(req.user, 'financeiro')) out = await Fin.receive(x.id, { method, paidAt: todayLocal(), receiver: 'clinica', userId: req.user.id, detail: `Ao finalizar a sessão · ${label(method)}` });
-  else if (x.receiver === 'profissional' ? (x.professional_id === req.user.id || can(req.user, 'financeiro')) : x.professional_id === req.user.id) {
-    if (x.receiver !== 'profissional') { await q("UPDATE payments SET receiver = 'profissional' WHERE id = ?", [x.id]); await Fin.logPay(x.id, 'direto', req.user.id, 'Pago ao profissional (informado ao finalizar a sessão)'); }
-    out = await Fin.receive(x.id, { method, paidAt: todayLocal(), receiver: 'profissional', userId: req.user.id, action: 'confirmado', detail: `Ao finalizar a sessão · ${label(method)}` });
-  } else return res.status(403).json({ ok: false, error: 'Seu perfil não registra este recebimento. A recepção registra.' });
+  const out = await receiveAtEnd(req, x, method);
+  if (out.forbidden) return res.status(403).json({ ok: false, error: out.error });
   await audit(req, 'sessao-pagamento', `appointment:${a.id} pago ${method}`);
   res.status(out.ok ? 200 : 400).json(out.ok ? { ok: true, message: `Pagamento de ${money(x.amount)} registrado (${label(method)}).` } : { ok: false, error: out.error });
 });
@@ -341,12 +402,161 @@ r.post('/:id/finalizar', async (req, res, next) => {
   await audit(req, 'recepcao-finalizar', `appointment:${a.id}`);
   res.flash(msg).redirect(back(req));
 });
+// ---------- Fechamento da sessão: como foi, pagamento e próximos passos, num painel só ----------
+const canReceipt = (x) => x && x.origin !== 'convenio' && Number(x.amount) > 0;
+async function nfseOn(a) {
+  try {
+    const NF = await import('../lib/nfse.js');
+    for (const c of [await NF.config(), await NF.config(a.owner_id)]) if (c.enabled && c.mode !== 'auto' && await NF.ready(c)) return true;
+  } catch { /* sem NFS-e */ }
+  return false;
+}
+async function closeCtx(req, a) {
+  const p = await one('SELECT id, name, social_name, phone, email, whatsapp_optin FROM patients WHERE id = ?', [a.patient_id]);
+  const wa = await WA.config(); const waOk = WA.ready(wa) && !!p.whatsapp_optin && !!p.phone;
+  const N = await import('../lib/notify.js'); const nc = await N.config().catch(() => ({}));
+  const mailOk = !!p.email && N.emailReady(nc);
+  const nextAppt = await one("SELECT id, starts_at FROM appointments WHERE patient_id = ? AND starts_at > NOW() AND status IN ('agendada','confirmada') AND id <> ? ORDER BY starts_at LIMIT 1", [a.patient_id, a.id]);
+  return { p, waOk, mailOk, nextAppt };
+}
+// Próxima sessão de hoje de quem atende (para o “▶ Iniciar” no fim do fechamento)
+async function nextToday(ownerId, exceptId) {
+  const rows = await queueRows(ownerId);
+  const n = rows.find((x) => x.id !== exceptId && ['agendada', 'confirmada', 'aguardando'].includes(x.status));
+  return n ? { id: n.id, hm: hm(n.starts_at), name: nm(n), status: arrival(n).t } : null;
+}
+r.get('/:id/fechamento', async (req, res, next) => {
+  const a = await loadAppt(req, int(req.params.id));
+  if (!a) return next();
+  const { p, waOk, mailOk, nextAppt } = await closeCtx(req, a);
+  const x = await payOf(a.id); const pj = await payJson(req, a);
+  const pol = await Fin.policy();
+  const first = nm(p).split(' ')[0];
+  const fin = can(req.user, 'financeiro');
+  const nfOn = (fin || a.owner_id === req.user.id) && await nfseOn(a);
+  // pagamento conforme o caso: particular (recebi / Pix pelo WhatsApp / depois), já pago, pacote, convênio, voluntário, ou é a recepção que registra
+  let pay;
+  if (!pj.pay) pay = html`<p class="fc-info">${pj.info || 'Nada a cobrar nesta sessão.'}</p>`;
+  else if (pj.pay.paid) pay = html`<p class="fc-info ok">Pagamento de <b>${pj.pay.amountText}</b> já registrado${pj.pay.method ? ` (${pj.pay.method})` : ''}.</p>`;
+  else if (!pj.ask) pay = html`<p class="fc-info"><b>${pj.pay.amountText}</b> a receber — a recepção registra o pagamento.</p>`;
+  else pay = html`<p class="fc-q">Sessão de <b>${pj.pay.amountText}</b>${pj.pay.receiver === 'profissional' ? ' (paga a você)' : ''}:</p>
+    <div class="fc-opts">
+      <label class="fc-opt"><input type="radio" name="pay" value="agora" data-fc-paid><span><b>Recebi agora</b> <select name="method" aria-label="Forma de pagamento">${METHODS.map((m) => html`<option value="${m}">${label(m)}</option>`)}</select></span></label>
+      <label class="fc-opt ${waOk ? '' : 'off'}"><input type="radio" name="pay" value="pix" ${waOk ? '' : raw('disabled')}><span><b>Enviar a cobrança pelo WhatsApp agora</b><small>${waOk ? 'Vai com o Pix (código e QR code) ou o link de pagamento.' : !p.whatsapp_optin ? 'O paciente não autorizou WhatsApp.' : 'WhatsApp da clínica não conectado.'}</small></span></label>
+      <label class="fc-opt"><input type="radio" name="pay" value="depois" checked><span><b>Cobrar depois</b><small>Fica a receber; os lembretes seguem as regras de cobrança.</small></span></label>
+    </div>`;
+  const paidNow = !!pj.pay?.paid;
+  const recOpts = canReceipt(x) && (waOk || mailOk) ? html`<div class="fc-step" data-fc-receipt ${paidNow ? '' : raw('hidden')}><b>Recibo</b>
+      ${waOk ? html`<label class="check"><input type="checkbox" name="recibo_wa" value="1" checked> pelo WhatsApp</label>` : ''}
+      ${mailOk ? html`<label class="check"><input type="checkbox" name="recibo_email" value="1" ${waOk ? '' : raw('checked')}> por e-mail</label>` : ''}
+      ${nfOn ? html`<label class="check"><input type="checkbox" name="nfse" value="1"> emitir a NFS-e</label>` : ''}</div>` : '';
+  const d7 = addDaysYmd(String(a.starts_at).slice(0, 10), 7);
+  const agenda = can(req.user, 'agenda');
+  const body = html`<form class="fc" data-fc-form="${a.id}">
+    <header><p class="eyebrow">Fechamento da sessão</p><h2 id="fc-t">${nm(p)} · ${hm(a.starts_at)}</h2></header>
+    <section><h3>1. Como foi</h3>
+      <div class="fc-opts two">
+        <label class="fc-opt"><input type="radio" name="como" value="realizada" ${a.status === 'falta' ? '' : raw('checked')}><span><b>Realizada</b></span></label>
+        <label class="fc-opt"><input type="radio" name="como" value="falta" ${a.status === 'falta' ? raw('checked') : ''}><span><b>${first} faltou</b><small>Pela política da clínica, ${Fin.policyText(pol)}.</small></span></label>
+      </div>
+      ${waOk ? html`<label class="check fc-remarcar" data-fc-falta hidden><input type="checkbox" name="remarcar" value="1" checked> Enviar mensagem pelo WhatsApp oferecendo remarcar</label>` : ''}
+    </section>
+    <section data-fc-pay><h3>2. Pagamento</h3>${pay}</section>
+    <section><h3>3. Próximos passos</h3>
+      ${recOpts}
+      ${agenda ? html`<div class="fc-step"><label class="check"><input type="checkbox" name="agendar" value="1" ${nextAppt ? '' : raw('checked')} data-fc-sched> <b>Agendar a próxima sessão</b></label>
+        ${nextAppt ? html`<small class="muted">Já marcada: ${weekdayOf(nextAppt.starts_at)}, ${brDate(nextAppt.starts_at)} às ${hm(nextAppt.starts_at)}.</small>` : ''}
+        <span class="fc-when" data-fc-when ${nextAppt ? raw('hidden') : ''}><input type="date" name="data" value="${d7}" aria-label="Data"><input type="time" name="hora" value="${hm(a.starts_at)}" step="300" aria-label="Horário"><small class="muted">${a.duration_min} min · ${a.modality === 'online' ? 'on-line' : 'presencial'}</small></span></div>` : ''}
+      <p class="muted small">Depois de concluir, revise o registro da sessão nesta tela${a.modality === 'online' ? ' — a transcrição, se houver, entra no editor quando ficar pronta' : ''}.</p>
+    </section>
+    <p class="sai-msg small" data-fc-msg role="status"></p>
+    <div class="actions"><button type="button" class="btn ghost" data-fc-close>Agora não</button><button class="btn" data-fc-ok>Concluir</button></div>
+  </form>`;
+  res.type('html').send(String(body));
+});
+r.post('/:id/fechar', express.json(), async (req, res) => {
+  const a = await loadAppt(req, int(req.params.id));
+  if (!a) return res.status(404).json({ ok: false, error: 'Sessão não encontrada.' });
+  if (!['aguardando', 'em_atendimento', 'realizada', 'falta'].includes(a.status)) return res.status(400).json({ ok: false, error: 'Esta sessão não está em atendimento nem finalizada.' });
+  const b = req.body || {}; const lines = []; const warn = [];
+  const { p, waOk, mailOk } = await closeCtx(req, a);
+  const como = b.como === 'falta' ? 'falta' : 'realizada';
+  if (a.status !== como) { await Flow.setStatus(a.id, como, req.user.id); a.status = como; }
+  if (como === 'falta') {
+    const x = await payOf(a.id);
+    lines.push(`Falta registrada${x && x.origin === 'falta' ? ` · cobrança da falta: ${money(x.amount)}` : ''}.`);
+    if (b.remarcar === '1') { const r2 = await offerReschedule({ ...a, ...p, patient_id: a.patient_id }, req.user.id); (r2.ok ? lines : warn).push(r2.ok ? 'Mensagem para remarcar enviada pelo WhatsApp.' : `Mensagem para remarcar não enviada: ${r2.error}.`); }
+  } else {
+    let x = await payOf(a.id); const pj = await payJson(req, a);
+    if (x && !x.paid_at && pj.ask) {
+      if (b.pay === 'agora') {
+        const method = Fin.METHODS.includes(b.method) ? b.method : 'pix';
+        const out = await receiveAtEnd(req, x, method);
+        if (out.ok) lines.push(`Pagamento de ${money(x.amount)} registrado (${label(method)}).`); else warn.push(out.error || 'Pagamento não registrado.');
+      } else if (b.pay === 'pix') {
+        const out = await WA.sendCharge(x.id, req.user.id);
+        (out.ok ? lines : warn).push(out.ok ? `Cobrança de ${money(x.amount)} enviada pelo WhatsApp.` : `Cobrança não enviada: ${out.error}`);
+      } else { await Fin.logPay(x.id, 'pendente', req.user.id, 'Informado ao finalizar a sessão: cobrar depois'); lines.push(`${money(x.amount)} fica a receber.`); }
+    } else if (pj.pay && !pj.pay.paid) lines.push(`${pj.pay.amountText} a receber pela recepção.`);
+    else if (!pj.pay && pj.info) lines.push(pj.info);
+    x = await payOf(a.id);
+    // recibo (o assinado, se houver) e NFS-e — só com o pagamento registrado
+    if (x?.paid_at && canReceipt(x) && (b.recibo_wa === '1' || b.recibo_email === '1' || b.nfse === '1')) {
+      const xr = await one('SELECT x.*, p.name, p.cpf_enc FROM payments x JOIN patients p ON p.id = x.patient_id WHERE x.id = ?', [x.id]);
+      const SF = await import('../lib/signfile.js'); const last = await SF.latest('recibo', x.id).catch(() => null);
+      const pdf = Buffer.from((last && await SF.pdfOf(last.id)) || await (await import('./finance.js')).receiptPdf(xr));
+      const fileName = `recibo-${x.id}${last ? '-assinado' : ''}.pdf`;
+      if (b.recibo_wa === '1' && waOk) {
+        const out = await WA.send({ phone: p.phone, text: `Recibo · ${String(x.description || '').slice(0, 80)}`, kind: 'manual', patient_id: p.id, user_id: req.user.id, media: { type: 'document', mimetype: 'application/pdf', base64: pdf.toString('base64'), fileName } }, await WA.config());
+        (out.ok ? lines : warn).push(out.ok ? `Recibo${last ? ' assinado' : ''} enviado pelo WhatsApp.` : `Recibo não enviado pelo WhatsApp: ${out.error}`);
+      }
+      if (b.recibo_email === '1' && mailOk) {
+        try {
+          const N = await import('../lib/notify.js');
+          await N.sendEmail(await N.config(), { to: p.email, subject: `Recibo · ${money(x.amount)}`, text: `Olá, ${nm(p).split(' ')[0]}! Segue o recibo da sua sessão (${String(x.description || '')}).`, attachments: [{ filename: fileName, content: pdf, contentType: 'application/pdf' }] });
+          lines.push(`Recibo${last ? ' assinado' : ''} enviado por e-mail.`);
+        } catch (e) { warn.push(`Recibo não enviado por e-mail: ${e.message}`); }
+      }
+      if (b.nfse === '1') {
+        const NF = await import('../lib/nfse.js'); const out = await NF.queue(x.id, req.user.id);
+        (out.ok ? lines : warn).push(out.ok ? 'NFS-e na fila de emissão.' : `NFS-e não emitida: ${out.error}`);
+      }
+      await audit(req, 'sessao-fechamento-recibo', `payment:${x.id} wa:${b.recibo_wa === '1' ? 1 : 0} email:${b.recibo_email === '1' ? 1 : 0} nfse:${b.nfse === '1' ? 1 : 0}`);
+    }
+  }
+  // próxima sessão do paciente
+  if (b.agendar === '1' && can(req.user, 'agenda')) {
+    const d = String(b.data || ''); const t = String(b.hora || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{2}:\d{2}$/.test(t)) warn.push('Próxima sessão não marcada: informe data e horário.');
+    else if (`${d} ${t}` <= nowLocal().slice(0, 16)) warn.push('Próxima sessão não marcada: escolha um horário no futuro.');
+    else {
+      const { scheduleNext } = await import('./agenda.js');
+      const out = await scheduleNext(a, `${d} ${t}:00`, req.user.id);
+      if (out.ok) { lines.push(`Próxima sessão marcada: ${out.when}.${out.warn ? ` ${out.warn}` : ''}`); await audit(req, 'agenda-proxima', `appointment:${a.id} -> ${out.id}`); }
+      else warn.push(`Próxima sessão não marcada — ${out.error}.`);
+    }
+  }
+  await audit(req, 'sessao-fechamento', `appointment:${a.id} ${como} pay:${b.pay || '-'}`);
+  res.json({ ok: true, lines, warn, next: await nextToday(a.owner_id, a.id) });
+});
+
+// Falta: mensagem gentil oferecendo remarcar (a resposta cai no WhatsApp da clínica — e no Zelo, se ligado)
+async function offerReschedule(a, userId) {
+  if (!a.whatsapp_optin) return { ok: false, error: 'o paciente não autorizou mensagens pelo WhatsApp' };
+  const c = await WA.config(); if (!WA.ready(c)) return { ok: false, error: 'WhatsApp da clínica não conectado' };
+  const text = `Olá, ${WA.firstName(a)}! Sentimos sua falta na sessão de hoje às ${hm(a.starts_at)}. Está tudo bem? Se quiser remarcar, é só responder esta mensagem que combinamos um novo horário.`;
+  return WA.send({ phone: a.phone, text, kind: 'manual', patient_id: a.patient_id, appointment_id: a.id, user_id: userId }, c);
+}
 r.post('/:id/falta', async (req, res, next) => {
   const a = await loadAppt(req, int(req.params.id));
   if (!a) return next();
+  if (!['agendada', 'confirmada', 'aguardando', 'em_atendimento'].includes(a.status)) return res.flash('Esta sessão não está mais em aberto.', 'warn').redirect(back(req));
   await Flow.setStatus(a.id, 'falta', req.user.id);
   await audit(req, 'recepcao-falta', `appointment:${a.id}`);
-  res.flash(`Falta registrada para ${nm(a).split(' ')[0]}.`).redirect(back(req));
+  let extra = '';
+  if (req.body.remarcar === '1') { const r = await offerReschedule(a, req.user.id); extra = r.ok ? ' Mensagem para remarcar enviada pelo WhatsApp.' : ` Mensagem não enviada: ${r.error}`; }
+  const x = await payOf(a.id);
+  res.flash(`Falta registrada para ${nm(a).split(' ')[0]}.${x && x.origin === 'falta' ? ` Cobrança da falta: ${money(x.amount)}.` : ''}${extra}`).redirect(back(req));
 });
 
 async function loadPay(req, id) {

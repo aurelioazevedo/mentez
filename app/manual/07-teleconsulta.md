@@ -16,7 +16,7 @@ palavras: tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar
 ## Na hora da sessão
 1. Abra a sessão on-line na **Agenda** → **Entrar na teleconsulta**.
 2. O paciente recebe o link no lembrete do WhatsApp (e no portal do paciente). Na sala própria, ele espera na sala de espera até você liberar.
-3. Ao encerrar, o sistema abre o registro da sessão.
+3. Ao encerrar, o sistema abre o registro da sessão com o **Fechamento da sessão** (pagamento, recibo e próxima sessão). Dá para entrar na sala direto pelo **▶ Iniciar sessão** do Início, já escolhendo se grava e transcreve.
 
 Quando a sessão termina, o paciente vê uma tela de despedida no lugar dos vídeos (e do jogo, se estava aberto): **Sessão encerrada**, com o seu nome, a **próxima sessão** marcada (se houver) e o botão **Abrir meu espaço do paciente** (quando o portal do paciente está ligado). A câmera e o microfone dele são desligados. Se foi o paciente quem tocou em **Sair**, a tela mostra **Você saiu da sessão** e o botão **Voltar para a sessão**.
 

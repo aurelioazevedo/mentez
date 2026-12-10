@@ -101,7 +101,13 @@ export async function forUser(user, fresh = false) {
   return v;
 }
 
+// Sessão em atendimento de quem atende (selo “Em atendimento” no topo de todas as telas)
+export async function attending(user) {
+  if (!user || !['admin', 'psicologo'].includes(user.role)) return null;
+  return (await one(`SELECT a.id, a.patient_id, a.started_at, a.modality, p.name, p.social_name FROM appointments a JOIN patients p ON p.id = a.patient_id
+    WHERE a.status = 'em_atendimento' AND p.owner_id = ? AND a.starts_at >= CURDATE() - INTERVAL 1 DAY ORDER BY a.started_at DESC LIMIT 1`, [user.id]).catch(() => null)) || null;
+}
 export function middleware(req, _res, next) {
   if (!req.user || req.method !== 'GET') return next();
-  forUser(req.user).then((v) => { req.notes = v; next(); }, () => next());
+  Promise.all([forUser(req.user), attending(req.user)]).then(([v, at]) => { req.notes = v; req.attending = at; next(); }, () => next());
 }
