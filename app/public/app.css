@@ -2225,7 +2225,7 @@ label.ask-opt:has(input:focus-visible) { outline: 2px solid var(--terracota); ou
   .mz2{padding:0}
   .mz2-app{display:block;border-radius:0;padding:0;min-height:100vh;background:var(--z-area)}
   /* menu em gaveta */
-  .mz2-side{position:fixed;inset:0 auto 0 0;width:min(300px,84vw);max-height:none;background:#fff;z-index:60;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));transform:translateX(-102%);transition:transform .25s ease;box-shadow:0 0 40px rgba(14,21,37,.18);overflow:auto}
+  .mz2-side{position:fixed;inset:0 auto 0 0;align-self:stretch;height:100vh;height:100dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;width:min(300px,84vw);max-height:none;background:#fff;z-index:60;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));transform:translateX(-102%);transition:transform .25s ease;box-shadow:0 0 40px rgba(14,21,37,.18);overflow:auto}
   .mz2-menu-ck:checked ~ .mz2-app .mz2-side{transform:none}
   .mz2-scrim{display:block;position:fixed;inset:0;background:rgba(1,19,58,.42);z-index:55;opacity:0;pointer-events:none;transition:opacity .25s}
   .mz2-menu-ck:checked ~ .mz2-scrim{opacity:1;pointer-events:auto}
