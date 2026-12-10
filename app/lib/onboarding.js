@@ -22,12 +22,12 @@ const CHANNELS = `Precisa de ajuda? Estamos por perto:
 • Chamado para a equipe Mentez: {link}/suporte/novo
 • E-mail: {contato}`;
 export const DEF_STEPS = [
-  { key: 'd0', day: 0, subject: 'Boas-vindas à Mentez, {nome}!', button: 'Entrar na Mentez', url: '{link}', trialOnly: false, body: `Olá, {nome}!
+  { key: 'd0', day: 0, subject: 'Boas-vindas à Mentez! Seus primeiros passos', button: 'Entrar na Mentez', url: '{link}', trialOnly: false, body: `Olá, {nome}!
 
-Que bom ter a {clinica} na Mentez. Nos próximos {dias_teste} dias você usa o sistema completo, sem compromisso, e nós vamos mandar algumas dicas curtas para aproveitar bem esse período.
+Que bom ter você na Mentez! Nos próximos {dias_teste} dias você usa o sistema completo, sem compromisso, e nós vamos mandar algumas dicas curtas para aproveitar bem esse período.
 
 Para começar com o pé direito, sugerimos três passos (levam uns 10 minutos):
-1. Complete os dados da clínica e o seu perfil profissional em Configurações.
+1. Complete os dados do consultório e o seu perfil profissional em Configurações.
 2. Cadastre um paciente (pode ser um paciente de teste).
 3. Marque uma sessão na Agenda.
 
@@ -93,7 +93,7 @@ Jogos e baralhos: {link}/ajuda/jogos
 {canais}` },
   { key: 'd12', day: 12, subject: 'Faltam {dias_restantes} dias do seu teste grátis', button: 'Escolher meu plano', url: '{link}/configuracoes/assinatura', trialOnly: true, body: `Olá, {nome}!
 
-O teste grátis da {clinica} termina em {fim_teste}. Para continuar usando a Mentez sem interrupção, é só escolher o plano e a forma de pagamento.
+O seu teste grátis termina em {fim_teste}. Para continuar usando a Mentez sem interrupção, é só escolher o plano e a forma de pagamento.
 
 Tudo o que você cadastrou (pacientes, agenda, prontuários e financeiro) continua exatamente onde está.
 
@@ -102,7 +102,7 @@ Ficou alguma dúvida sobre os planos ou sobre o sistema? Fale com a gente:
 {canais}` },
   { key: 'd14', day: 14, subject: 'Último dia do seu teste grátis na Mentez', button: 'Assinar a Mentez', url: '{link}/configuracoes/assinatura', trialOnly: true, body: `Olá, {nome}!
 
-Hoje é o último dia do teste grátis da {clinica}. Assine para não perder o acesso à agenda, aos prontuários e aos lembretes dos seus pacientes.
+Hoje é o último dia do seu teste grátis. Assine para não perder o acesso à agenda, aos prontuários e aos lembretes dos seus pacientes.
 
 Seus dados ficam guardados com segurança, e você continua de onde parou.
 
@@ -127,7 +127,7 @@ Acompanhe suas indicações e o seu desconto em Configurações → Indique e ga
 
 {canais}` };
 export const VARS = [
-  ['{nome}', 'primeiro nome de quem recebe'], ['{clinica}', 'nome da clínica'], ['{link}', 'endereço da clínica na Mentez'],
+  ['{nome}', 'primeiro nome de quem recebe'], ['{clinica}', 'nome da clínica ou do consultório (cuidado: para quem atende sozinho costuma ser o próprio nome)'], ['{link}', 'endereço da clínica na Mentez'],
   ['{dias_teste}', 'dias do teste grátis'], ['{dias_restantes}', 'dias que faltam do teste'], ['{fim_teste}', 'data do fim do teste'],
   ['{contato}', 'e-mail de contato da Mentez'], ['{canais}', 'bloco “Precisa de ajuda?” com os canais'],
   ['{link_indicacao}', 'link de indicação da clínica'], ['{regras_indicacao}', 'regras atuais de desconto (Painel → Indicações)'], ['{mensagem_indicacao}', 'mensagem de indicação com o link'],
@@ -153,12 +153,16 @@ export async function migrate() {
 // Chamado quando o pagamento é confirmado (Asaas / Mercado Pago): guarda a data da 1ª assinatura
 export async function markSubscribed(tenantId) { await T.pq('UPDATE tenants SET subscribed_at = NOW() WHERE id = ? AND subscribed_at IS NULL', [tenantId]); }
 
+// Frases dos textos padrão antigos que citavam o nome da clínica (para quem atende sozinho, o nome da “clínica”
+// costuma ser o da própria pessoa e o e-mail ficava “Olá, Ana! Que bom ter a Ana Souza Psicologia…”)
+const OLD_PHRASES = [["Boas-vindas à Mentez, {nome}!", "Boas-vindas à Mentez! Seus primeiros passos"], ["Que bom ter a {clinica} na Mentez. Nos próximos {dias_teste} dias você usa o sistema completo", "Que bom ter você na Mentez! Nos próximos {dias_teste} dias você usa o sistema completo"], ["O teste grátis da {clinica} termina em {fim_teste}.", "O seu teste grátis termina em {fim_teste}."], ["Hoje é o último dia do teste grátis da {clinica}.", "Hoje é o último dia do seu teste grátis."], ["1. Complete os dados da clínica e o seu perfil profissional em Configurações.", "1. Complete os dados do consultório e o seu perfil profissional em Configurações."]];
+const modernize = (t) => OLD_PHRASES.reduce((acc, [o, n]) => acc.split(o).join(n), String(t ?? ''));
 export async function config() {
   let c = {}; try { c = JSON.parse((await getS(KEY)) || '{}'); } catch { /* padrão */ }
   const saved = new Map((Array.isArray(c.steps) ? c.steps : []).map((s) => [s.key, s]));
   const steps = Array.isArray(c.steps) && c.steps.length ? c.steps.map((s) => ({ ...(DEF_STEPS.find((d) => d.key === s.key) || {}), ...s })) : DEF_STEPS.map((d) => ({ ...d, ...(saved.get(d.key) || {}) }));
   return { enabled: !!c.enabled, to: c.to === 'todos' ? 'todos' : 'admins', channels: c.channels ?? CHANNELS,
-    steps: steps.map((s) => ({ ...s, day: Math.max(0, Math.min(60, Number(s.day) || 0)), active: s.active !== false })).sort((a, b) => a.day - b.day),
+    steps: steps.map((s) => ({ ...s, subject: modernize(s.subject), body: modernize(s.body), day: Math.max(0, Math.min(60, Number(s.day) || 0)), active: s.active !== false })).sort((a, b) => a.day - b.day),
     ref: { ...DEF_REF, ...(c.ref || {}), delayDays: Math.max(0, Math.min(30, Number(c.ref?.delayDays ?? DEF_REF.delayDays) || 0)) } };
 }
 export async function saveConfig(b) {
