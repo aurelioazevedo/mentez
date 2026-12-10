@@ -656,6 +656,14 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   }
   aiBtn?.addEventListener('click', () => (aiRec ? aiStop() : aiBegin()));
   window.addEventListener('beforeunload', (e) => { if (aiRec) { e.preventDefault(); e.returnValue = ''; } });
+  // “Sair da sala” com a transcrição ligada: encerra e envia o áudio antes de sair (como o Encerrar)
+  root.querySelector('.tele-back')?.addEventListener('click', async (e) => {
+    if (!aiRec) return;
+    e.preventDefault(); const href = e.currentTarget.href;
+    setStatus('Enviando o áudio para a transcrição…');
+    await aiStop().catch(() => {}); await Promise.resolve(notesFlush()).catch(() => {});
+    location.href = href;
+  });
   // mostra a prévia da câmera antes de entrar (exceto quando a sala está fechada)
   if (joinBtn) startMedia().catch(() => {});
   // ---------- relógio e cronômetro (só para a profissional) ----------
