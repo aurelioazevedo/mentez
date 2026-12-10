@@ -2613,7 +2613,7 @@ document.querySelectorAll('[data-pads-upload]').forEach((inp) => {
 // ---------- Arquivos (PDF e anexos) no aplicativo instalado ----------
 // No app instalado (tela cheia, sem barra do navegador) um PDF aberto pelo link aparece sem botão de baixar —
 // no Android a janela fica em branco. Aqui o arquivo é baixado pelo próprio sistema e aparece uma janela com
-// Baixar, Compartilhar / Salvar em Arquivos (celular) e Abrir.
+// Baixar (download de verdade, pelo servidor), Compartilhar / Salvar em Arquivos (celular) e Abrir.
 (() => {
   const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.navigator.standalone === true;
   const FILE_RE = /(\.pdf$|\/pdf$|\/arquivos\/[^/]+$|\/anexos?\/[^/]+$|\/folhas\/[^/]+$)/i;
@@ -2646,16 +2646,15 @@ document.querySelectorAll('[data-pads-upload]').forEach((inp) => {
       const name = nameOf(res, href); const blob = await res.blob();
       const file = new File([blob], name, { type: type || blob.type || 'application/pdf' });
       url = URL.createObjectURL(file);
+      // Baixar pelo endereço do próprio arquivo com ?baixar=1 (o servidor responde como download): no Android vai para Downloads com o nome certo
+      const du = new URL(href, location.href); du.searchParams.set('baixar', '1'); const dlHref = du.pathname + du.search;
       const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
       const kb = blob.size > 1048576 ? `${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(blob.size / 1024))} KB`;
       dlg.querySelector('.file-box').innerHTML = `<h2>📄 ${esc(name)}</h2><p class="cf-msg muted">${kb}</p>
-        <div class="file-acts"><a class="btn" href="${url}" download="${esc(name)}" data-file-dl>⬇ Baixar</a>
+        <div class="file-acts"><a class="btn" href="${esc(dlHref)}" data-file-dl>⬇ Baixar</a>
         ${canShare ? '<button type="button" class="btn ghost" data-file-share>Compartilhar / Salvar em Arquivos</button>' : ''}
         <a class="btn ghost" href="${url}" target="_blank" rel="noopener" data-file-open>Abrir</a>
         <button type="button" class="btn ghost" data-file-close>Fechar</button></div>`;
-      dlg.querySelector('[data-file-dl]').addEventListener('click', (e) => { // link solto na página: alguns navegadores ignoram o nome dentro da janela
-        e.preventDefault(); const t = document.createElement('a'); t.href = url; t.download = name; t.rel = 'noopener'; t.style.display = 'none'; document.body.appendChild(t); t.click(); setTimeout(() => t.remove(), 1000);
-      });
       dlg.querySelector('[data-file-share]')?.addEventListener('click', () => navigator.share({ files: [file], title: name }).catch(() => {}));
       dlg.querySelector('[data-file-dl]').focus();
     } catch { close(); location.href = href; }

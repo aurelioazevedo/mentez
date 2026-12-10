@@ -141,6 +141,22 @@ app.get('/robots.txt', async (req, res, next) => {
   res.type('text/plain').send('User-agent: *\nDisallow: /\n');
 });
 app.get('/static/baralhos.js', (req, res) => import('./lib/decks.js').then((D) => { res.type('application/javascript').set('Cache-Control', req.query.v === D.version() ? 'public, max-age=31536000, immutable' : 'no-cache').send(D.script()); }).catch(() => res.status(500).end())); // cartas dos baralhos (conteudo/baralhos)
+// ?baixar=1 em qualquer arquivo: força “baixar” (Content-Disposition: attachment). No aplicativo instalado do Android
+// é o único jeito de o arquivo ir para Downloads com o nome certo (o link do próprio arquivo abre um leitor sem salvar).
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.query.baixar !== '1') return next();
+  let name = req.path.split('/').pop() || 'arquivo'; try { name = decodeURIComponent(name); } catch { /* nome cru */ } name = name.replace(/["\\\r\n]/g, '');
+  const fallback = /\.[a-z0-9]{2,4}$/i.test(name) ? name : `${name}.pdf`;
+  const set = res.setHeader.bind(res);
+  res.setHeader = (k, v) => set(k, String(k).toLowerCase() === 'content-disposition' ? String(v).replace(/^\s*inline/i, 'attachment') : v);
+  const wh = res.writeHead.bind(res);
+  res.writeHead = (...a) => {
+    const ct = String(res.getHeader('Content-Type') || '');
+    if (!res.getHeader('Content-Disposition') && res.statusCode === 200 && !/^text\/html/i.test(ct)) set('Content-Disposition', `attachment; filename="${fallback.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(fallback)}`);
+    return wh(...a);
+  };
+  next();
+});
 app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '7d', index: false }));
 
 // ---------- Mentez: qual clínica é esta requisição ----------
