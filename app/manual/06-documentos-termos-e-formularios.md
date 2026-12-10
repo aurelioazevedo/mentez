@@ -4,7 +4,7 @@ resumo: Termo de consentimento e contrato por link, documentos psicológicos (CF
 icone: file-check
 ordem: 6
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-10
 palavras: termo de consentimento, contrato terapêutico, lgpd, assinatura, aceite, declaração, atestado, relatório, laudo, parecer, cfp, certificado digital, birdid, vidaas, pré-anamnese, formulário, primeira consulta, anamnese
 ---
 # Termos, documentos e pré-anamnese
@@ -19,7 +19,10 @@ O Zelo envia os termos sozinho depois do primeiro agendamento (se ligado nas con
 Declaração, atestado, relatório, laudo e parecer, conforme a Resolução CFP 06/2019.
 1. Modelos em [Configurações → Documentos](/configuracoes/documentos).
 2. Ficha do paciente → aba **Documentos** → escolha o tipo e preencha.
-3. Assine: o documento sai com código de verificação público. Com certificado em nuvem (BirdID, VIDaaS, SafeID ou o do CFM, ligados em [Assinatura digital](/configuracoes/assinatura)), você aprova a assinatura no celular.
+3. Assine: o documento sai com código de verificação público. Para assinar com certificado ICP-Brasil:
+   - **Em nuvem (BirdID, VIDaaS, SafeID ou o do CFM):** escolha o seu em [Minha conta → Certificado digital](/conta#certificado), abra o documento e clique em **Assinar com…**. Você aprova no aplicativo do celular e volta ao documento já assinado. A Mentez já tem cadastro nas certificadoras: a clínica não precisa pedir credenciais (pode desligar alguma em [Configurações → Assinatura digital](/configuracoes/assinatura-digital)).
+   - **A1 (arquivo):** envie o certificado em Minha conta e assine direto no documento.
+   - **A3 (token ou cartão):** baixe o PDF, assine no programa da certificadora ou no assinador do ITI e envie o PDF assinado de volta no documento.
 4. Envie ao paciente ou baixe o PDF.
 
 ## Pré-anamnese (formulário de primeira consulta)

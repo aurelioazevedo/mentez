@@ -25,6 +25,7 @@ import * as Referral from '../lib/referral.js';
 import * as AISlot from '../lib/aislot.js';
 import { mount as mountSignup } from './signup.js';
 import { mount as mountOnboarding } from './platform-onboarding.js';
+import { mount as mountIcp } from './platform-icp.js';
 import { mount as mountPlatAds, oauthReturn as platAdsReturn, isPadsState } from './platads.js';
 import { mountAdmin as mountAffiliatesAdmin, mountPublic as mountAffiliatesPublic } from './affiliates.js';
 import { mount as mountTickets } from './platform-tickets.js';
@@ -163,7 +164,7 @@ const MENU = [
   ]],
   ['CONFIGURAÇÃO', [
     ['/planos', 'Planos e cobrança', 'planos', null, [['/planos', 'Planos e preços'], ['/cobranca', 'Cobrança'], ['/indicacoes', 'Indicações'], ['/afiliados', 'Afiliados']]],
-    ['/comunicacao', 'Integrações', 'sino', null, [['/comunicacao', 'WhatsApp e e-mail'], ['/assistente', 'Assistente de ajuda (Zelo)'], ['/google', 'Google']]],
+    ['/comunicacao', 'Integrações', 'sino', null, [['/comunicacao', 'WhatsApp e e-mail'], ['/assistente', 'Assistente de ajuda (Zelo)'], ['/google', 'Google'], ['/assinatura-nuvem', 'Assinatura em nuvem']]],
     ['/equipe', 'Equipe e segurança', 'equipe', null, [['/equipe', 'Equipe e usuários'], ['/historico', 'Histórico']]],
   ]],
 ];
@@ -185,6 +186,7 @@ const RULES = [
   ['*', /^\/google(\/|$)/, ['admin']],
   ['*', /^\/anuncios(\/|$)/, ['admin']],
   ['*', /^\/campanha(\/|$)/, ['admin']],
+  ['*', /^\/assinatura-nuvem(\/|$)/, ['admin']],
   ['POST', /^\/clinicas\/\d+\/assinatura$/, ['admin', 'financeiro']],
   ['POST', /^\/clinicas(\/|$)/, ['admin', 'suporte']],
   ['GET', /^\/clinicas\/nova$/, ['admin', 'suporte']],
@@ -512,7 +514,7 @@ async function resourcesOf(t, fresh = false) {
     await Brand.load(true);
     const items = await statusItems({ master: true });
     const by = {};
-    for (const it of items) by[it.key === 'assinatura' && it.title === 'Assinatura digital' ? 'assinatura-digital' : it.key] = { tone: TONE[it.status[0]] || 'off', label: it.status[1] };
+    for (const it of items) by[it.key] = { tone: TONE[it.status[0]] || 'off', label: it.status[1] };
     // “ligado” só quando está em uso de verdade
     if (by.tv && /^0 TV/.test(by.tv.label)) by.tv = { tone: 'off', label: 'Nenhuma TV conectada' };
     if (by.nfse && /Aguardando CNPJ/.test(by.nfse.label)) by.nfse.tone = 'off';
@@ -934,6 +936,7 @@ handle.post('/indicacoes', need, async (req, res) => {
 mountAffiliatesAdmin(handle, { layout, need, log });
 mountPlatAds(handle, { layout, need, log });
 mountOnboarding(handle, { layout, need, log });
+mountIcp(handle, { layout, need, log });
 handle.post('/indicacoes/recalcular', need, async (req, res) => {
   try { await Billing.refreshAllReferrers(); res.flash('Descontos recalculados.'); } catch (e) { res.flash(e.message, 'err'); }
   res.redirect('/indicacoes');

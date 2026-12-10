@@ -12,6 +12,7 @@ import { PDFDocument } from 'pdf-lib';
 import { q, one, getSetting, setSetting } from './db.js';
 import { encrypt, decrypt } from './crypto.js';
 import { certInfo, issuersFor } from './icp.js';
+import * as T from './tenancy.js';
 
 export const PROVIDERS = {
   birdid: { label: 'BirdID', company: 'Soluti', app: 'BirdID', prod: 'https://api.birdid.com.br/v0/oauth', hom: 'https://apihom.birdid.com.br/v0/oauth' },
@@ -21,15 +22,49 @@ export const PROVIDERS = {
 };
 const OID = { data: '1.2.840.113549.1.7.1', signedData: '1.2.840.113549.1.7.2', contentType: '1.2.840.113549.1.9.3', messageDigest: '1.2.840.113549.1.9.4', signingTime: '1.2.840.113549.1.9.5', signingCertV2: '1.2.840.113549.1.9.16.2.47', sha256: '2.16.840.1.101.3.4.2.1', rsa: '1.2.840.113549.1.1.1' };
 
+// ---------- credenciais da Mentez (Painel → Integrações → Assinatura em nuvem) ----------
+// A Mentez se cadastra uma vez em cada certificadora; as clínicas usam esse cadastro sem pedir credenciais.
+// Como cada clínica tem o próprio endereço, a certificadora volta sempre para um endereço fixo da plataforma
+// (app.mentez.com.br/assinatura/retorno), que repassa para a clínica certa (o “state” começa com o código da clínica).
+export const PLAT_KEYS = ['birdid', 'vidaas', 'safeid'];
+export const platRedirect = () => process.env.MENTEZ_ICP_REDIRECT || `https://app.${T.baseDomain()}/assinatura/retorno`;
+export async function platConfig() {
+  const out = { providers: {} };
+  let c = {};
+  if (T.multi()) { try { c = JSON.parse((await T.pone("SELECT v FROM platform_settings WHERE k = 'plat_icp_cloud'"))?.v || '{}'); } catch { /* padrão */ } }
+  for (const k of PLAT_KEYS) {
+    const x = c[k] || {}; const p = PROVIDERS[k];
+    let secret = ''; try { secret = x.secret_sealed ? T.unseal(x.secret_sealed).secret || '' : ''; } catch { /* ilegível */ }
+    out.providers[k] = { env: x.env === 'hom' ? 'hom' : 'prod', clientId: x.clientId || '', secret, base: (x.base || '').trim() || (x.env === 'hom' ? p.hom : p.prod), customBase: !!(x.base || '').trim() };
+  }
+  out.providers.cfm = { ...out.providers.vidaas }; // o certificado do CFM usa o cadastro na Valid (VIDaaS)
+  return out;
+}
+export const platReady = (pc, k) => { const p = pc.providers[k]; return !!(p?.clientId && p.secret && p.base); };
+export async function savePlatConfig(b, cur) {
+  const o = {};
+  for (const k of PLAT_KEYS) {
+    const old = cur.providers[k]; const s = String(b[`${k}_secret`] || '').trim();
+    const env = b[`${k}_env`] === 'hom' ? 'hom' : 'prod'; const base = String(b[`${k}_base`] || '').trim();
+    const secret = b[`${k}_secret_remove`] ? '' : s || old.secret;
+    o[k] = { env, clientId: String(b[`${k}_clientId`] || '').trim().slice(0, 200), secret_sealed: secret ? T.seal({ secret }) : null, base: base && base !== PROVIDERS[k][env] ? base.slice(0, 300) : '' };
+  }
+  await T.pq('INSERT INTO platform_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', ['plat_icp_cloud', JSON.stringify(o)]);
+}
+
 // ---------- configuração (clínica) ----------
+// Cada certificadora usa as credenciais próprias da clínica (se preenchidas) ou, sem elas, o cadastro da Mentez.
+// Com o cadastro da Mentez, a certificadora vem ligada por padrão; a clínica pode desligar.
 export async function config() {
   let c = {}; try { c = JSON.parse((await getSetting('icp_cloud')) || '{}'); } catch { /* padrão */ }
+  const pc = await platConfig();
   const out = { session: !!c.session, sessionHours: [1, 2, 4, 8, 12].includes(Number(c.sessionHours)) ? Number(c.sessionHours) : 4, providers: {} };
   for (const [k, p] of Object.entries(PROVIDERS)) {
     const x = c.providers?.[k] || {};
     let secret = ''; try { secret = x.secret_enc ? decrypt(x.secret_enc) : ''; } catch { /* ilegível */ }
-    out.providers[k] = { enabled: !!x.enabled, env: x.env === 'hom' ? 'hom' : 'prod', clientId: x.clientId || '', secret, useVidaas: k === 'cfm' ? x.useVidaas !== false : false,
-      base: (x.base || '').trim() || (x.env === 'hom' ? p.hom : p.prod) };
+    const plat = platReady(pc, k) ? pc.providers[k] : null;
+    out.providers[k] = { enabled: x.set ? !!x.enabled : !!x.enabled || !!plat, env: x.env === 'hom' ? 'hom' : 'prod', clientId: x.clientId || '', secret, useVidaas: k === 'cfm' ? x.useVidaas !== false : false,
+      base: (x.base || '').trim() || (x.env === 'hom' ? p.hom : p.prod), plat };
   }
   return out;
 }
@@ -39,20 +74,26 @@ export async function saveConfig(b, cur) {
     const old = cur.providers[k]; const s = String(b[`${k}_secret`] || '').trim();
     const env = b[`${k}_env`] === 'hom' ? 'hom' : 'prod';
     const base = String(b[`${k}_base`] || '').trim();
-    providers[k] = { enabled: !!b[`${k}_enabled`], env, clientId: String(b[`${k}_clientId`] || '').trim().slice(0, 200),
+    providers[k] = { set: 1, enabled: !!b[`${k}_enabled`], env, clientId: String(b[`${k}_clientId`] || '').trim().slice(0, 200),
       secret_enc: b[`${k}_secret_remove`] ? null : s ? encrypt(s) : old.secret ? encrypt(old.secret) : null,
       base: base && base !== PROVIDERS[k][env] ? base.slice(0, 300) : '', useVidaas: k === 'cfm' ? !!b.cfm_useVidaas : undefined };
   }
   await setSetting('icp_cloud', JSON.stringify({ session: !!b.session, sessionHours: Number(b.sessionHours) || 4, providers }));
 }
-// credenciais efetivas (o certificado do CFM usa o cadastro do sistema na Valid, o mesmo do VIDaaS)
+// credenciais efetivas: as da clínica, se completas; senão as da Mentez (o certificado do CFM usa o cadastro na Valid, o mesmo do VIDaaS)
 export function creds(c, k) {
   const p = c.providers[k];
-  if (k === 'cfm' && p.useVidaas) { const v = c.providers.vidaas; return { ...p, clientId: v.clientId, secret: v.secret, base: p.base }; }
-  return p;
+  const own = k === 'cfm' && p.useVidaas ? { ...p, clientId: c.providers.vidaas.clientId, secret: c.providers.vidaas.secret, base: c.providers.vidaas.clientId ? c.providers.vidaas.base : p.base } : p;
+  if (own.clientId && own.secret && own.base) return { ...own, mode: 'own' };
+  if (p.plat) return { ...p.plat, mode: 'plat' };
+  return { ...own, mode: 'none' };
 }
-export const ready = (c, k) => { const p = c.providers[k]; if (!p?.enabled) return false; const cr = creds(c, k); return !!(cr.clientId && cr.secret && cr.base); };
+export const ready = (c, k) => { const p = c.providers[k]; if (!p?.enabled) return false; return creds(c, k).mode !== 'none'; };
 export const available = (c) => Object.keys(PROVIDERS).filter((k) => ready(c, k));
+// endereço de retorno: o da clínica (credenciais próprias) ou o fixo da plataforma (cadastro da Mentez)
+const redirectFor = (cr, local) => (cr.mode === 'plat' ? platRedirect() : local);
+// a certificadora devolve o state; com o cadastro da Mentez ele leva o código da clínica para o retorno central achar a clínica
+export const slugOfState = (st) => { const m = /^([a-z0-9-]{3,40})\.[A-Za-z0-9_-]{20,}$/.exec(String(st || '')); return m ? m[1] : null; };
 
 // ---------- escolha do(a) profissional ----------
 export async function userChoice(userId) { const u = await one('SELECT cloud_provider FROM users WHERE id = ?', [userId]); return u?.cloud_provider || null; }
@@ -60,7 +101,7 @@ export async function setUserChoice(userId, k) { await q('UPDATE users SET cloud
 
 // ---------- HTTP com a certificadora ----------
 async function call(cr, method, path, { form, json, token } = {}) {
-  const headers = { Accept: 'application/json', 'User-Agent': 'SistemaConsultorio/1.0' };
+  const headers = { Accept: 'application/json', 'User-Agent': 'Mentez/1.0' };
   let body;
   if (form) { headers['Content-Type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString(); }
   if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
@@ -76,8 +117,9 @@ const b64url = (b) => Buffer.from(b).toString('base64url');
 export async function start({ userId, docId, provider, cpf, redirectUri }) {
   const c = await config();
   if (!ready(c, provider)) throw new Error(`${PROVIDERS[provider]?.label || 'Certificadora'} ainda não está configurada pela clínica.`);
-  const cr = creds(c, provider);
-  const state = b64url(crypto.randomBytes(24)); const verifier = b64url(crypto.randomBytes(48));
+  const cr = creds(c, provider); redirectUri = redirectFor(cr, redirectUri);
+  const slug = T.current()?.slug;
+  const state = cr.mode === 'plat' && slug ? `${slug}.${b64url(crypto.randomBytes(24))}` : b64url(crypto.randomBytes(24)); const verifier = b64url(crypto.randomBytes(48));
   const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
   await q('DELETE FROM icp_cloud_sessions WHERE created < ?', [Date.now() - 3600e3]);
   await q('INSERT INTO icp_cloud_sessions (state, user_id, doc_id, provider, verifier, created) VALUES (?,?,?,?,?,?)', [state, userId, docId, provider, encrypt(verifier), Date.now()]);
@@ -92,7 +134,7 @@ export async function finish({ state, code, userId, redirectUri }) {
   const s = await one('SELECT * FROM icp_cloud_sessions WHERE state = ?', [String(state || '')]);
   await q('DELETE FROM icp_cloud_sessions WHERE state = ?', [String(state || '')]);
   if (!s || s.user_id !== userId || Date.now() - Number(s.created) > 15 * 60e3) throw new Error('Pedido de assinatura expirado. Tente de novo.');
-  const c = await config(); const cr = creds(c, s.provider);
+  const c = await config(); const cr = creds(c, s.provider); redirectUri = redirectFor(cr, redirectUri);
   const t = await call(cr, 'POST', 'token', { form: { grant_type: 'authorization_code', client_id: cr.clientId, client_secret: cr.secret, code: String(code || ''), redirect_uri: redirectUri, code_verifier: decrypt(s.verifier) } });
   if (!t.access_token) throw new Error('A certificadora não liberou a assinatura.');
   if (c.session && t.expires_in) await q('REPLACE INTO icp_cloud_tokens (user_id, provider, token_enc, expires) VALUES (?,?,?,?)', [userId, s.provider, encrypt(t.access_token), Date.now() + Math.max(0, Number(t.expires_in) - 60) * 1000]);

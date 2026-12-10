@@ -364,7 +364,7 @@ app.use('/configuracoes/cobranca', requirePerm('usuarios'), gatewaySettings);
 app.use('/configuracoes/lembretes', requirePerm('usuarios'), notifySettings);
 app.use('/configuracoes/teleconsulta', requirePerm('usuarios'), teleSettings);
 app.use('/configuracoes/nfse', requirePerm('usuarios'), nfseSettings);
-app.use('/configuracoes/assinatura', requirePerm('usuarios'), icpCloudSettings);
+app.use('/configuracoes/assinatura-digital', requirePerm('usuarios'), icpCloudSettings);
 app.use('/configuracoes/convenios', requirePerm('usuarios'), insSettings);
 app.use('/configuracoes/aniversarios', requirePerm('usuarios'), engageBirthdays);
 app.use('/configuracoes/pesquisa', requirePerm('usuarios'), engageSurvey);

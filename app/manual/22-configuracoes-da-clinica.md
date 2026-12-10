@@ -1,11 +1,11 @@
 ---
 titulo: Configurações da clínica
-resumo: Identidade, plano e assinatura, domínio próprio, Google Agenda, locação de espaços, monitoramento e dados de demonstração.
+resumo: Identidade, plano e assinatura, assinatura digital (certificado em nuvem), domínio próprio, Google Agenda, locação de espaços, monitoramento e dados de demonstração.
 icone: settings
 ordem: 22
 publico: equipe
-atualizado: 2026-12-05
-palavras: configurações, identidade, logo, cores, plano, assinatura, fatura, mudar plano, cancelar, domínio, google agenda, locação, aluguel de sala, monitoramento, dados de exemplo, demonstração
+atualizado: 2026-12-10
+palavras: configurações, identidade, logo, cores, plano, assinatura, assinatura digital, certificado em nuvem, birdid, vidaas, fatura, mudar plano, cancelar, domínio, google agenda, locação, aluguel de sala, monitoramento, dados de exemplo, demonstração
 ---
 # Configurações da clínica
 
@@ -16,6 +16,12 @@ Tudo fica na **engrenagem** do topo ([Configurações](/configuracoes)), com a s
 
 ## Plano e assinatura
 [Abrir](/configuracoes/assinatura): plano atual, recursos incluídos, trocar de plano, pagar, faturas e cancelar. Recurso marcado como "de outro plano" precisa de upgrade.
+
+## Assinatura digital (certificado em nuvem)
+[Abrir](/configuracoes/assinatura-digital): certificadoras liberadas para os profissionais assinarem documentos com certificado em nuvem (BirdID, VIDaaS, SafeID e o certificado do CFM), aprovando no celular.
+- Onde aparece **cadastro da Mentez**, já está pronto: basta deixar **Liberar** marcado. Desmarque para não oferecer aquela certificadora.
+- Os campos client_id e client_secret só servem se a clínica tiver cadastro próprio na certificadora (aí ela usa o próprio no lugar do da Mentez).
+- Cada profissional escolhe o certificado em [Minha conta → Certificado digital](/conta#certificado).
 
 ## Domínio próprio
 [Abrir](/configuracoes/dominio): use seu domínio para o sistema e para o site. Crie no DNS o registro indicado; a Mentez emite o certificado (https) sozinha.
