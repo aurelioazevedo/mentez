@@ -4462,3 +4462,17 @@ img.mz2-avxl{display:block}
 .tele-fxlink .ti { width: 18px; height: 18px; }
 .tele-fxlink.on { color: var(--tv-al, #07C6BC); }
 @media (max-width: 640px) { .tele-fx { left: 8px; right: 8px; top: 8px; bottom: auto; width: auto; max-height: 58%; padding: 8px 12px 10px; } .tele-fx-bgs { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; } .tele-fx-f button { min-height: 34px; padding: 4px 10px; font-size: 13px; } .tele-fx-s { margin: 6px 0 4px; } }
+
+/* ---------- Sessão: mensagem para o paciente ---------- */
+.pm .pm-start .actions { margin-top: 8px; }
+.pm textarea { width: 100%; font: 400 15px/1.5 var(--sans); }
+.pm fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
+.pm legend { font-weight: 600; font-size: 13.5px; padding: 0 4px; }
+.pm .pm-exi, .pm-ch label { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.pm-ch label.na { opacity: .7; }
+.pm select[data-pm-add] { max-width: 100%; }
+.pm-hist { margin-top: 12px; }
+.pm-hist summary { cursor: pointer; color: var(--terracota); font-weight: 600; }
+.pm-hist ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
+.pm-hist li { border-left: 3px solid var(--line); padding-left: 10px; }
+.pm-hist p { margin: 4px 0 0; font-size: 14px; }

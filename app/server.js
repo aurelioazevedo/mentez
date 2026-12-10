@@ -55,6 +55,7 @@ import importRoutes from './routes/importar.js';
 import * as Waitlist from './lib/waitlist.js';
 import * as SessionAI from './lib/sessionai.js';
 import sessionAiRoutes, { settings as sessionAiSettings } from './routes/sessionai.js';
+import patMsgRoutes from './routes/patmsg.js';
 import portalRoutes, { staff as portalStaff, settings as portalSettings } from './routes/portal.js';
 import rentalRoutes, { settings as rentalSettings } from './routes/rental.js';
 import * as Rental from './lib/rental.js';
@@ -380,6 +381,7 @@ app.use('/assinar', requirePerm('prontuario'), signFileRoutes); // assinatura di
 app.get('/assinatura/retorno', requirePerm('prontuario'), (req, res, next) => cloudReturn(req, res).catch(next)); // volta da certificadora (certificado em nuvem)
 app.use('/escalas', requirePerm('prontuario'), scaleStaff);
 app.use('/sessao-ia', requirePerm('prontuario'), sessionAiRoutes);
+app.use('/mensagem-paciente', requirePerm('prontuario'), patMsgRoutes);
 app.use('/portal-paciente', requirePerm('cadastro'), portalStaff);
 app.use('/locacao', requirePerm('agenda'), rentalRoutes);
 app.use('/financeiro/cobranca-online', requirePerm('financeiro', 'meufin'), gatewayActions);

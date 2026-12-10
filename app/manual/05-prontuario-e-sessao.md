@@ -5,7 +5,7 @@ icone: file-text
 ordem: 5
 publico: equipe
 atualizado: 2026-12-10
-palavras: anotações da sessão, links, materiais, prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
+palavras: mensagem para o paciente, combinados, o que foi combinado, enviar combinados, tarefa de casa, link do exercício, anotações da sessão, links, materiais, prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
 
@@ -36,6 +36,17 @@ Um painel só, em 3 passos:
 3. **Próximos passos**: com o pagamento registrado, **Recibo** pelo WhatsApp e/ou e-mail (vai o recibo assinado, se você já assinou) e **emitir a NFS-e** (quando a nota não é automática); **Agendar a próxima sessão**, já preenchida com o mesmo dia da semana e horário, 7 dias depois (se já houver uma marcada, ela aparece e a caixa vem desmarcada).
 
 Clique em **Concluir**: aparece o resumo do que foi feito e a **Próxima** sessão do dia, com **▶ Iniciar**. **Revisar o registro** fecha o painel e volta ao editor. **Agora não** fecha sem mudar nada (a sessão já está finalizada; o pagamento fica a receber).
+
+## Mensagem para o paciente (o que foi combinado)
+Na tela da sessão, o cartão **💬 Mensagem para o paciente** monta uma mensagem com o que foi combinado. Também dá para abrir pelo botão **💬 Mensagem para o paciente** no fim do **Fechamento da sessão**.
+1. Toque em **✨ Preparar com IA** (aparece quando a escrita com IA está configurada) ou em **Montar sem IA**.
+   - **Com IA**: a IA lê as anotações da teleconsulta (sem o nome do paciente) e escreve uma mensagem curta e acolhedora só com combinados, tarefas e lembretes — sem interpretações clínicas.
+   - **Sem IA**: entram as linhas das anotações que começam com “Combinado”, “Tarefa”, “Para casa”, “Praticar”, “Ler”, “Assistir”… O restante das anotações não vai para o paciente.
+   - Nos dois casos entram os **links e materiais** das anotações, a **próxima sessão** marcada e a sua assinatura.
+2. **Exercícios**: os exercícios aprovados da clínica citados nas anotações já vêm marcados; em **+ Adicionar exercício** você inclui outros. No texto aparece a marca **[link: nome do exercício]**, que vira o **link pessoal** do paciente na hora do envio (vale 14 dias, como em [Exercícios](/ajuda/exercicios-e-escalas)). Desmarcar tira o link do texto.
+3. Revise e edite o texto à vontade.
+4. Em **Enviar por**, escolha **WhatsApp** e/ou **E-mail** (só aparecem liberados quando o paciente autorizou o WhatsApp, tem e-mail cadastrado e a clínica tem o envio configurado) e toque em **Enviar**. Ou use **Copiar mensagem** para colar onde quiser — os links dos exercícios também são criados.
+As mensagens enviadas ficam em **Enviadas**, no próprio cartão (só você vê as suas). Se nenhum canal conseguir enviar, nada fica registrado e os links criados deixam de valer.
 
 ## Jogos na sessão
 Jogos registrados com **📝 Registrar** (na teleconsulta ou no consultório) aparecem no quadro **Jogos nesta sessão**. **Inserir no registro** coloca o resumo no texto da evolução. No prontuário, eles também aparecem na linha do tempo, num cartão **🎲 Jogos** por dia (só para quem jogou). Veja [Jogos](/ajuda/jogos).
