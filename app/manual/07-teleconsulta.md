@@ -5,13 +5,19 @@ icone: video
 ordem: 7
 publico: equipe
 atualizado: 2026-12-10
-palavras: tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+palavras: domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
 ## Configurar
 - A clínica define o que é permitido e o padrão em [Configurações → Teleconsulta](/configuracoes/teleconsulta): sala própria da Mentez (com sala de espera), Google Meet ou Zoom.
 - Cada profissional escolhe a sua em [Minha conta → Teleconsulta](/conta/teleconsulta).
+
+## Link com o domínio da clínica
+O link que o paciente recebe para a sala própria pode usar o domínio da clínica (ex.: `https://sala.suaclinica.com.br/tc/…`) em vez do endereço da Mentez.
+1. Cadastre e ative o domínio em [Configurações → Domínio próprio](/configuracoes/dominio).
+2. Em [Configurações → Teleconsulta](/configuracoes/teleconsulta), em **Endereço do link do paciente**, escolha o domínio. **Automático** usa o endereço principal da clínica; dá para manter o da Mentez.
+3. Salve: os links das próximas sessões on-line são refeitos (lembretes, Google Agenda e o botão de copiar o link da sala já saem com o novo endereço). Links antigos continuam funcionando.
 
 ## Na hora da sessão
 1. Abra a sessão on-line na **Agenda** → **Entrar na teleconsulta**.
