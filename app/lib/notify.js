@@ -1,5 +1,5 @@
 // Lembretes de sessão por e-mail e SMS (além do WhatsApp).
-// E-mail: pela Mentez (a clínica só confirma o próprio e-mail com um código) ou SMTP próprio. SMS: Zenvia ou Twilio.
+// E-mail: pela conta Google da clínica (Conectar com Google), SMTP próprio ou, se ligado, pela Mentez. SMS: Zenvia ou Twilio.
 // Este é o e-mail de todos os avisos ao paciente (lembretes, termos, formulários, nota fiscal, aniversário…).
 // Cada lembrete leva um link seguro para o paciente confirmar a presença ou pedir para remarcar.
 import * as Brand from './brand.js';
@@ -12,13 +12,14 @@ import { nowLocal } from './time.js';
 import * as WA from './whatsapp.js';
 import * as Live from './live.js';
 import * as PlatComm from './platcomm.js';
+import * as MailOAuth from './mailoauth.js';
 
 export const PROVIDERS = { zenvia: 'Zenvia', twilio: 'Twilio' };
 export const MODES = { sempre: 'Sempre, junto com o WhatsApp', reserva: 'Só quando o WhatsApp não alcança o paciente (sem WhatsApp, sem autorização ou falha no envio)' };
 // Envio pela Mentez (código de confirmação): desligado — consumiria a cota diária da conta de e-mail da Mentez.
 // Liga só com MENTEZ_RELAY=1 no ambiente.
 export const relayOn = () => Tenancy.multi() && process.env.MENTEZ_RELAY === '1';
-export const VIAS = { mentez: 'Pela Mentez (sem configurar servidor)', smtp: 'Pelo meu servidor de e-mail (SMTP)' };
+export const VIAS = { google: 'Pela minha conta Google (Gmail)', mentez: 'Pela Mentez (sem configurar servidor)', smtp: 'Pelo meu servidor de e-mail (SMTP)' };
 export const SECURE = { ssl: 'SSL (porta 465)', starttls: 'STARTTLS (porta 587)', none: 'Sem criptografia (não recomendado)' };
 export const DEFAULT_TEMPLATES = {
   emailSubject: 'Lembrete: sua sessão {quando} às {hora}',
@@ -43,17 +44,19 @@ export async function config() {
   delete out.smtp_pass_enc; delete out.zenvia_token_enc; delete out.twilio_token_enc;
   if (!PROVIDERS[out.smsProvider]) out.smsProvider = 'zenvia';
   // quem já tinha SMTP com senha continua nele; os demais usam a Mentez (só onde há a plataforma)
-  out.emailVia = relayOn() ? (VIAS[c.emailVia] ? c.emailVia : c.smtp_pass_enc ? 'smtp' : 'mentez') : 'smtp';
+  out.emailVia = c.emailVia === 'google' ? 'google' : relayOn() ? (VIAS[c.emailVia] ? c.emailVia : c.smtp_pass_enc ? 'smtp' : 'mentez') : 'smtp';
+  // conta Google conectada (envio pelo Gmail da clínica, sem SMTP)
+  out.gmail = c.gmail || null; out.gmailEmail = c.gmail?.email || ''; out.gmailError = c.gmail?.error || ''; out.gmailAt = c.gmail?.at || '';
   out.relayEmail = c.relayEmail || ''; out.relayVerifiedAt = c.relayVerifiedAt || '';
   return out;
 }
-export const emailReady = (c) => !!(c.emailOn && (c.emailVia === 'mentez' ? c.relayEmail : c.smtpHost && c.smtpPort && c.fromEmail));
+export const emailReady = (c) => !!(c.emailOn && (c.emailVia === 'google' ? c.gmail?.refresh_enc && !c.gmailError : c.emailVia === 'mentez' ? c.relayEmail : c.smtpHost && c.smtpPort && c.fromEmail));
 export const smsReady = (c) => !!(c.smsOn && (c.smsProvider === 'twilio' ? c.twilioSid && c.twilioToken && c.twilioFrom : c.zenviaToken && c.zenviaFrom));
 
 const clampH = (v, d, max) => Math.min(max, Math.max(1, Math.round(Number(v) || d)));
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function checkInput(b) {
-  if (b.emailOn && b.emailVia !== 'mentez') {
+  if (b.emailOn && b.emailVia === 'smtp') {
     if (!String(b.smtpHost || '').trim()) return 'Informe o servidor SMTP do e-mail.';
     if (!EMAIL_RE.test(String(b.fromEmail || '').trim())) return 'Informe o e-mail remetente (ex.: contato@suaclinica.com.br).';
   }
@@ -64,7 +67,7 @@ export async function saveConfig(b, cur) {
   const keep = (v, old) => { const s = String(v || '').trim(); return s ? encrypt(s) : old ? encrypt(old) : null; };
   const t = (k, max) => String(b[k] ?? '').replace(/\r/g, '').trim().slice(0, max) || DEFAULT_TEMPLATES[k];
   await setSetting('notify_cfg', JSON.stringify({
-    emailVia: VIAS[b.emailVia] ? b.emailVia : cur.emailVia, relayEmail: cur.relayEmail, relayVerifiedAt: cur.relayVerifiedAt,
+    emailVia: VIAS[b.emailVia] && (b.emailVia !== 'google' || cur.gmail) && (b.emailVia !== 'mentez' || relayOn()) ? b.emailVia : cur.emailVia, relayEmail: cur.relayEmail, relayVerifiedAt: cur.relayVerifiedAt, gmail: cur.gmail || undefined,
     emailOn: !!b.emailOn, smtpHost: String(b.smtpHost || '').trim().slice(0, 120), smtpPort: Math.min(65535, Math.max(1, Number(b.smtpPort) || 465)),
     smtpSecure: SECURE[b.smtpSecure] ? b.smtpSecure : 'ssl', smtpUser: String(b.smtpUser || '').trim().slice(0, 190), smtp_pass_enc: keep(b.smtpPass, cur.smtpPass),
     fromEmail: String(b.fromEmail || '').trim().slice(0, 190), fromName: String(b.fromName || '').trim().slice(0, 80), replyTo: String(b.replyTo || '').trim().slice(0, 190),
@@ -132,6 +135,11 @@ function ics(a, clinic) {
 }
 
 export async function sendEmail(c, { to, subject, text, html, attachments }) {
+  if (c.emailVia === 'google') {
+    if (!c.gmail?.refresh_enc) throw new Error('Conecte a conta Google da clínica em Configurações → Lembretes por e-mail e SMS.');
+    if (c.gmailError) throw new Error(c.gmailError);
+    return MailOAuth.sendGmail(c.gmail, { fromName: await clinicName(c), replyTo: c.replyTo, to, subject, text, html, attachments });
+  }
   if (c.emailVia === 'mentez') {
     if (!c.relayEmail) throw new Error('Confirme o e-mail da clínica em Configurações → Lembretes por e-mail e SMS.');
     const info = await PlatComm.relaySend({ tenantId: Tenancy.current()?.id, fromName: await clinicName(c), replyTo: c.replyTo || c.relayEmail, to, subject, text, html, attachments });
@@ -218,7 +226,7 @@ export async function reminderSms(apptId, { c = null } = {}) {
 
 export async function testEmail(to) {
   const c = await config();
-  if (c.emailVia === 'mentez' ? !c.relayEmail : !c.smtpHost || !c.fromEmail) return { ok: false, error: c.emailVia === 'mentez' ? 'Confirme o e-mail da clínica com o código antes de testar.' : 'Preencha e salve o servidor e o remetente antes de testar.' };
+  if (c.emailVia === 'google' ? !c.gmail : c.emailVia === 'mentez' ? !c.relayEmail : !c.smtpHost || !c.fromEmail) return { ok: false, error: c.emailVia === 'google' ? 'Conecte a conta Google antes de testar.' : c.emailVia === 'mentez' ? 'Confirme o e-mail da clínica com o código antes de testar.' : 'Preencha e salve o servidor e o remetente antes de testar.' };
   if (!EMAIL_RE.test(String(to || ''))) return { ok: false, error: 'Informe um e-mail válido para o teste.' };
   const clinic = await clinicName(c);
   try {

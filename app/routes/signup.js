@@ -266,6 +266,7 @@ export function mount(r, layout) {
     <ul>
       <li><b>Google Agenda</b> (profissionais): o sistema cria na conta Google da pessoa uma agenda própria (“Mentez · Sessões”) e mantém nela os eventos das sessões (data, horário, duração, modalidade, link da sessão on-line e o identificador do paciente escolhido — iniciais por padrão). Para evitar marcar sessões em cima de compromissos pessoais, consulta apenas os intervalos <b>livres/ocupados</b> da agenda principal, sem acesso a títulos, participantes, descrições ou locais. Permissões: <code>calendar.app.created</code> e <code>calendar.freebusy</code>, além do e-mail da conta (<code>openid</code>, <code>email</code>) para mostrar qual conta está conectada.</li>
       <li><b>Google Drive</b> (backup da clínica): grava e lê só os arquivos de backup criados pelo próprio sistema (<code>drive.file</code>). Não vê os outros arquivos do Drive.</li>
+      <li><b>Gmail</b> (administração da clínica): envia, pela conta Google da própria clínica, os e-mails que a clínica manda aos seus pacientes — lembretes de sessão, termos, formulários, nota fiscal (<code>gmail.send</code>). O sistema só envia: não lê, não lista e não apaga os e-mails da conta.</li>
       <li><b>Google Ads</b> (administração da clínica): cria e acompanha as campanhas da conta de anúncios da própria clínica (<code>adwords</code>).</li>
       <li><b>Perfil da Empresa no Google</b> (administração da clínica): gerencia o perfil da própria clínica — avaliações, publicações e informações (<code>business.manage</code>).</li>
     </ul>
@@ -292,6 +293,7 @@ export function mount(r, layout) {
     <ul>
       <li><b>Google Calendar</b> (clinicians): Mentez creates its own secondary calendar (“Mentez · Sessões”) in the user's Google account and keeps the therapy-session events in it (date, time, duration, modality, online-session link and the patient identifier the user chooses — initials by default). To avoid booking sessions over personal commitments, it reads only the <b>free/busy</b> intervals of the primary calendar — never titles, attendees, descriptions or locations. Scopes: <code>calendar.app.created</code>, <code>calendar.freebusy</code>, plus <code>openid</code> and <code>email</code> to show which account is connected.</li>
       <li><b>Google Drive</b> (clinic backup): reads and writes only the backup files Mentez itself creates (<code>drive.file</code>).</li>
+      <li><b>Gmail</b> (clinic administrator): sends, from the clinic's own Google account, the emails the clinic sends to its own patients — session reminders, consent forms, intake forms, invoices (<code>gmail.send</code>). Mentez only sends: it does not read, list or delete any email in the account.</li>
       <li><b>Google Ads</b> (clinic administrator): creates and reports on campaigns in the clinic's own ads account (<code>adwords</code>).</li>
       <li><b>Google Business Profile</b> (clinic administrator): manages the clinic's own profile — reviews, posts and business information (<code>business.manage</code>).</li>
     </ul>

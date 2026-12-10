@@ -133,7 +133,7 @@ export async function authUrl(req, uid) {
   return `${AUTH}/o/oauth2/v2/auth?${p}`;
 }
 
-async function tokenRequest(params) {
+export async function tokenRequest(params) {
   const c = await config();
   if (!c) throw new Error('Integração Google não configurada.');
   const res = await fetch(`${OAUTH}/token`, {

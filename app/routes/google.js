@@ -76,6 +76,9 @@ const adsReturn = async (req, res) => (await import('./gadsadmin.js')).oauthRetu
 account.get('/google/retorno', (req, res, next) => { const st = G.readState(req.query.state); return st && st.uid === `ads:${req.user.id}` ? adsReturn(req, res) : next(); });
 const gbpReturn = async (req, res) => (await import('./gbpadmin.js')).oauthReturn(req, res);
 account.get('/google/retorno', (req, res, next) => { const st = G.readState(req.query.state); return st && st.uid === `gbp:${req.user.id}` ? gbpReturn(req, res) : next(); });
+const mailReturn = async (req, res) => (await import('./notify.js')).googleReturn(req, res);
+// retorno da conexão do e-mail da clínica (Gmail): quem conecta é o administrador, por isso passa antes da trava
+account.get('/google/retorno', (req, res, next) => { const st = G.readState(req.query.state); return st && st.uid === `mail:${req.user.id}` ? mailReturn(req, res) : next(); });
 account.all(['/google/*', '/ical/*'], (req, res, next) => (isClinician(req.user.role) ? next() : res.redirect('/conta')));
 
 account.get('/google/conectar', async (req, res) => {

@@ -4263,7 +4263,8 @@ img.mz2-avxl{display:block}
 .file-acts .btn { justify-content: center; text-align: center; }
 .onb-clinic { padding: 14px 18px; margin-bottom: 14px; } .onb-clinic .fld { max-width: 460px; margin: 0; }
 /* Lembretes: campos de SMTP só quando a clínica envia pelo próprio servidor */
-.ntf-form:has(input[name=emailVia][value=mentez]:checked) [data-via=smtp]{display:none}
+.ntf-form:has(input[name=emailVia][value=mentez]:checked) [data-via=smtp],.ntf-form:has(input[name=emailVia][value=google]:checked) [data-via=smtp]{display:none}
+.ntf-gbtn{display:inline-flex;align-items:center;gap:8px}.ntf-gbtn svg{flex:none;background:#fff;border-radius:50%;padding:1px}
 .ntf-relay .inline-form{flex-wrap:wrap}
 .ntf-code{max-width:9em;letter-spacing:.2em;font-variant-numeric:tabular-nums;text-align:center}
 /* Assinatura digital no recibo e no prontuário (página de impressão) */

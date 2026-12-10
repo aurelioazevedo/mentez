@@ -10,6 +10,8 @@ import { notify as push } from '../lib/push.js';
 import * as Live from '../lib/live.js';
 import * as Tenancy from '../lib/tenancy.js';
 import * as PlatComm from '../lib/platcomm.js';
+import * as MailOAuth from '../lib/mailoauth.js';
+import { can } from '../lib/perm.js';
 
 // ---------- Configurações → Lembretes por e-mail e SMS ----------
 export const settings = router();
@@ -31,10 +33,19 @@ settings.get('/', async (req, res) => {
       <form method="post" action="/configuracoes/lembretes/email-codigo" class="inline-form"><input name="email" type="email" required maxlength="190" value="${pend?.email || (c.relayEmail ? '' : Brand.get().email || '')}" placeholder="contato@suaclinica.com.br" aria-label="E-mail da clínica">
         <button class="btn ${pend || c.relayEmail ? 'ghost' : ''}">${pend ? 'Reenviar código' : c.relayEmail ? 'Trocar o e-mail' : 'Enviar código'}</button></form>
     </section>` : '';
+  const gOk = await MailOAuth.googleAvailable();
+  const vias = Object.entries(N.VIAS).filter(([k]) => (k === 'google' ? c.gmail : k === 'mentez' ? multi : true));
+  const gCard = gOk || c.gmail ? html`<section class="card stack ntf-google" id="conta-google"><h2>Enviar pela conta Google da clínica</h2>
+      <p class="muted small">O jeito mais fácil: sem servidor nem senha. Clique em <b>Conectar com Google</b>, escolha a conta Gmail (ou Google Workspace) da clínica e autorize o envio. Os e-mails aos pacientes (lembretes, termos, formulários, nota fiscal, aniversário) saem dessa conta, com o nome <b>${await N.clinicNameOf(c)}</b>, e as respostas chegam nela. O sistema só envia: não lê nem apaga os e-mails da conta.</p>
+      ${c.gmail ? html`<div class="flash ${c.gmailError ? 'err' : 'ok'}">${c.gmailError ? html`⚠ ${c.gmailError} (${c.gmailEmail})` : html`✓ Conectada: <b>${c.gmailEmail}</b>${c.gmailAt ? ` desde ${brDateTime(c.gmailAt)}` : ''}${c.emailVia !== 'google' ? ' · hoje a clínica envia por outro caminho, escolha abaixo' : ''}.`}</div>` : ''}
+      <div class="actions">${gOk ? html`<a class="btn ${c.gmail && !c.gmailError ? 'ghost' : ''} ntf-gbtn" href="/configuracoes/lembretes/google/conectar"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8a10 10 0 0 1-4.4 6.6v5.5h7.1C42.6 36.8 45 31.2 45 24.5z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7A22 22 0 0 0 24 46z"/><path fill="#FBBC05" d="M11.8 28.2a13 13 0 0 1 0-8.4v-5.7H4.5a22 22 0 0 0 0 19.8z"/><path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 0 0 4.5 14.1l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg> ${c.gmail ? 'Conectar outra conta' : 'Conectar com Google'}</a>` : ''}
+        ${c.gmail ? html`<form method="post" action="/configuracoes/lembretes/google/desconectar" data-confirm="Desconectar a conta Google? Os e-mails aos pacientes param de sair por ela."><button class="btn ghost">Desconectar</button></form>` : ''}</div>
+      <p class="muted small">Limite do Google: cerca de 500 e-mails por dia numa conta Gmail comum e 2.000 no Google Workspace.</p>
+    </section>` : '';
   send(res, page(req, { title: 'Lembretes por e-mail e SMS', active: 'config', body: html`<header class="ph"><div><p class="eyebrow">Configurações</p><h1>Lembretes por e-mail e SMS</h1>
       <p class="muted">Além do WhatsApp, o paciente recebe o lembrete da sessão por e-mail e/ou SMS, com um link para confirmar a presença ou pedir para remarcar. A confirmação aparece na agenda como no WhatsApp.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/configuracoes">Voltar</a></div></header>
-    ${relayCard}
+    ${gCard}${relayCard}
     <form method="post" class="card stack ntf-form">
       <h2>Quando enviar</h2>
       <fieldset class="rt-units"><legend>Envio</legend>${Object.entries(N.MODES).map(([k, l]) => html`<label class="maint-g"><input type="radio" name="mode" value="${k}" ${chk(c.mode === k)}><span><b>${k === 'sempre' ? 'Sempre' : 'Só como reserva'}</b><small>${l}</small></span></label>`)}</fieldset>
@@ -45,9 +56,9 @@ settings.get('/', async (req, res) => {
       <div class="form-grid">
         <label class="fld"><span>Antecedência</span><select name="emailHours">${[12, 24, 36, 48, 72].map((h) => html`<option value="${h}" ${sel(c.emailHours, h)}>${h} horas antes</option>`)}</select></label>
         <label class="fld"><span>Nome do remetente <small class="muted">(vazio = nome da clínica)</small></span><input name="fromName" value="${c.fromName}" maxlength="80" placeholder="${Brand.get().name}"></label>
-        <label class="fld"><span>Responder para <small class="muted">(opcional; vazio = e-mail confirmado ou remetente)</small></span><input name="replyTo" type="email" value="${c.replyTo}" maxlength="190"></label>
+        <label class="fld"><span>Responder para <small class="muted">(opcional; vazio = o próprio remetente)</small></span><input name="replyTo" type="email" value="${c.replyTo}" maxlength="190"></label>
       </div>
-      ${multi ? html`<fieldset class="rt-units"><legend>Como enviar os e-mails</legend>${Object.entries(N.VIAS).map(([k, l]) => html`<label class="maint-g"><input type="radio" name="emailVia" value="${k}" ${chk(c.emailVia === k)}><span><b>${l}</b><small>${k === 'mentez' ? (c.relayEmail ? `respostas para ${c.relayEmail}` : 'confirme o e-mail da clínica no quadro acima') : 'e-mail do domínio da clínica, com servidor, usuário e senha'}</small></span></label>`)}</fieldset>` : html`<input type="hidden" name="emailVia" value="smtp">`}
+      ${vias.length > 1 ? html`<fieldset class="rt-units"><legend>Como enviar os e-mails</legend>${vias.map(([k, l]) => html`<label class="maint-g"><input type="radio" name="emailVia" value="${k}" ${chk(c.emailVia === k)}><span><b>${l}</b><small>${k === 'google' ? `sai de ${c.gmailEmail}` : k === 'mentez' ? (c.relayEmail ? `respostas para ${c.relayEmail}` : 'confirme o e-mail da clínica no quadro acima') : 'e-mail do domínio da clínica, com servidor, usuário e senha'}</small></span></label>`)}</fieldset>` : html`<input type="hidden" name="emailVia" value="smtp">`}
       <div class="form-grid" data-via="smtp">
         <label class="fld"><span>E-mail remetente</span><input name="fromEmail" type="email" value="${c.fromEmail}" maxlength="190" placeholder="${Brand.get().email || 'contato@suaclinica.com.br'}"></label>
         <label class="fld"><span>Servidor SMTP</span><input name="smtpHost" value="${c.smtpHost}" maxlength="120" placeholder="smtp.hostinger.com"></label>
@@ -83,7 +94,7 @@ settings.get('/', async (req, res) => {
       <p class="muted small">Últimos 30 dias: ${Number(st?.email || 0)} lembrete(s) por e-mail · ${Number(st?.sms || 0)} por SMS${Number(st?.erros || 0) ? html` · <b>${Number(st.erros)} com erro</b>` : ''}.</p>
       ${rec.length ? html`<table class="tbl small"><thead><tr><th>Quando</th><th>Canal</th><th>Para</th><th>Situação</th></tr></thead><tbody>${rec.map((r) => html`<tr><td>${brDateTime(r.created_at)}</td><td>${r.channel === 'email' ? 'E-mail' : 'SMS'}${r.kind === 'teste' ? ' (teste)' : ''}</td><td>${r.name ? (r.social_name || r.name) : r.dest}</td><td>${r.status === 'enviado' ? '✓ enviado' : html`<span class="err-txt">erro: ${r.error}</span>`}</td></tr>`)}</tbody></table>` : ''}
     </section>
-    <details class="card tv-tips"><summary>Como configurar o e-mail da clínica (Hostinger)</summary><ul>
+    <details class="card tv-tips"><summary>Como configurar o e-mail da clínica pelo servidor SMTP (ex.: Hostinger)</summary><ul>
       <li>Use uma caixa de e-mail do domínio, por exemplo <b>contato@suaclinica.com.br</b> (hPanel → E-mails → Contas de e-mail).</li>
       <li>Servidor <b>smtp.hostinger.com</b>, porta <b>465</b>, segurança <b>SSL</b>. Usuário é o próprio e-mail e a senha é a da caixa.</li>
       <li>Salve e clique em <b>Enviar e-mail de teste</b>. Se cair no spam, marque como “não é spam” e confira no hPanel se o domínio tem SPF e DKIM ativos.</li>
@@ -102,6 +113,26 @@ settings.post('/', async (req, res) => {
   const c = await N.config();
   res.flash(`Lembretes salvos: e-mail ${N.emailReady(c) ? 'ligado' : 'desligado'} · SMS ${N.smsReady(c) ? 'ligado' : c.smsOn ? 'faltam as credenciais' : 'desligado'}.`).redirect('/configuracoes/lembretes');
 });
+settings.get('/google/conectar', async (req, res) => {
+  if (!(await MailOAuth.googleAvailable())) return res.flash('Integração Google ainda não configurada.', 'err').redirect('/configuracoes/lembretes');
+  res.redirect(await MailOAuth.authUrl(req, req.user.id));
+});
+settings.post('/google/desconectar', async (req, res) => {
+  await MailOAuth.disconnect();
+  await audit(req, 'email-google-desconectar');
+  res.flash('Conta Google desconectada. Escolha outro jeito de enviar os e-mails, se quiser continuar enviando.', 'warn').redirect('/configuracoes/lembretes');
+});
+// Retorno do Google (chamado por /conta/google/retorno quando o estado é desta conexão)
+export async function googleReturn(req, res) {
+  const back = '/configuracoes/lembretes#conta-google';
+  if (!can(req.user, 'usuarios')) return res.flash('Só quem administra a clínica pode conectar a conta de e-mail.', 'err').redirect('/conta');
+  if (req.query.error) return res.flash(req.query.error === 'access_denied' ? 'Conexão cancelada.' : `Google: ${str(req.query.error, 80)}`, 'warn').redirect(back);
+  try {
+    const email = await MailOAuth.connect(req, str(req.query.code, 2000));
+    await audit(req, 'email-google-conectar', email);
+    res.flash(`Conta Google conectada: ${email}. Os e-mails aos pacientes já saem por ela. Envie um e-mail de teste abaixo.`).redirect(back);
+  } catch (e) { res.flash(`Falha ao conectar: ${e.message}`, 'err').redirect(back); }
+}
 settings.post('/email-codigo', async (req, res) => {
   const r = await N.startVerify(str(req.body.email, 190));
   if (r.ok) await audit(req, 'email-clinica-codigo', r.email);

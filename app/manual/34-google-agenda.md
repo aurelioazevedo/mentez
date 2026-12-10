@@ -4,7 +4,7 @@ resumo: Como conectar a Google Agenda, para onde vão as sessões, o aviso de ho
 icone: calendar
 ordem: 34
 publico: equipe
-atualizado: 2026-12-08
+atualizado: 2026-12-10
 palavras: google agenda, autorizar sessão, bloquear horário ocupado, conflito de horário, google calendar, conectar google, reconectar, agenda sessões, livre ocupado, horário ocupado, trocar conta google, desconectar google, meet, ical, privacidade google
 ---
 # Google Agenda
@@ -50,3 +50,5 @@ Vão para o Google só data, horário, duração, modalidade, link da sessão on
 
 ## Para a equipe da Mentez
 No Painel, em **Google → Permissões pedidas pela Google Agenda**, fica a chave entre os escopos antigos e os **escopos mínimos** (agenda criada pelo app + livre/ocupado). Ligue os mínimos na produção só depois que o Google aprovar a verificação. No ambiente de testes eles já ficam ligados.
+
+A mesma credencial do Google serve para as clínicas enviarem e-mails aos pacientes pela conta Google delas (Configurações → Lembretes → **Conectar com Google**). Para isso, no Google Cloud ative a **Gmail API** e inclua o escopo **gmail.send** na tela de consentimento e no pedido de verificação.
