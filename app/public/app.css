@@ -4282,3 +4282,47 @@ img.mz2-avxl{display:block}
 .tele-chat-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 6px 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); color: #fff; font-size: 14px; }
 .tele-chat-h button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .1); color: #fff; font: 400 24px/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
 .tele-chat-h button:hover { background: rgba(255, 255, 255, .2); }
+
+/* Teleconsulta: chat no estilo de painel lateral (como nas chamadas de vídeo conhecidas) —
+   no computador divide a tela com o vídeo; no celular ocupa a área do vídeo */
+.tele-chat { position: absolute; top: 12px; right: 12px; bottom: 12px; left: auto; width: 360px; max-width: calc(100% - 24px); z-index: 6; display: flex; flex-direction: column; background: var(--surface, #fff); color: var(--ink, #1f1f1f); border: 0; border-radius: 10px; box-shadow: 0 2px 12px rgba(0, 0, 0, .25); overflow: hidden; }
+.tele-chat[hidden] { display: none; }
+.tele-chat-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 10px 6px 22px; border: 0; color: var(--ink, #1f1f1f); }
+.tele-chat-h h2 { margin: 0; font: 500 18px/1.3 var(--sans); color: inherit; }
+.tele-chat-h button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--muted, #5f6368); cursor: pointer; display: grid; place-items: center; }
+.tele-chat-h button:hover, .tele-chat-h button:focus-visible { background: color-mix(in srgb, var(--ink, #1f1f1f) 8%, transparent); }
+.tele-chat-h svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.tele-chat-note { margin: 6px 16px 4px; padding: 12px 14px; border-radius: 8px; background: color-mix(in srgb, var(--ink, #1f1f1f) 6%, var(--surface, #fff)); color: var(--muted, #5f6368); font-size: 12px; line-height: 1.45; text-align: center; }
+.tele-msgs { flex: 1; overflow-y: auto; padding: 8px 22px 12px; display: flex; flex-direction: column; gap: 14px; }
+.tele-msgs .tm { display: grid; gap: 3px; }
+.tele-msgs .tm-h { display: flex; align-items: baseline; gap: 8px; }
+.tele-msgs .tm-h b { font-size: 13px; font-weight: 600; color: var(--ink, #1f1f1f); }
+.tele-msgs .tm-h time { font-size: 12px; color: var(--muted, #5f6368); }
+.tele-msgs .tm p { margin: 0; padding: 0; max-width: none; background: none; border-radius: 0; font-size: 14px; line-height: 1.45; color: var(--ink, #1f1f1f); overflow-wrap: anywhere; white-space: pre-wrap; }
+.tele-msgs .tm p.emo { font-size: 28px; line-height: 1.2; }
+.tele-chat .tele-emojis { padding: 6px 14px 0; border-top: 1px solid var(--line, #e3e3e3); }
+.tele-chat .tele-emojis button:hover, .tele-chat .tele-emojis button:focus-visible, .tele-chat .tele-emoji-btn:hover { background: color-mix(in srgb, var(--ink, #1f1f1f) 8%, transparent); }
+.tele-chat .tele-chat-f { display: block; padding: 10px 14px 14px; }
+.tele-msgs .tm.me, .tele-msgs .tm.them { align-self: stretch; background: none; padding: 0; border-radius: 0; max-width: none; }
+.tele-pill { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 6px; border-radius: 999px; background: color-mix(in srgb, var(--ink, #1f1f1f) 7%, var(--surface, #fff)); }
+.tele-pill:focus-within { box-shadow: 0 0 0 2px var(--terracota, #04857E); }
+.tele-chat .tele-pill input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink, #1f1f1f); padding: 10px 6px; font-size: 15px; outline: none; box-shadow: none; }
+.tele-chat .tele-pill input::placeholder { color: var(--muted, #5f6368); }
+.tele-chat .tele-emoji-btn { font-size: 20px; padding: 6px; border-radius: 50%; }
+.tele-send { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; background: transparent; color: var(--terracota, #04857E); cursor: pointer; display: grid; place-items: center; }
+.tele-send svg { width: 22px; height: 22px; fill: currentColor; }
+.tele-send:disabled { color: var(--muted, #9aa0a6); opacity: .55; cursor: default; }
+.tele-send:not(:disabled):hover { background: color-mix(in srgb, var(--terracota, #04857E) 12%, transparent); }
+/* computador: o vídeo encolhe para o lado do painel, em vez de ficar por baixo */
+@media (min-width: 761px) {
+  .tele[data-chatopen]:not([data-playing="on"]):not([data-lay="lado"]):not([data-main="local"]) .tele-remote,
+  .tele[data-chatopen]:not([data-playing="on"]):not([data-lay="lado"])[data-main="local"] .tele-local { left: 0; right: auto; width: calc(100% - 384px); }
+  .tele[data-chatopen]:not([data-playing="on"]):not([data-lay="lado"]):not([data-main="local"]) .tele-local,
+  .tele[data-chatopen]:not([data-playing="on"]):not([data-lay="lado"])[data-main="local"] .tele-remote { right: 398px; }
+  .tele[data-chatopen]:not([data-playing="on"]) .tele-pipsize { right: 402px; }
+  .tele[data-chatopen][data-lay="lado"]:not([data-playing="on"]) .tele-stage { padding-right: 384px; }
+}
+/* celular: o painel ocupa a área do vídeo inteira */
+@media (max-width: 760px) {
+  .tele-chat { inset: 0; width: auto; max-width: none; border-radius: 0; box-shadow: none; }
+}

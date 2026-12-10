@@ -295,7 +295,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     setStatus('Sessão encerrada'); showWait(text); joinBtn.hidden = true;
     // fecha o jogo e a tela cheia; o paciente vê uma tela de despedida no lugar da última imagem
     document.dispatchEvent(new CustomEvent('mz-tele-end'));
-    root.dataset.playing = ''; root.querySelector('[data-chat]')?.setAttribute('hidden', '');
+    root.dataset.playing = ''; root.querySelector('[data-chat]')?.setAttribute('hidden', ''); delete root.dataset.chatopen;
     if (root.classList.contains('tele-max')) pseudoFull(false);
     if (fsEl()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch { /* ok */ } }
     root.classList.add('tele-ended');
@@ -342,12 +342,12 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     else if (b.matches('[data-admit-ok]')) admit();
     else if (b.matches('[data-admit-mute]')) { muted = !muted; b.setAttribute('aria-pressed', muted ? 'true' : 'false'); b.classList.toggle('off', muted); b.title = muted ? 'Ativar o alerta sonoro' : 'Silenciar o alerta'; }
     else if (b.matches('[data-emoji-toggle]')) { const g = $('[data-emojis]'); g.hidden = !g.hidden; b.setAttribute('aria-expanded', g.hidden ? 'false' : 'true'); }
-    else if (b.matches('[data-emoji]')) { const i = $('[data-chat-form] input'); const st = i.selectionStart ?? i.value.length; const en = i.selectionEnd ?? st; const e2 = b.dataset.emoji; i.value = i.value.slice(0, st) + e2 + i.value.slice(en); i.focus(); i.setSelectionRange(st + e2.length, st + e2.length); }
+    else if (b.matches('[data-emoji]')) { const i = $('[data-chat-form] input'); const st = i.selectionStart ?? i.value.length; const en = i.selectionEnd ?? st; const e2 = b.dataset.emoji; i.value = i.value.slice(0, st) + e2 + i.value.slice(en); i.focus(); i.setSelectionRange(st + e2.length, st + e2.length);  i.dispatchEvent(new Event('input')); }
     else if (b.matches('[data-mic]')) toggle(b, 'audio');
     else if (b.matches('[data-cam]')) toggle(b, 'video');
     else if (b.matches('[data-full]')) toggleFull();
-    else if (b.matches('[data-chat-toggle]')) { const c = $('[data-chat]'); c.hidden = !c.hidden; b.classList.remove('dot'); b.classList.toggle('on', !c.hidden); if (!c.hidden) c.querySelector('input').focus(); }
-    else if (b.matches('[data-chat-close]')) { $('[data-chat]').hidden = true; root.querySelector('[data-chat-toggle]')?.classList.remove('on'); }
+    else if (b.matches('[data-chat-toggle]')) chatOpen($('[data-chat]').hidden);
+    else if (b.matches('[data-chat-close]')) chatOpen(false);
     else if (b.matches('[data-flip]')) flipCam(b);
     else if (b.matches('[data-fit]')) { root.dataset.vfit = root.dataset.vfit === 'fill' ? 'fit' : 'fill'; try { localStorage.setItem(FIT_KEY, root.dataset.vfit); } catch { /* ok */ } paintFit(); }
     else if (b.matches('[data-screen]')) { if (screen) shareOff(b); else shareOn(b); }
@@ -362,8 +362,17 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   });
   // mensagens (para quando o áudio falha): direto pelo canal de dados; sem ele, pelo servidor
   const onlyEmoji = (t) => /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s)+$/u.test(t) && [...t.replace(/\s/g, '')].length <= 6;
+  // como no Meet: nome e horário em cima; mensagens seguidas da mesma pessoa (em até 1 minuto) ficam juntas
+  let lastGroup = null;
   function addMsg(text, mine) {
-    const box = $('[data-msgs]'); const p = document.createElement('p'); p.className = `${mine ? 'me' : 'them'}${onlyEmoji(text) ? ' emo' : ''}`; p.textContent = text; box.appendChild(p); box.scrollTop = box.scrollHeight;
+    const box = $('[data-msgs]'); const now = new Date(); const hm = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (!lastGroup || lastGroup.mine !== mine || now - lastGroup.at > 60e3 || !lastGroup.el.isConnected) {
+      const g = document.createElement('div'); g.className = `tm ${mine ? 'me' : 'them'}`;
+      const h = document.createElement('div'); h.className = 'tm-h'; const n = document.createElement('b'); n.textContent = mine ? 'Você' : (cfg.peer || (cfg.role === 'pro' ? 'Paciente' : 'Psicóloga'));
+      const t = document.createElement('time'); t.textContent = hm; h.append(n, t); g.append(h); box.append(g); lastGroup = { el: g, mine, at: now };
+    }
+    lastGroup.at = now;
+    const p = document.createElement('p'); p.className = onlyEmoji(text) ? 'emo' : ''; p.textContent = text; lastGroup.el.append(p); box.scrollTop = box.scrollHeight;
     if (!mine && $('[data-chat]').hidden) root.querySelector('[data-chat-toggle]')?.classList.add('dot');
   }
   function gotChat(text, mid) { if (mid) { if (seen.has(mid)) return; seen.add(mid); } addMsg(String(text || '').slice(0, 1000), false); }
@@ -383,13 +392,20 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
       if (joined) post(msg);
     },
   };
+  function chatOpen(on) {
+    const c = $('[data-chat]'); if (!c) return; c.hidden = !on; if (on) root.dataset.chatopen = '1'; else delete root.dataset.chatopen;
+    const tb = root.querySelector('[data-chat-toggle]'); tb?.classList.toggle('on', on); if (on) tb?.classList.remove('dot');
+    if (on && !matchMedia('(pointer: coarse)').matches) c.querySelector('input').focus(); // no celular, não abre o teclado sozinho
+  }
+  const sendBtn = $('[data-send]');
+  $('[data-chat-form] input')?.addEventListener('input', (e) => { if (sendBtn) sendBtn.disabled = !e.target.value.trim(); });
   $('[data-chat-form]')?.addEventListener('submit', (e) => {
     e.preventDefault(); const i = e.target.m; const t = i.value.trim(); if (!t) return;
     const msg = { type: 'chat', text: t, mid: Math.random().toString(36).slice(2, 12) };
     let sent = false;
     if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(msg)); sent = true; } catch { /* usa o servidor */ } }
     if (!sent) post(msg);
-    addMsg(t, true); i.value = ''; $('[data-emojis]').hidden = true; i.focus();
+    addMsg(t, true); i.value = ''; if (sendBtn) sendBtn.disabled = true; $('[data-emojis]').hidden = true; i.focus();
   });
   // ---------- transcrição com IA (só a profissional): mistura a voz dos dois e envia para a “IA na sessão” ----------
   const ai = cfg.ai; const aiBtn = $('[data-ai]'); const aiMsg = $('[data-ai-msg]'); const badge = $('[data-recbadge]');
