@@ -171,13 +171,14 @@ async function transcribeRec(rec, k) {
   }
 }
 // Limites do provedor: texto grande demais (tokens por minuto ou contexto) e pedidos rápidos demais (429)
-const TOO_BIG = /413|too large|tokens per minute|\bTPM\b|context length|maximum context|reduce your message/i;
-const RATE = /429|rate limit|try again in/i;
+const RATE = /\b429\b|rate limit/i; // “espere alguns segundos” (o aviso também fala em tokens por minuto)
+const TOO_BIG = /\b413\b|too large|context length|maximum context|reduce your message/i;
+const tooBig = (e) => !RATE.test(e || '') && TOO_BIG.test(e || '');
 async function writePaced(k, system, user, opts = {}) {
   let r;
   for (let i = 0; i < 6; i++) {
     r = await PsyDocs.aiWrite(k, system, user, opts);
-    if (r.ok || !RATE.test(r.error || '') || TOO_BIG.test(r.error || '')) return r;
+    if (r.ok || !RATE.test(r.error || '')) return r;
     const m = String(r.error).match(/try again in\s+(?:(\d+)m)?([\d.]+)s/i);
     const wait = m ? (Number(m[1] || 0) * 60 + Number(m[2])) * 1000 + 1500 : 20000 * (i + 1);
     await new Promise((ok) => setTimeout(ok, Math.min(90000, wait)));
@@ -271,7 +272,7 @@ ${body}
   let w = await writePaced(k, SYSTEM, build(pseudoTr, false));
   if (w.model) await PsyDocs.logUse(user.id, k, 'sessao', w.model, w.inTok, w.outTok, w.cost);
   // texto grande demais para o limite do provedor (ex.: Groq gratuito, 8 mil tokens por minuto): resume em partes e redige das notas
-  if (!w.ok && !fromNotes && TOO_BIG.test(w.error || '')) {
+  if (!w.ok && !fromNotes && tooBig(w.error)) {
     const lim = Number(String(w.error).match(/Limit\s+(\d+)/i)?.[1]) || 8000;
     const notesOut = await condense(k, user.id, pseudoTr, Math.max(4000, Math.min(40000, Math.round(lim * 0.4 * 3.2))));
     if (notesOut.error) return fail(id, `Redação: ${notesOut.error}`);
