@@ -18,7 +18,7 @@ export async function isOn() {
 }
 export async function setOn(on) { await setSetting('mod_brinquedoteca', on ? '1' : '0'); FEATURES.brinquedoteca = !!on; }
 
-export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', tabuleiro: 'Jogos em dupla', baralhos: 'Baralhos terapêuticos' };
+export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', blocos: 'Jogos de blocos', tabuleiro: 'Jogos em dupla', baralhos: 'Baralhos terapêuticos' };
 // ficha clínica de cada jogo (o funcionamento está em public/brinquedoteca.js, com o mesmo id)
 export const GAMES = [
   { id: 'termometro', emoji: '🌡️', title: 'Termômetro das Emoções', group: 'emocoes', ages: [4, 12], turn: false,
@@ -204,6 +204,21 @@ export const GAMES = [
   { id: 'junta', emoji: '🍉', title: 'Junta Frutas', group: 'cognitivo', ages: [7, 12], turn: false,
     goal: 'Planejamento, atenção e tolerância à frustração.', how: 'Deslize (setas, teclado ou dedo): duas frutas iguais viram a próxima fruta da fila, até chegar à melancia.',
     observe: 'Se planeja os movimentos ou desliza ao acaso; reação ao fim de jogo.' },
+  { id: 'encaixa', emoji: '🟦', title: 'Encaixa Blocos', group: 'blocos', ages: [6, 17], turn: false,
+    goal: 'Planejamento, raciocínio visuoespacial e tolerância à frustração.', how: 'Arraste cada uma das três peças para o tabuleiro (ou toque na peça e depois no lugar). Linha ou coluna cheia some. Acaba quando nenhuma peça cabe. Sem tempo.',
+    observe: 'Se planeja onde cada peça vai caber ou encaixa ao acaso; como reage quando o tabuleiro aperta e no fim de jogo.' },
+  { id: 'encaixadupla', emoji: '🤝', title: 'Encaixa em Dupla', group: 'blocos', ages: [6, 17], turn: true,
+    goal: 'Cooperação, esperar a vez e planejar junto.', how: 'Mesmo tabuleiro de encaixar, mas cada um põe uma peça na sua vez. Os pontos são somados (juntos) e também aparecem os de cada um.',
+    observe: 'Se a criança pede e aceita sugestões; como lida quando a jogada do outro atrapalha o plano dela.' },
+  { id: 'blocosemo', emoji: '🌈', title: 'Blocos das Emoções', group: 'blocos', ages: [6, 12], turn: false,
+    goal: 'Falar de emoções de um jeito leve, dentro de um jogo de encaixar.', how: 'Cada cor é uma emoção. Ao completar uma linha, aparece uma pergunta sobre a emoção que mais tinha nela; a criança conta e o jogo continua.',
+    observe: 'Emoções que a criança evita ou fala com facilidade; se busca ou foge de completar linhas de certas cores.' },
+  { id: 'chuvablocos', emoji: '🧱', title: 'Chuva de Blocos', group: 'blocos', ages: [7, 17], turn: false,
+    goal: 'Atenção sustentada, rapidez de decisão e rotação mental.', how: 'As peças caem: mova, gire e encaixe para completar linhas. Escolha a velocidade nas opções; a cada 8 linhas o nível sobe. Funciona com teclado, botões ou deslizando o dedo.',
+    observe: 'Impulsividade (derrubar sem olhar), reação ao erro e ao fim de jogo, persistência.' },
+  { id: 'chuvacalma', emoji: '🐢', title: 'Chuva Calma', group: 'blocos', ages: [6, 12], turn: false,
+    goal: 'Tolerância à frustração e autorregulação, sem pressão de perder.', how: 'Peças caindo devagar, sem fim de jogo: se o tabuleiro encher, ele é limpo e os pontos continuam. O botão Pausa para respirar para o jogo com um convite à respiração.',
+    observe: 'Como a criança reage quando o tabuleiro enche; se usa a pausa para se acalmar.' },
   { id: 'robo', emoji: '🤖', title: 'Rota do Robô', group: 'cognitivo', ages: [5, 12], turn: false,
     goal: 'Sequenciamento, planejamento e lateralidade.', how: 'Monte toda a sequência de setas antes de apertar Rodar. O robô precisa chegar à estrela sem bater nas pedras. São 8 fases.',
     observe: 'Se planeja o caminho inteiro, confusão entre direita e esquerda, como corrige o erro.' },

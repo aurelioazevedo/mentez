@@ -349,29 +349,33 @@
 
   // ---------- Desenhando Juntos ----------
   const CORES = ['#111827', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#92400e'];
-  const pen = { c: '#111827', w: 6, erase: false };
+  const pen = { c: '#111827', w: 10, erase: false, big: false };
   G.desenho = {
-    init: () => ({ strokes: [], n: 0 }),
+    init: () => ({ strokes: [], n: 0, W: 1600, H: 900 }), // quadro 16:9 (estados antigos, sem W/H, seguem em 1000 × 680)
     reduce(st, a, by) {
       if (a.t === 's') {
         const pts = Array.isArray(a.pts) ? a.pts.filter((v) => Number.isFinite(v)).slice(0, 400) : [];
         if (pts.length < 2 || st.n + pts.length > 40000) return null;
         let s = st.strokes.find((x) => x.id === a.id);
-        if (!s) { s = { id: String(a.id).slice(0, 40), by, c: CORES.includes(a.c) || a.c === '#ffffff' ? a.c : '#111827', w: Math.min(40, Math.max(2, Number(a.w) || 6)), pts: [] }; st.strokes.push(s); }
+        if (!s) { s = { id: String(a.id).slice(0, 40), by, c: CORES.includes(a.c) || a.c === '#ffffff' ? a.c : '#111827', w: Math.min(70, Math.max(2, Number(a.w) || 6)), pts: [] }; st.strokes.push(s); }
         s.pts.push(...pts); st.n += pts.length; return st; // muda no lugar: o desenho pode ter muitos pontos
       }
-      if (a.t === 'clear') return { strokes: [], n: 0 };
+      if (a.t === 'clear') return { strokes: [], n: 0, W: st.W, H: st.H };
       if (a.t === 'undo') { const s = clone(st); for (let i = s.strokes.length - 1; i >= 0; i--) if (s.strokes[i].by === by) { s.n -= s.strokes[i].pts.length; s.strokes.splice(i, 1); break; } return s; }
       return null;
     },
     view(st, ctx) {
-      return `<div class="bq-tools">${CORES.map((c) => `<button type="button" class="bq-cor${!pen.erase && pen.c === c ? ' on' : ''}" style="--c:${c}" data-pen="${c}" title="Cor"></button>`).join('')}
+      const W = st.W || 1000; const H = st.H || 680; const k = W / 1000;
+      return `<div class="bq-board${pen.big ? ' big' : ''}" data-board style="--bq-arn:${(W / H).toFixed(4)}"><div class="bq-tools"><button type="button" class="bq-tool bq-bigbtn" data-bigboard title="${pen.big ? 'Voltar ao tamanho normal' : 'Lousa grande: o quadro ocupa a tela toda'}">${pen.big ? '✕ Sair da lousa grande' : '⛶ Lousa grande'}</button>
+          ${CORES.map((c) => `<button type="button" class="bq-cor${!pen.erase && pen.c === c ? ' on' : ''}" style="--c:${c}" data-pen="${c}" title="Cor"></button>`).join('')}
           <button type="button" class="bq-tool${pen.erase ? ' on' : ''}" data-pen="erase" title="Borracha">🧽</button>
-          <select data-penw aria-label="Espessura">${[[3, 'Fino'], [6, 'Médio'], [12, 'Grosso']].map(([w, l]) => `<option value="${w}" ${pen.w === w ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <select data-penw aria-label="Espessura">${[[3, 'Fino'], [6, 'Médio'], [12, 'Grosso']].map(([w, l]) => `<option value="${Math.round(w * k)}" ${pen.w === Math.round(w * k) ? 'selected' : ''}>${l}</option>`).join('')}</select>
           <button type="button" class="bq-tool" data-a="${A({ t: 'undo' })}" title="Desfazer o meu último traço">↶</button>
           <button type="button" class="bq-tool" data-a="${A({ t: 'clear' })}" title="Limpar o quadro">🗑️</button>
-          ${ctx.role !== 'pac' ? '<button type="button" class="bq-tool" data-png title="Baixar o desenho">⬇️</button>' : ''}</div>
-        <canvas class="bq-canvas" width="1000" height="680" data-canvas></canvas>`;
+          ${ctx.role !== 'pac' ? '<button type="button" class="bq-tool" data-png title="Baixar o desenho">⬇️</button>' : ''}
+</div>
+        <div class="bq-cvbox"><canvas class="bq-canvas" width="${W}" height="${H}" data-canvas></canvas></div>
+        ${pen.big ? '<p class="bq-bighint">Gire o celular para desenhar na horizontal.</p>' : ''}</div>`;
     },
     mount(root, st, ctx) {
       const cv = root.querySelector('[data-canvas]'); const g = cv.getContext('2d');
@@ -381,9 +385,11 @@
         g.strokeStyle = s.c; g.lineWidth = s.w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); const f = Math.max(0, from - 2); g.moveTo(p[f], p[f + 1]); for (let i = f + 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
       cv._line = line; cv._redraw = redraw; redraw();
       let cur = null; let buf = []; let last = null; let timer = null;
-      const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * cv.width / r.width), Math.round((e.clientY - r.top) * cv.height / r.height)]; };
+      // lousa grande no celular em pé: o quadro aparece girado 90° (deitado), e o toque é convertido de volta
+      const turned = () => { const b = cv.closest('.bq-board.big'); return !!b && getComputedStyle(b).getPropertyValue('--bq-rot').trim() === '1'; };
+      const pos = (e) => { const r = cv.getBoundingClientRect(); if (turned()) return [Math.round((e.clientY - r.top) * cv.width / r.height), Math.round((r.right - e.clientX) * cv.height / r.width)]; return [Math.round((e.clientX - r.left) * cv.width / r.width), Math.round((e.clientY - r.top) * cv.height / r.height)]; };
       const flush = () => { if (cur && buf.length >= 2) { const pts = last ? [...last, ...buf] : buf; ctx.act({ t: 's', id: cur.id, c: cur.c, w: cur.w, pts: last ? pts.slice(2) : pts }); last = buf.slice(-2); buf = []; } };
-      cv.addEventListener('pointerdown', (e) => { if (ctx.locked()) return; cv.setPointerCapture(e.pointerId); cur = { id: `${ctx.me}${Date.now().toString(36)}${rnd(999)}`, c: pen.erase ? '#ffffff' : pen.c, w: pen.erase ? 28 : pen.w }; last = null; const p = pos(e); buf = [...p]; g.fillStyle = cur.c; g.beginPath(); g.arc(p[0], p[1], cur.w / 2, 0, Math.PI * 2); g.fill(); timer = setInterval(flush, ctx.flushMs || 45); });
+      cv.addEventListener('pointerdown', (e) => { if (ctx.locked()) return; cv.setPointerCapture(e.pointerId); cur = { id: `${ctx.me}${Date.now().toString(36)}${rnd(999)}`, c: pen.erase ? '#ffffff' : pen.c, w: pen.erase ? Math.round(28 * cv.width / 1000) : Math.min(pen.w, Math.round(12 * cv.width / 1000)) }; last = null; const p = pos(e); buf = [...p]; g.fillStyle = cur.c; g.beginPath(); g.arc(p[0], p[1], cur.w / 2, 0, Math.PI * 2); g.fill(); timer = setInterval(flush, ctx.flushMs || 45); });
       cv.addEventListener('pointermove', (e) => { if (!cur) return; const p = pos(e); const prev = buf.length >= 2 ? buf.slice(-2) : last; buf.push(...p); if (prev) { g.strokeStyle = cur.c; g.lineWidth = cur.w; g.lineCap = 'round'; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(p[0], p[1]); g.stroke(); } });
       const up = () => { if (!cur) return; clearInterval(timer); if (buf.length >= 2) { const pts = buf; ctx.act({ t: 's', id: cur.id, c: cur.c, w: cur.w, pts }); } cur = null; buf = []; last = null; };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -616,17 +622,33 @@
 
     function openGame(id, opts = {}) {
       if (!G[id]) { toast('Este jogo ainda não carregou nesta tela. Atualize a página para usar a versão mais nova.', 'err'); return; }
+      if (pen.big) bigBoard(false);
       clearTimers(); S = { id, st: G[id].init(opts), seq: 0, lock: S?.lock || false, opts }; panel = '';
       if (role === 'pro') send({ op: 'open', id, st: S.st, seq: 0, lock: S.lock, names });
       render();
-      // quadro de desenho na página: leva o jogo para o alto da tela (o quadro é medido pela altura da janela)
-      if (G[id].fluid && !fitOn()) requestAnimationFrame(() => {
+      // quadro de desenho e jogos de blocos na página: leva o jogo para o alto da tela (o quadro é medido pela altura da janela)
+      if ((G[id].fluid || G[id].toTop) && !fitOn()) requestAnimationFrame(() => {
         const tb = document.querySelector('.topbar'); const off = tb && getComputedStyle(tb).position === 'sticky' ? tb.getBoundingClientRect().bottom : 0;
         const top = (root.querySelector('[data-bq-turn]') || root).getBoundingClientRect().top - off - 6;
         if (Math.abs(top) > 8) window.scrollBy({ top, behavior: 'smooth' });
       });
     }
-    function closeGame() { clearTimers(); S = null; panel = ''; if (role === 'pro') send({ op: 'close' }); render(); }
+    // lousa grande (Desenhando Juntos e Rabisco Mágico): o quadro cobre a tela; no celular tenta tela cheia deitada
+    let bigFs = false;
+    function bigBoard(on) {
+      if (pen.big === on) return;
+      pen.big = on;
+      document.documentElement.classList.toggle('bq-bigon', on);
+      const touch = window.matchMedia('(pointer: coarse)').matches;
+      if (on && touch && !isFull() && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { bigFs = true; return screen.orientation?.lock?.('landscape'); }).catch(() => {});
+      } else if (!on && bigFs) { bigFs = false; try { screen.orientation?.unlock?.(); } catch { /* ignora */ } if (isFull()) document.exitFullscreen?.().catch(() => {}); }
+      if (S) render();
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pen.big) bigBoard(false); }, L);
+    document.addEventListener('fullscreenchange', () => { if (bigFs && !isFull()) { bigFs = false; bigBoard(false); } }, L);
+    off.signal.addEventListener('abort', () => { if (pen.big) { pen.big = false; document.documentElement.classList.remove('bq-bigon'); } });
+    function closeGame() { if (pen.big) bigBoard(false); clearTimers(); S = null; panel = ''; if (role === 'pro') send({ op: 'close' }); render(); }
     function act(a, fromTimer = false) {
       if (!S) return;
       if (role === 'pac') {
@@ -654,12 +676,12 @@
         else if (m.op === 'hello' && S) send({ op: 'open', id: S.id, st: S.st, seq: S.seq, lock: S.lock, names });
         return;
       }
-      if (m.op === 'open' && G[m.id]) { clearTimers(); if (m.names) { names.T = String(m.names.T || names.T).slice(0, 40); names.C = String(m.names.C || names.C).slice(0, 40); } S = { id: m.id, st: m.st, seq: m.seq, lock: !!m.lock }; cfg.onShow?.(true); render(); }
+      if (m.op === 'open' && G[m.id]) { if (pen.big) bigBoard(false); clearTimers(); if (m.names) { names.T = String(m.names.T || names.T).slice(0, 40); names.C = String(m.names.C || names.C).slice(0, 40); } S = { id: m.id, st: m.st, seq: m.seq, lock: !!m.lock }; cfg.onShow?.(true); render(); }
       else if (m.op === 'apply' && S) {
         if (m.seq !== S.seq + 1) { send({ op: 'hello' }); return; }
         const st2 = G[S.id].reduce(S.st, m.a, m.by); if (st2) S.st = st2; S.seq = m.seq; update(m.a);
       } else if (m.op === 'lock' && S) { S.lock = !!m.lock; render(); toast(S.lock ? 'A terapeuta vai mexer agora' : 'Pode jogar!', S.lock ? 'lock' : 'go'); }
-      else if (m.op === 'close') { clearTimers(); S = null; cfg.onShow?.(false); render(); }
+      else if (m.op === 'close') { if (pen.big) bigBoard(false); clearTimers(); S = null; cfg.onShow?.(false); render(); }
       else if (m.op === 'ping') send({ op: 'hello' });
     }
 
@@ -804,6 +826,7 @@
     const ask = (m, o) => (window.MZConfirm ? window.MZConfirm(m, { simple: true, ...o }) : Promise.resolve(window.confirm(m)));
     root.addEventListener('click', async (e) => {
       const pb = e.target.closest('[data-pen]'); if (pb) { const v = pb.dataset.pen; if (v === 'erase') pen.erase = true; else { pen.erase = false; pen.c = v; } root.querySelectorAll('[data-pen]').forEach((x) => x.classList.toggle('on', x === pb)); return; }
+      if (e.target.closest('[data-bigboard]')) { bigBoard(!pen.big); return; }
       if (e.target.closest('[data-png]')) { const cv = root.querySelector('[data-canvas]'); if (cv) { const l = document.createElement('a'); l.href = cv.toDataURL('image/png'); l.download = 'desenho.png'; l.click(); } return; }
       const ab = e.target.closest('[data-a]'); if (ab && !ab.disabled) { try { act(JSON.parse(ab.dataset.a)); } catch { /* ignora */ } return; }
       const cb = e.target.closest('[data-cmd]'); if (!cb) return;
