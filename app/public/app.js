@@ -1511,6 +1511,55 @@ document.addEventListener('live:updated', initRecordForm);
     if (!r.ok || d.ok === false) throw new Error(d.error || `erro ${r.status}`);
     return d;
   };
+  // ---------- mensagem para o paciente (o que foi combinado) ----------
+  const pm = document.querySelector('[data-pm]');
+  if (pm) {
+    const f = pm.querySelector('[data-pm-form]'); const ta = pm.querySelector('[data-pm-text]'); const list = pm.querySelector('[data-pm-exlist]');
+    const msg = pm.querySelector('[data-pm-msg]'); const add = pm.querySelector('[data-pm-add]');
+    const titles = {}; if (add) [...add.options].forEach((o) => { if (o.value) titles[o.value] = o.textContent; });
+    const ids = () => ({ pid: pm.dataset.pid, appt: pm.dataset.appt });
+    const exRow = (key, on = true) => {
+      if (list.querySelector(`[value="${CSS.escape(key)}"]`)) return;
+      const l = document.createElement('label'); l.className = 'pm-exi';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.name = 'ex'; i.value = key; i.checked = on;
+      l.append(i, document.createTextNode(` ${titles[key] || key}`)); list.append(l);
+    };
+    const mark = (key) => `[link: ${titles[key] || key}]`;
+    list?.addEventListener('change', (e) => { // desmarcou: tira a marca do link do texto; marcou: põe no fim
+      const i = e.target; if (!i.matches('[name=ex]')) return;
+      const m = mark(i.value);
+      if (!i.checked) ta.value = ta.value.split(`\n• ${titles[i.value]}: ${m}`).join('').split(m).join('');
+      else if (!ta.value.includes(m)) ta.value = `${ta.value.trimEnd()}\n• ${titles[i.value]}: ${m}`;
+    });
+    add?.addEventListener('change', () => { if (!add.value) return; const k = add.value; add.value = ''; exRow(k, true); const i = list.querySelector(`[value="${CSS.escape(k)}"]`); i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    pm.addEventListener('click', async (e) => {
+      const mk = e.target.closest('[data-pm-make]');
+      if (mk) {
+        const t0 = mk.textContent; pm.querySelectorAll('[data-pm-make]').forEach((b) => { b.disabled = true; }); mk.textContent = mk.dataset.pmMake === '1' ? 'A IA está escrevendo…' : 'Montando…';
+        try {
+          const d = await jpost('/mensagem-paciente/montar', { ...ids(), ai: mk.dataset.pmMake === '1' });
+          ta.value = d.text; list.replaceChildren(); (d.exercises || []).forEach((k) => exRow(k, true));
+          pm.querySelector('[data-pm-note]').textContent = `${d.exercises?.length ? `${d.exercises.length} exercício(s) encontrado(s) nas anotações. ` : ''}Revise o texto: as marcas [link: …] viram o link pessoal de cada exercício no envio.${d.note ? ` ${d.note}` : ''}`;
+          pm.querySelector('[data-pm-start]').hidden = true; f.hidden = false; ta.focus();
+        } catch (err) { mzAlert(`Não foi possível montar a mensagem: ${err.message}`); }
+        pm.querySelectorAll('[data-pm-make]').forEach((b) => { b.disabled = false; }); mk.textContent = t0;
+      } else if (e.target.closest('[data-pm-cancel]')) { f.hidden = true; pm.querySelector('[data-pm-start]').hidden = false; msg.textContent = ''; }
+      else if (e.target.closest('[data-pm-copy]')) { e.preventDefault(); go(true); }
+    });
+    async function go(copy) {
+      const body = { ...ids(), text: ta.value, ex: [...list.querySelectorAll('[name=ex]:checked')].map((i) => i.value), wa: !copy && f.wa?.checked, email: !copy && f.email?.checked, copy };
+      if (!copy && !body.wa && !body.email) { msg.textContent = 'Escolha WhatsApp ou e-mail (ou use Copiar mensagem).'; return; }
+      if (!copy && !(await mzAsk(`A mensagem vai para o paciente por ${[body.wa && 'WhatsApp', body.email && 'e-mail'].filter(Boolean).join(' e ')}${body.ex.length ? `, com ${body.ex.length} link(s) de exercício` : ''}.`, { title: 'Enviar a mensagem?', ok: 'Enviar' }))) return;
+      f.querySelectorAll('button').forEach((b) => { b.disabled = true; }); msg.textContent = copy ? 'Preparando…' : 'Enviando…';
+      try {
+        const d = await jpost('/mensagem-paciente/enviar', body);
+        if (copy) { try { await navigator.clipboard.writeText(d.text); } catch { mzAlert(d.text, { copy: true }); } }
+        msg.textContent = `${copy ? 'Mensagem copiada ✓ — cole no WhatsApp ou no e-mail.' : `Enviada por ${d.channels.map((c) => (c === 'wa' ? 'WhatsApp' : 'e-mail')).join(' e ')} ✓`}${d.errors.length ? ` Atenção: ${d.errors.join(' · ')}` : ''}`;
+        ta.value = d.text; ta.readOnly = true; list.querySelectorAll('input').forEach((i) => { i.disabled = true; });
+      } catch (err) { msg.textContent = err.message; f.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+    }
+    f.addEventListener('submit', (e) => { e.preventDefault(); go(false); });
+  }
   // Preferência: começar a gravar sozinho ao iniciar
   document.addEventListener('change', async (e) => {
     const c = e.target.closest('[data-sai-autopref]'); if (!c) return;
@@ -1582,8 +1631,9 @@ document.addEventListener('live:updated', initRecordForm);
         box.innerHTML = `<div class="fc fc-done"><header><p class="eyebrow">Fechamento da sessão</p><h2 id="fc-t">Tudo certo ✓</h2></header>
           <ul class="fc-lines">${d.lines.map((l) => `<li>${esc(l)}</li>`).join('')}${d.warn.map((l) => `<li class="warn">${esc(l)}</li>`).join('')}</ul>
           ${d.next ? `<form method="post" action="/recepcao/${d.next.id}/iniciar" class="fc-next"><input type="hidden" name="back" value="/"><span>Próxima: <b>${esc(d.next.hm)} · ${esc(d.next.name)}</b><small>${esc(d.next.status)}</small></span><button class="btn">▶ Iniciar</button></form>` : ''}
-          <div class="actions"><button type="button" class="btn ${d.next ? 'ghost' : ''}" data-fc-close>Revisar o registro</button></div></div>`;
+          <div class="actions"><button type="button" class="btn ${d.next ? 'ghost' : ''}" data-fc-close>Revisar o registro</button>${document.querySelector('[data-pm]') ? '<button type="button" class="btn ghost" data-fc-pm>💬 Mensagem para o paciente</button>' : ''}</div></div>`;
         box.querySelector('[data-fc-close]').onclick = () => fcDlg.close();
+        const pmB = box.querySelector('[data-fc-pm]'); if (pmB) pmB.onclick = () => { fcDlg.close(); const c = document.querySelector('[data-pm]'); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); c.querySelector('[data-pm-make]')?.focus(); };
       } catch (err) { msg.textContent = err.message; ok.disabled = false; }
     };
     try { fcDlg.showModal(); } catch (e) { fcDlg.setAttribute('open', ''); }

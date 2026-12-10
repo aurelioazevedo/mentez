@@ -4,7 +4,7 @@ resumo: Biblioteca de exercícios, criação com IA, envio por link e acompanham
 icone: clipboard
 ordem: 19
 publico: equipe
-atualizado: 2026-12-01
+atualizado: 2026-12-10
 palavras: exercício, tarefa de casa, registro de pensamentos, folha, biblioteca, criar com ia, escala, questionário, inventário, phq-9, gad-7, humor, check-in
 ---
 # Exercícios e escalas
@@ -14,6 +14,7 @@ palavras: exercício, tarefa de casa, registro de pensamentos, folha, biblioteca
 2. **Exercícios → Biblioteca Mentez**: copie um modelo para a clínica e edite. Ou use **✨ Criar com IA**.
 3. Todo exercício passa por **revisão profissional** antes de poder ser enviado.
 4. Enviar: ficha do paciente → aba **Exercícios** → escolha → gere o link (vai pelo WhatsApp, se ligado).
+   Também dá para mandar junto com o que foi combinado na sessão: tela da sessão → **💬 Mensagem para o paciente** (veja [Registro da sessão](/ajuda/prontuario-e-sessao)).
 5. As respostas chegam na ficha, com gráficos de evolução. Há também a folha para imprimir com a marca da clínica.
 
 ## Escalas e questionários

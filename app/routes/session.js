@@ -103,6 +103,41 @@ async function notesBlock(req, p, a) {
       ${ai ? html`<button type="button" class="btn sm" data-notes-ai="${p.id}" data-appt="${a.id}" title="A IA redige a evolução no modelo do consultório usando só as anotações (quando a sessão foi gravada, elas já entram no rascunho)">Redigir a evolução com IA</button>` : ''}</div>
   </section>`;
 }
+// Mensagem para o paciente com o que foi combinado: monta (com IA ou sem), revisa e envia; guarda o histórico
+async function msgBlock(req, p, a) {
+  if (!a) return '';
+  const PM = await import('../lib/patmsg.js');
+  const WA = await import('../lib/whatsapp.js'); const N = await import('../lib/notify.js');
+  const waOk = WA.ready(await WA.config()) && !!p.whatsapp_optin && !!p.phone;
+  const mailOk = N.emailReady(await N.config()) && !!p.email;
+  const PD = await import('../lib/psydocs.js');
+  const aiOk = !(await PD.aiKeyFor(await PD.aiConfig(), req.user.id)).error;
+  const hist = await PM.history(p.id, req.user.id, 5);
+  const cat = await PM.catalog();
+  const CH = { wa: 'WhatsApp', email: 'e-mail', copiada: 'copiada' };
+  return html`<section class="card pm" id="mensagem" data-pm data-pid="${p.id}" data-appt="${a.id}" data-ai="${aiOk ? '1' : ''}">
+    <header class="row-head"><h2>💬 Mensagem para o paciente</h2><small class="muted">o que foi combinado, com os links dos exercícios</small></header>
+    <div class="pm-start" data-pm-start>
+      <p class="muted small">Monta a mensagem a partir das anotações da sessão. Os exercícios citados viram links pessoais na hora do envio. Você revisa antes de enviar.</p>
+      <div class="actions">${aiOk ? html`<button type="button" class="btn sm" data-pm-make="1">✨ Preparar com IA</button>` : ''}<button type="button" class="btn ${aiOk ? 'ghost' : ''} sm" data-pm-make="0">Montar sem IA</button></div>
+    </div>
+    <form class="pm-edit stack" data-pm-form hidden>
+      <label>Mensagem<textarea name="text" rows="10" maxlength="4000" data-pm-text></textarea></label>
+      <p class="muted small" data-pm-note></p>
+      <fieldset class="pm-ex"><legend>Exercícios (link pessoal, válido por 14 dias)</legend>
+        <div data-pm-exlist></div>
+        ${cat.length ? html`<select data-pm-add aria-label="Adicionar exercício"><option value="">+ Adicionar exercício…</option>${cat.map((e) => html`<option value="${e.key}">${e.title}</option>`)}</select>` : html`<p class="muted small">Nenhum exercício aprovado no catálogo da clínica (Exercícios → Modelos).</p>`}
+      </fieldset>
+      <fieldset class="pm-ch"><legend>Enviar por</legend>
+        <label class="${waOk ? '' : 'na'}"><input type="checkbox" name="wa" ${waOk ? raw('checked') : raw('disabled')}> WhatsApp${waOk ? '' : html` <small class="muted">(${!p.whatsapp_optin ? 'paciente sem autorização' : !p.phone ? 'sem telefone' : 'WhatsApp da clínica desconectado'})</small>`}</label>
+        <label class="${mailOk ? '' : 'na'}"><input type="checkbox" name="email" ${mailOk && !waOk ? raw('checked') : ''} ${mailOk ? '' : raw('disabled')}> E-mail${mailOk ? '' : html` <small class="muted">(${!p.email ? 'sem e-mail cadastrado' : 'envio de e-mail não configurado'})</small>`}</label>
+      </fieldset>
+      <div class="actions"><button class="btn" data-pm-send>Enviar</button><button type="button" class="btn ghost" data-pm-copy title="Cria os links dos exercícios e copia a mensagem pronta">Copiar mensagem</button><button type="button" class="btn ghost" data-pm-cancel>Cancelar</button></div>
+      <p class="small" data-pm-msg aria-live="polite"></p>
+    </form>
+    ${hist.length ? html`<details class="pm-hist"><summary>Enviadas (${hist.length})</summary><ul>${hist.map((h) => html`<li><small class="muted">${brDateTime(h.created_at)} · ${String(h.channels).split(',').map((c) => CH[c] || c).join(' e ')}${h.ex.length ? ` · ${h.ex.length} exercício(s)` : ''}</small><p class="pre">${h.text}</p></li>`)}</ul></details>` : ''}
+  </section>`;
+}
 async function playBlock(req, p, a) {
   if (!FEATURES.brinquedoteca) return '';
   const logs = await Play.forSession(req.user.id, p.id, a?.id || null).catch(() => []);
@@ -138,6 +173,7 @@ export async function sessionPage(req, p, { apptId, auto, rec: recPick, fim }) {
   <div class="ses-wrap" data-ses="${p.id}" data-ses-appt="${a?.id || ''}" data-ses-fim="${fim && a ? '1' : ''}">
     ${await sessionAiPanel(req, p, { auto, rec: recPick, appt: a?.id })}
     ${await notesBlock(req, p, a)}
+    ${await msgBlock(req, p, a)}
     ${await playBlock(req, p, a)}
     ${recordForm({ action: `/pacientes/${p.id}/registros`, rec, apptId: a?.id, saiRec: draft?.sai_rec || '', draftUrl: `/pacientes/${p.id}/rascunho` })}
   </div>
