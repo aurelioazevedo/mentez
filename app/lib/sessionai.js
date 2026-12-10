@@ -170,6 +170,40 @@ async function transcribeRec(rec, k) {
     return { error: `Transcrição: ${e.message}${k.owner === 'profissional' ? ' (sua chave)' : ''}` };
   }
 }
+// Limites do provedor: texto grande demais (tokens por minuto ou contexto) e pedidos rápidos demais (429)
+const TOO_BIG = /413|too large|tokens per minute|\bTPM\b|context length|maximum context|reduce your message/i;
+const RATE = /429|rate limit|try again in/i;
+async function writePaced(k, system, user, opts = {}) {
+  let r;
+  for (let i = 0; i < 6; i++) {
+    r = await PsyDocs.aiWrite(k, system, user, opts);
+    if (r.ok || !RATE.test(r.error || '') || TOO_BIG.test(r.error || '')) return r;
+    const m = String(r.error).match(/try again in\s+(?:(\d+)m)?([\d.]+)s/i);
+    const wait = m ? (Number(m[1] || 0) * 60 + Number(m[2])) * 1000 + 1500 : 20000 * (i + 1);
+    await new Promise((ok) => setTimeout(ok, Math.min(90000, wait)));
+  }
+  return r;
+}
+const CONDENSE = `Você ajuda psicólogas e psicólogos no Brasil a registrar sessões. Receberá UM TRECHO, em ordem, da transcrição automática de uma sessão de psicoterapia, sem identificação de quem fala.
+Escreva notas objetivas em tópicos iniciados por "- " com o que aparece neste trecho: temas e fatos relatados, emoções e como o paciente se apresentou, intervenções da(o) psicóloga(o), combinados e tarefas, e qualquer sinal de risco (ideação suicida, autolesão, violência, abuso, substâncias, crise).
+Regras: até 220 palavras; texto simples sem Markdown; refira-se ao paciente como {paciente}; não use nomes de outras pessoas (use a relação); nunca invente; trecho duvidoso: [verificar].`;
+// Resume a transcrição em partes (respeitando o limite por minuto do provedor) e devolve as notas em ordem
+async function condense(k, userId, text, size) {
+  const parts = []; let rest = text;
+  while (rest.length) {
+    let cut = rest.length <= size ? rest.length : rest.lastIndexOf(' ', size);
+    if (cut < size * 0.6) cut = Math.min(size, rest.length);
+    parts.push(rest.slice(0, cut)); rest = rest.slice(cut).trimStart();
+  }
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const r = await writePaced(k, CONDENSE, `Trecho ${i + 1} de ${parts.length}:\n"""\n${parts[i]}\n"""`, { effort: 'low' });
+    if (r.model) await PsyDocs.logUse(userId, k, 'sessao', r.model, r.inTok, r.outTok, r.cost).catch(() => {});
+    if (!r.ok) return { error: r.error };
+    out.push(`Parte ${i + 1} de ${parts.length}:\n${r.text.replace(/\*\*/g, '').trim()}`);
+  }
+  return { text: out.join('\n\n') };
+}
 async function run(id) {
   const rec = await one('SELECT * FROM session_rec WHERE id = ?', [id]);
   if (!rec || rec.status !== 'processando') return;
@@ -222,19 +256,28 @@ async function run(id) {
     const N = await import('./sessnotes.js'); const n = await N.get(rec.appointment_id, user.id);
     if (!N.isEmpty(n)) notes = PsyDocs.pseudonymize(N.asText(n), patient).slice(0, 20000);
   }
-  const user0 = `Duração aproximada da sessão: ${Math.max(1, Math.round((rec.duration_s || 0) / 60)) || '?'} min
+  const pseudoTr = PsyDocs.pseudonymize(transcript, patient).slice(0, 150000);
+  const build = (body, condensed) => `Duração aproximada da sessão: ${Math.max(1, Math.round((rec.duration_s || 0) / 60)) || '?'} min
 
 Modelo de evolução do consultório (use estas seções):
 """
 ${c.template}
 """${history ? `\n\nEvoluções anteriores deste paciente (sem identificação), para a seção de evolução:\n"""\n${history}\n"""` : ''}
 
-${notes ? `Anotações feitas pela profissional durante a sessão (têm prioridade: use para completar e corrigir a transcrição; inclua os links indicados em “Tarefas e encaminhamentos”):\n\"\"\"\n${notes}\n\"\"\"\n\n` : ''}${fromNotes ? 'A sessão não foi gravada. Anotações feitas pela profissional durante a sessão (sem identificação) — redija só com o que está aqui, sem completar o que não foi anotado:' : 'Transcrição automática da sessão (sem identificação):'}
+${notes ? `Anotações feitas pela profissional durante a sessão (têm prioridade: use para completar e corrigir a transcrição; inclua os links indicados em “Tarefas e encaminhamentos”):\n\"\"\"\n${notes}\n\"\"\"\n\n` : ''}${fromNotes ? 'A sessão não foi gravada. Anotações feitas pela profissional durante a sessão (sem identificação) — redija só com o que está aqui, sem completar o que não foi anotado:' : condensed ? 'A sessão foi longa: a transcrição automática foi resumida em partes, na ordem da sessão (sem identificação). Redija a evolução a partir destas notas:' : 'Transcrição automática da sessão (sem identificação):'}
 """
-${PsyDocs.pseudonymize(transcript, patient).slice(0, 150000)}
+${body}
 """`;
-  const w = await PsyDocs.aiWrite(k, SYSTEM, user0);
+  let w = await writePaced(k, SYSTEM, build(pseudoTr, false));
   if (w.model) await PsyDocs.logUse(user.id, k, 'sessao', w.model, w.inTok, w.outTok, w.cost);
+  // texto grande demais para o limite do provedor (ex.: Groq gratuito, 8 mil tokens por minuto): resume em partes e redige das notas
+  if (!w.ok && !fromNotes && TOO_BIG.test(w.error || '')) {
+    const lim = Number(String(w.error).match(/Limit\s+(\d+)/i)?.[1]) || 8000;
+    const notesOut = await condense(k, user.id, pseudoTr, Math.max(4000, Math.min(40000, Math.round(lim * 0.4 * 3.2))));
+    if (notesOut.error) return fail(id, `Redação: ${notesOut.error}`);
+    w = await writePaced(k, SYSTEM, build(notesOut.text, true));
+    if (w.model) await PsyDocs.logUse(user.id, k, 'sessao', w.model, w.inTok, w.outTok, w.cost);
+  }
   if (!w.ok) return fail(id, w.refusal ? 'A IA não conseguiu redigir esta evolução. Escreva manualmente a partir da transcrição.' : `Redação: ${w.error}`);
   const first = String(patient.social_name || patient.name || 'paciente').trim().split(/\s+/)[0];
   const clean = w.text.replace(/\*\*/g, '').replace(/\{paciente\}/g, first);
