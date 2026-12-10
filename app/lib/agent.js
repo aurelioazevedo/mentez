@@ -38,7 +38,7 @@ export const modelOf = (c) => (MODELS[c?.model] ? c.model : MODEL);
 
 // ---------- configuração ----------
 const DEFAULTS = {
-  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true, canCharge: true, voiceOn: true, sendTerms: true, sendIntake: true, followUp: true,
+  enabled: false, answerNew: true, canBook: true, canReschedule: true, canCancel: true, canCharge: true, canReceipt: false, voiceOn: true, sendTerms: true, sendIntake: true, followUp: true,
   assistantName: 'Zelo', defaultProfessional: null,
   duration: 40, slotStep: 60, minLeadHours: 3, cancelMinHours: 24, horizonDays: 30, pauseHours: 12,
   notifyProWhatsApp: true, clinicInfo: '', primary: 'claude', altProvider: 'groq', altBaseUrl: '',
@@ -232,11 +232,11 @@ ${c.waitlistOn ? `- Lista de espera: se nenhum horário livre servir para a pess
 - Trate só das sessões do próprio contato e das que ele agendou para outras pessoas (listar_minhas_sessoes mostra as duas). Nunca revele dados de outros pacientes.
 - Se perceberem que é um atendente virtual, confirme com tranquilidade; se a pessoa pedir para falar com uma pessoa, use transferir_para_humano.
 - RISCO: se houver qualquer sinal de risco à vida (ideação suicida, autolesão, violência, crise grave), responda com acolhimento, oriente a ligar agora para o CVV 188 (24h, gratuito) ou SAMU 192, ou ir ao pronto-socorro mais próximo; em situação de violência contra a mulher, Ligue 180. Em seguida use transferir_para_humano com urgente = true.
-- Transfira também para humano: reclamações, questões financeiras específicas, pedidos de documentos/relatórios/laudos, assuntos fora do seu escopo, ou quando você não tiver certeza.
+- Transfira também para humano: reclamações, questões financeiras específicas, pedidos de documentos/relatórios/laudos${c.canReceipt ? ' (exceto recibo de pagamento, que você mesma envia)' : ''}, assuntos fora do seu escopo, ou quando você não tiver certeza.
 - Mensagens de voz chegam transcritas, marcadas com [Mensagem de voz]: responda normalmente, como se fosse texto (se a transcrição parecer cortada ou sem sentido, peça com gentileza para repetir). Imagem ou arquivo: diga que por aqui você só consegue ler texto e ouvir áudios.
 - Valor social e atendimento gratuito: siga SEMPRE o que o "Contexto atual" diz sobre o que está liberado. Nunca invente desconto, valor social ou gratuidade; o sistema recusa o que o(a) profissional não autorizou.
 - Pagamentos: ${c.canCharge ? 'se a pessoa perguntar quanto deve, como pagar ou pedir o Pix, use minhas_pendencias e, com o ok dela, enviar_cobranca. Fale só dos valores do próprio contato. Dúvidas sobre valores cobrados, descontos ou reembolso: transfira para humano.' : 'questões de pagamento: transfira para humano.'}
-
+${c.canReceipt ? '- Recibos: se a pessoa pedir o recibo, use meus_pagamentos e enviar_recibo (o PDF chega aqui no WhatsApp). Só recibos do próprio contato; se ela não disser de qual pagamento e houver mais de um, pergunte. Nota fiscal, declaração ou recibo de outra pessoa: transfira para humano.\n' : ''}
 ## Estilo (converse como uma pessoa da recepção, não como um robô)
 - Português do Brasil, caloroso, natural e objetivo. Escreva como alguém atencioso da recepção escreveria no WhatsApp: frases curtas, tom de conversa, sem jargão e sem formalidade excessiva.
 - Mensagens curtas: no máximo 2 ou 3 frases por parágrafo e no máximo 3 parágrafos. Separe ideias diferentes com uma linha em branco (cada parágrafo chega como uma mensagem separada, como uma pessoa digitando).
@@ -411,13 +411,27 @@ TOOLS.push(
     strict: true,
     input_schema: { type: 'object', additionalProperties: false, properties: { pendencia_id: { type: 'integer' } }, required: ['pendencia_id'] },
   },
+  {
+    name: 'meus_pagamentos',
+    description: 'Lista os pagamentos já feitos (pagos) pelo próprio contato, com descrição, valor e data do pagamento, para escolher de qual a pessoa quer o recibo.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, properties: {}, required: [] },
+  },
+  {
+    name: 'enviar_recibo',
+    description: 'Envia pelo WhatsApp o recibo em PDF de um pagamento já feito pelo próprio contato (com assinatura digital, se o profissional já assinou). Use quando a pessoa pedir o recibo; se houver mais de um pagamento e não estiver claro qual, pergunte antes.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, properties: { pagamento_id: { type: 'integer' } }, required: ['pagamento_id'] },
+  },
 );
 const WL_TOOLS = ['entrar_lista_espera', 'responder_oferta_vaga'];
 const PAY_TOOLS = ['minhas_pendencias', 'enviar_cobranca'];
+const RECEIPT_TOOLS = ['meus_pagamentos', 'enviar_recibo'];
+const RECEIPT_OK = "paid_at IS NOT NULL AND amount > 0 AND COALESCE(origin, '') <> 'convenio'"; // recibo só de pagamento feito pelo paciente
 const WEB_ONLY = ['informar_whatsapp'];
 const toolsFor = (c, conv = null) => {
   const web = conv?.channel === 'web';
-  return TOOLS.filter((t) => (c.waitlistOn || !WL_TOOLS.includes(t.name)) && (c.canCharge && !web || !PAY_TOOLS.includes(t.name)) && (web || !WEB_ONLY.includes(t.name)));
+  return TOOLS.filter((t) => (c.waitlistOn || !WL_TOOLS.includes(t.name)) && (c.canCharge && !web || !PAY_TOOLS.includes(t.name)) && (c.canReceipt && !web || !RECEIPT_TOOLS.includes(t.name)) && (web || !WEB_ONLY.includes(t.name)));
 };
 
 // ---------- utilidades de agenda ----------
@@ -776,6 +790,25 @@ async function runTool0(name, input, ctx) {
       const r = await WA.sendCharge(x.id, null);
       if (r.ok) metric('pix');
       return r.ok ? { ok: true, observacao: 'Cobrança enviada em mensagens separadas (texto, Pix copia e cola e QR code). Não repita o código; só confirme em uma frase.' } : { ok: false, erro: r.error };
+    }
+    case 'meus_pagamentos': {
+      if (!c.canReceipt) return { ok: false, erro: 'Envio de recibo pelo atendente virtual está desativado. Transfira para humano.' };
+      if (!conv.patient_id) return { pagamentos: [], observacao: 'Este contato ainda não é paciente: não há pagamentos.' };
+      const rows = await q(`SELECT id, description, amount, paid_at FROM payments WHERE patient_id = ? AND ${RECEIPT_OK} ORDER BY paid_at DESC LIMIT 12`, [conv.patient_id]);
+      return { pagamentos: rows.map((x) => ({ pagamento_id: x.id, descricao: x.description, valor: `R$ ${Number(x.amount).toFixed(2).replace('.', ',')}`, pago_em: String(x.paid_at).slice(0, 10).split('-').reverse().join('/') })), observacao: rows.length ? '' : 'Nenhum pagamento registrado ainda. Se a pessoa já pagou, pode ser que a equipe ainda não tenha dado baixa: ofereça transferir para a equipe.' };
+    }
+    case 'enviar_recibo': {
+      if (!c.canReceipt) return { ok: false, erro: 'Envio de recibo pelo atendente virtual está desativado. Transfira para humano.' };
+      const x = conv.patient_id && await one(`SELECT x.*, p.name, p.cpf_enc FROM payments x JOIN patients p ON p.id = x.patient_id WHERE x.id = ? AND x.patient_id = ? AND ${RECEIPT_OK.replace(/\b(paid_at|amount|origin)\b/g, 'x.$1')}`, [Number(input.pagamento_id), conv.patient_id]);
+      if (!x) return { ok: false, erro: 'Pagamento não encontrado para este contato (ou ainda não registrado como pago).' };
+      if (ctx.dryRun) return { ok: true, simulacao: true, observacao: 'Recibo enviado (simulação).' };
+      const SF = await import('./signfile.js');
+      const last = await SF.latest('recibo', x.id);
+      const pdf = (last && await SF.pdfOf(last.id)) || await (await import('../routes/finance.js')).receiptPdf(x);
+      const r = await WA.send({ phone: conv.phone, text: `Recibo · ${String(x.description || '').slice(0, 80)}`, kind: 'agente', patient_id: x.patient_id,
+        media: { type: 'document', mimetype: 'application/pdf', base64: Buffer.from(pdf).toString('base64'), fileName: `recibo-${x.id}${last ? '-assinado' : ''}.pdf` } }, await WA.config());
+      if (r.ok) await q('INSERT INTO audit_log (user_id, action, target) VALUES (NULL, ?, ?)', ['agente-recibo', `payment:${x.id}`]);
+      return r.ok ? { ok: true, assinado: !!last, observacao: 'O PDF do recibo já foi enviado nesta conversa. Só confirme em uma frase; não envie link.' } : { ok: false, erro: r.error || 'falha no envio' };
     }
     case 'transferir_para_humano': {
       if (ctx.dryRun) { ctx.handoff = input; return { ok: true, simulacao: true, observacao: 'Conversa encaminhada (simulação).' }; }
