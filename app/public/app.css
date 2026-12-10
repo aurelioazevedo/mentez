@@ -4262,3 +4262,7 @@ img.mz2-avxl{display:block}
 .file-acts { display: grid; gap: 8px; }
 .file-acts .btn { justify-content: center; text-align: center; }
 .onb-clinic { padding: 14px 18px; margin-bottom: 14px; } .onb-clinic .fld { max-width: 460px; margin: 0; }
+/* Lembretes: campos de SMTP só quando a clínica envia pelo próprio servidor */
+.ntf-form:has(input[name=emailVia][value=mentez]:checked) [data-via=smtp]{display:none}
+.ntf-relay .inline-form{flex-wrap:wrap}
+.ntf-code{max-width:9em;letter-spacing:.2em;font-variant-numeric:tabular-nums;text-align:center}

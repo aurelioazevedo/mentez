@@ -979,7 +979,9 @@ handle.get('/comunicacao', need, async (req, res) => {
       <label class="fld"><span>Nome do remetente</span><input name="c_name" value="${m.senders.campanhas.name}" maxlength="80"></label>
       <label class="fld"><span>E-mail do remetente</span><input type="email" name="c_email" value="${m.senders.campanhas.email}" maxlength="190" placeholder="ola@mentez.com.br"></label>
       <label class="fld span2"><span>Responder para (opcional)</span><input type="email" name="c_replyTo" value="${m.senders.campanhas.replyTo}" maxlength="190"></label>
-      <p class="span2 muted small">Sem e-mail próprio, as campanhas saem pelo remetente do sistema. Os dois endereços precisam ser do domínio autenticado no provedor (na Brevo: Remetentes, domínios e IPs dedicados → Domínios → mentez.com.br).</p>
+      <h3 class="span2" style="margin:10px 0 0">E-mails das clínicas aos pacientes</h3>
+      <label class="fld span2"><span>E-mail do remetente <small class="muted">(o nome é o da clínica; as respostas vão para o e-mail confirmado pela clínica)</small></span><input type="email" name="cl_email" value="${m.senders.clinicas.email}" maxlength="190" placeholder="avisos@mentez.com.br"></label>
+      <p class="span2 muted small">Sem e-mail próprio, as campanhas e os e-mails das clínicas saem pelo remetente do sistema. Os dois endereços precisam ser do domínio autenticado no provedor (na Brevo: Remetentes, domínios e IPs dedicados → Domínios → mentez.com.br).</p>
       <div class="span2 actions"><button class="btn">Salvar</button></div></form>
     ${PlatComm.mailReady(m) ? html`<form method="post" action="/comunicacao/email/teste" class="card actions"><input type="email" name="to" placeholder="E-mail para o teste" required maxlength="190">
       <select name="kind">${Object.entries(PlatComm.KINDS).map(([k, l]) => html`<option value="${k}">Remetente: ${l.split(' (')[0]}</option>`)}</select><button class="btn ghost">Enviar e-mail de teste</button></form>` : ''}`));

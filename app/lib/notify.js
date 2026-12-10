@@ -1,5 +1,6 @@
 // Lembretes de sessão por e-mail e SMS (além do WhatsApp).
-// E-mail: SMTP (por padrão o e-mail da clínica na Hostinger). SMS: Zenvia ou Twilio.
+// E-mail: pela Mentez (a clínica só confirma o próprio e-mail com um código) ou SMTP próprio. SMS: Zenvia ou Twilio.
+// Este é o e-mail de todos os avisos ao paciente (lembretes, termos, formulários, nota fiscal, aniversário…).
 // Cada lembrete leva um link seguro para o paciente confirmar a presença ou pedir para remarcar.
 import * as Brand from './brand.js';
 import * as Tenancy from './tenancy.js';
@@ -10,9 +11,11 @@ import { encrypt, decrypt } from './crypto.js';
 import { nowLocal } from './time.js';
 import * as WA from './whatsapp.js';
 import * as Live from './live.js';
+import * as PlatComm from './platcomm.js';
 
 export const PROVIDERS = { zenvia: 'Zenvia', twilio: 'Twilio' };
 export const MODES = { sempre: 'Sempre, junto com o WhatsApp', reserva: 'Só quando o WhatsApp não alcança o paciente (sem WhatsApp, sem autorização ou falha no envio)' };
+export const VIAS = { mentez: 'Pela Mentez (sem configurar servidor)', smtp: 'Pelo meu servidor de e-mail (SMTP)' };
 export const SECURE = { ssl: 'SSL (porta 465)', starttls: 'STARTTLS (porta 587)', none: 'Sem criptografia (não recomendado)' };
 export const DEFAULT_TEMPLATES = {
   emailSubject: 'Lembrete: sua sessão {quando} às {hora}',
@@ -36,15 +39,18 @@ export async function config() {
   out.smtpPass = dec(c.smtp_pass_enc); out.zenviaToken = dec(c.zenvia_token_enc); out.twilioToken = dec(c.twilio_token_enc);
   delete out.smtp_pass_enc; delete out.zenvia_token_enc; delete out.twilio_token_enc;
   if (!PROVIDERS[out.smsProvider]) out.smsProvider = 'zenvia';
+  // quem já tinha SMTP com senha continua nele; os demais usam a Mentez (só onde há a plataforma)
+  out.emailVia = Tenancy.multi() ? (VIAS[c.emailVia] ? c.emailVia : c.smtp_pass_enc ? 'smtp' : 'mentez') : 'smtp';
+  out.relayEmail = c.relayEmail || ''; out.relayVerifiedAt = c.relayVerifiedAt || '';
   return out;
 }
-export const emailReady = (c) => !!(c.emailOn && c.smtpHost && c.smtpPort && c.fromEmail);
+export const emailReady = (c) => !!(c.emailOn && (c.emailVia === 'mentez' ? c.relayEmail : c.smtpHost && c.smtpPort && c.fromEmail));
 export const smsReady = (c) => !!(c.smsOn && (c.smsProvider === 'twilio' ? c.twilioSid && c.twilioToken && c.twilioFrom : c.zenviaToken && c.zenviaFrom));
 
 const clampH = (v, d, max) => Math.min(max, Math.max(1, Math.round(Number(v) || d)));
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function checkInput(b) {
-  if (b.emailOn) {
+  if (b.emailOn && b.emailVia !== 'mentez') {
     if (!String(b.smtpHost || '').trim()) return 'Informe o servidor SMTP do e-mail.';
     if (!EMAIL_RE.test(String(b.fromEmail || '').trim())) return 'Informe o e-mail remetente (ex.: contato@suaclinica.com.br).';
   }
@@ -55,6 +61,7 @@ export async function saveConfig(b, cur) {
   const keep = (v, old) => { const s = String(v || '').trim(); return s ? encrypt(s) : old ? encrypt(old) : null; };
   const t = (k, max) => String(b[k] ?? '').replace(/\r/g, '').trim().slice(0, max) || DEFAULT_TEMPLATES[k];
   await setSetting('notify_cfg', JSON.stringify({
+    emailVia: VIAS[b.emailVia] ? b.emailVia : cur.emailVia, relayEmail: cur.relayEmail, relayVerifiedAt: cur.relayVerifiedAt,
     emailOn: !!b.emailOn, smtpHost: String(b.smtpHost || '').trim().slice(0, 120), smtpPort: Math.min(65535, Math.max(1, Number(b.smtpPort) || 465)),
     smtpSecure: SECURE[b.smtpSecure] ? b.smtpSecure : 'ssl', smtpUser: String(b.smtpUser || '').trim().slice(0, 190), smtp_pass_enc: keep(b.smtpPass, cur.smtpPass),
     fromEmail: String(b.fromEmail || '').trim().slice(0, 190), fromName: String(b.fromName || '').trim().slice(0, 80), replyTo: String(b.replyTo || '').trim().slice(0, 190),
@@ -88,6 +95,7 @@ export function smsNumber(phone) {
   const d = WA.normalizePhone(phone);
   return d && d.length === 13 && d[4] === '9' ? d : null; // celular brasileiro: 55 + DDD + 9 dígitos
 }
+export const clinicNameOf = (c) => clinicName(c);
 async function clinicName(c) {
   if (c.fromName) return c.fromName;
   return (await Brand.load()).name;
@@ -121,6 +129,11 @@ function ics(a, clinic) {
 }
 
 export async function sendEmail(c, { to, subject, text, html, attachments }) {
+  if (c.emailVia === 'mentez') {
+    if (!c.relayEmail) throw new Error('Confirme o e-mail da clínica em Configurações → Lembretes por e-mail e SMS.');
+    const info = await PlatComm.relaySend({ tenantId: Tenancy.current()?.id, fromName: await clinicName(c), replyTo: c.replyTo || c.relayEmail, to, subject, text, html, attachments });
+    return { id: info.messageId || null };
+  }
   const info = await transport(c).sendMail({ from: { name: await clinicName(c), address: c.fromEmail }, to, replyTo: c.replyTo || undefined, subject, text, html, attachments });
   return { id: info.messageId || null };
 }
@@ -202,7 +215,7 @@ export async function reminderSms(apptId, { c = null } = {}) {
 
 export async function testEmail(to) {
   const c = await config();
-  if (!c.smtpHost || !c.fromEmail) return { ok: false, error: 'Preencha e salve o servidor e o remetente antes de testar.' };
+  if (c.emailVia === 'mentez' ? !c.relayEmail : !c.smtpHost || !c.fromEmail) return { ok: false, error: c.emailVia === 'mentez' ? 'Confirme o e-mail da clínica com o código antes de testar.' : 'Preencha e salve o servidor e o remetente antes de testar.' };
   if (!EMAIL_RE.test(String(to || ''))) return { ok: false, error: 'Informe um e-mail válido para o teste.' };
   const clinic = await clinicName(c);
   try {
@@ -280,4 +293,38 @@ export async function stats() {
 export async function recent(n = 12) {
   const rows = await q(`SELECT l.*, p.name, p.social_name FROM notify_log l LEFT JOIN patients p ON p.id = l.patient_id ORDER BY l.id DESC LIMIT ?`, [n]);
   return rows.map((r) => ({ ...r, dest: (() => { try { return r.dest_enc ? decrypt(r.dest_enc) : ''; } catch { return ''; } })() }));
+}
+
+// ---------- confirmação do e-mail da clínica (envio pela Mentez) ----------
+const codeHash = (code) => crypto.createHmac('sha256', Tenancy.env('SESSION_SECRET') || 'dev').update(`relay:${code}`).digest('hex');
+export async function startVerify(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 190) return { ok: false, error: 'Informe um e-mail válido.' };
+  let v = {}; try { v = JSON.parse((await getSetting('notify_verify')) || '{}'); } catch { /* novo */ }
+  if (v.sentAt && Date.now() - v.sentAt < 60e3) return { ok: false, error: 'Aguarde um minuto para pedir outro código.' };
+  if (v.day === nowLocal().slice(0, 10) && v.count >= 8) return { ok: false, error: 'Muitos códigos pedidos hoje. Tente amanhã.' };
+  const code = String(crypto.randomInt(100000, 1000000));
+  const clinic = (await Brand.load()).name;
+  try {
+    await PlatComm.mailSend(email, `${code} é o seu código de confirmação`, `Use o código abaixo para confirmar este e-mail como o e-mail de ${clinic} na Mentez:\n\n${code}\n\nO código vale por 15 minutos. Com ele confirmado, os e-mails aos pacientes (lembretes, termos, formulários) saem pela Mentez com o nome da clínica, e as respostas dos pacientes chegam neste e-mail.\n\nSe você não pediu, ignore esta mensagem.`);
+  } catch (e) { return { ok: false, error: `não foi possível enviar o código (${e.message})` }; }
+  const day = nowLocal().slice(0, 10);
+  await setSetting('notify_verify', JSON.stringify({ email, hash: codeHash(code), exp: Date.now() + 15 * 60e3, tries: 0, sentAt: Date.now(), day, count: v.day === day ? (v.count || 0) + 1 : 1 }));
+  return { ok: true, email };
+}
+export async function pendingVerify() {
+  let v = {}; try { v = JSON.parse((await getSetting('notify_verify')) || '{}'); } catch { /* nada */ }
+  return v.email && v.hash && v.exp > Date.now() ? { email: v.email } : null;
+}
+export async function confirmVerify(code) {
+  let v = {}; try { v = JSON.parse((await getSetting('notify_verify')) || '{}'); } catch { /* nada */ }
+  if (!v.hash || !(v.exp > Date.now())) return { ok: false, error: 'O código venceu. Peça um novo.' };
+  if (v.tries >= 5) return { ok: false, error: 'Muitas tentativas. Peça um novo código.' };
+  const ok = crypto.timingSafeEqual(Buffer.from(codeHash(String(code || '').replace(/\D/g, ''))), Buffer.from(v.hash));
+  if (!ok) { v.tries = (v.tries || 0) + 1; await setSetting('notify_verify', JSON.stringify(v)); return { ok: false, error: `Código incorreto${v.tries < 5 ? ` (restam ${5 - v.tries} tentativa(s))` : ''}.` }; }
+  let c = {}; try { c = JSON.parse((await getSetting('notify_cfg')) || '{}'); } catch { /* padrão */ }
+  Object.assign(c, { emailVia: 'mentez', relayEmail: v.email, relayVerifiedAt: nowLocal(), emailOn: true });
+  await setSetting('notify_cfg', JSON.stringify(c));
+  await setSetting('notify_verify', JSON.stringify({ day: v.day, count: v.count }));
+  return { ok: true, email: v.email };
 }

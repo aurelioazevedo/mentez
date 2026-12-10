@@ -8,6 +8,8 @@ import * as WA from '../lib/whatsapp.js';
 import * as Fin from '../lib/fin.js';
 import { notify as push } from '../lib/push.js';
 import * as Live from '../lib/live.js';
+import * as Tenancy from '../lib/tenancy.js';
+import * as PlatComm from '../lib/platcomm.js';
 
 // ---------- Configurações → Lembretes por e-mail e SMS ----------
 export const settings = router();
@@ -18,21 +20,36 @@ settings.get('/', async (req, res) => {
   const chk = (v) => (v ? raw('checked') : '');
   const sel = (a, b) => (String(a) === String(b) ? raw('selected') : '');
   const t = c.templates;
+  const multi = Tenancy.multi(); const pend = multi ? await N.pendingVerify() : null;
+  const relayFrom = multi ? PlatComm.senderOf(await PlatComm.mailConfig(), 'clinicas').email : '';
+  const relayCard = multi ? html`<section class="card stack ntf-relay" id="email-clinica"><h2>E-mail da clínica para os pacientes</h2>
+      <p class="muted small">Sem configurar servidor: confirme o e-mail da clínica com um código e os e-mails aos pacientes (lembretes, termos, formulários, nota fiscal, aniversário) saem pela Mentez, com o nome <b>${await N.clinicNameOf(c)}</b> no remetente${relayFrom ? html` (endereço ${relayFrom})` : ''}. Quando o paciente responde, a resposta chega no e-mail confirmado.</p>
+      ${c.relayEmail ? html`<div class="flash ok">✓ E-mail confirmado: <b>${c.relayEmail}</b>${c.relayVerifiedAt ? ` em ${brDateTime(c.relayVerifiedAt)}` : ''}${c.emailVia !== 'mentez' ? ' · hoje a clínica envia pelo próprio servidor (SMTP), escolha abaixo' : ''}.</div>` : ''}
+      ${pend ? html`<form method="post" action="/configuracoes/lembretes/email-confirmar" class="inline-form"><span>Enviamos um código de 6 dígitos para <b>${pend.email}</b>.</span>
+          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="000000" required aria-label="Código de confirmação" class="ntf-code"><button class="btn">Confirmar</button></form>
+        <p class="muted small">Não chegou? Confira o spam ou peça de novo abaixo (1 minuto entre os pedidos).</p>` : ''}
+      <form method="post" action="/configuracoes/lembretes/email-codigo" class="inline-form"><input name="email" type="email" required maxlength="190" value="${pend?.email || (c.relayEmail ? '' : Brand.get().email || '')}" placeholder="contato@suaclinica.com.br" aria-label="E-mail da clínica">
+        <button class="btn ${pend || c.relayEmail ? 'ghost' : ''}">${pend ? 'Reenviar código' : c.relayEmail ? 'Trocar o e-mail' : 'Enviar código'}</button></form>
+    </section>` : '';
   send(res, page(req, { title: 'Lembretes por e-mail e SMS', active: 'config', body: html`<header class="ph"><div><p class="eyebrow">Configurações</p><h1>Lembretes por e-mail e SMS</h1>
       <p class="muted">Além do WhatsApp, o paciente recebe o lembrete da sessão por e-mail e/ou SMS, com um link para confirmar a presença ou pedir para remarcar. A confirmação aparece na agenda como no WhatsApp.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/configuracoes">Voltar</a></div></header>
-    <form method="post" class="card stack">
+    ${relayCard}
+    <form method="post" class="card stack ntf-form">
       <h2>Quando enviar</h2>
       <fieldset class="rt-units"><legend>Envio</legend>${Object.entries(N.MODES).map(([k, l]) => html`<label class="maint-g"><input type="radio" name="mode" value="${k}" ${chk(c.mode === k)}><span><b>${k === 'sempre' ? 'Sempre' : 'Só como reserva'}</b><small>${l}</small></span></label>`)}</fieldset>
       <p class="muted small">Os envios automáticos acontecem entre 7h e 21h. Cada paciente pode recusar e-mail ou SMS na ficha (Editar → lembretes).</p>
 
       <h2>E-mail</h2>
-      <label class="fld check"><input type="checkbox" name="emailOn" value="1" ${chk(c.emailOn)}><span><b>Enviar lembretes por e-mail</b></span></label>
+      <label class="fld check"><input type="checkbox" name="emailOn" value="1" ${chk(c.emailOn)}><span><b>Enviar e-mails aos pacientes</b> <small class="muted">(lembretes das sessões e também termos, formulários, nota fiscal e aniversário)</small></span></label>
       <div class="form-grid">
         <label class="fld"><span>Antecedência</span><select name="emailHours">${[12, 24, 36, 48, 72].map((h) => html`<option value="${h}" ${sel(c.emailHours, h)}>${h} horas antes</option>`)}</select></label>
+        <label class="fld"><span>Nome do remetente <small class="muted">(vazio = nome da clínica)</small></span><input name="fromName" value="${c.fromName}" maxlength="80" placeholder="${Brand.get().name}"></label>
+        <label class="fld"><span>Responder para <small class="muted">(opcional; vazio = e-mail confirmado ou remetente)</small></span><input name="replyTo" type="email" value="${c.replyTo}" maxlength="190"></label>
+      </div>
+      ${multi ? html`<fieldset class="rt-units"><legend>Como enviar os e-mails</legend>${Object.entries(N.VIAS).map(([k, l]) => html`<label class="maint-g"><input type="radio" name="emailVia" value="${k}" ${chk(c.emailVia === k)}><span><b>${l}</b><small>${k === 'mentez' ? (c.relayEmail ? `respostas para ${c.relayEmail}` : 'confirme o e-mail da clínica no quadro acima') : 'e-mail do domínio da clínica, com servidor, usuário e senha'}</small></span></label>`)}</fieldset>` : html`<input type="hidden" name="emailVia" value="smtp">`}
+      <div class="form-grid" data-via="smtp">
         <label class="fld"><span>E-mail remetente</span><input name="fromEmail" type="email" value="${c.fromEmail}" maxlength="190" placeholder="${Brand.get().email || 'contato@suaclinica.com.br'}"></label>
-        <label class="fld"><span>Nome do remetente</span><input name="fromName" value="${c.fromName}" maxlength="80" placeholder="${Brand.get().name}"></label>
-        <label class="fld"><span>Responder para <small class="muted">(opcional)</small></span><input name="replyTo" type="email" value="${c.replyTo}" maxlength="190"></label>
         <label class="fld"><span>Servidor SMTP</span><input name="smtpHost" value="${c.smtpHost}" maxlength="120" placeholder="smtp.hostinger.com"></label>
         <label class="fld"><span>Porta</span><input name="smtpPort" inputmode="numeric" value="${c.smtpPort}" maxlength="5"></label>
         <label class="fld"><span>Segurança</span><select name="smtpSecure">${Object.entries(N.SECURE).map(([k, l]) => html`<option value="${k}" ${sel(c.smtpSecure, k)}>${l}</option>`)}</select></label>
@@ -84,6 +101,16 @@ settings.post('/', async (req, res) => {
   await audit(req, 'lembretes-email-sms-config');
   const c = await N.config();
   res.flash(`Lembretes salvos: e-mail ${N.emailReady(c) ? 'ligado' : 'desligado'} · SMS ${N.smsReady(c) ? 'ligado' : c.smsOn ? 'faltam as credenciais' : 'desligado'}.`).redirect('/configuracoes/lembretes');
+});
+settings.post('/email-codigo', async (req, res) => {
+  const r = await N.startVerify(str(req.body.email, 190));
+  if (r.ok) await audit(req, 'email-clinica-codigo', r.email);
+  res.flash(r.ok ? `Código enviado para ${r.email}. Digite os 6 dígitos para confirmar.` : r.error, r.ok ? 'ok' : 'err').redirect('/configuracoes/lembretes#email-clinica');
+});
+settings.post('/email-confirmar', async (req, res) => {
+  const r = await N.confirmVerify(str(req.body.code, 12));
+  if (r.ok) await audit(req, 'email-clinica-confirmado', r.email);
+  res.flash(r.ok ? `E-mail confirmado: ${r.email}. Os e-mails aos pacientes já saem pela Mentez.` : r.error, r.ok ? 'ok' : 'err').redirect('/configuracoes/lembretes#email-clinica');
 });
 settings.post('/testar-email', async (req, res) => {
   const r = await N.testEmail(str(req.body.to, 190));

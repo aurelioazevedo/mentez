@@ -4,7 +4,7 @@ resumo: Onde configurar o servidor de envio da Mentez (Brevo, Hostinger ou outro
 icone: settings
 ordem: 37
 publico: equipe
-atualizado: 2026-12-09
+atualizado: 2026-12-10
 palavras: painel, e-mail, smtp, brevo, hostinger, remetente, ola@mentez.com.br, suporte@mentez.com.br, recuperação de senha, campanhas, responder para, reply-to, spf, dkim, dmarc, spam, e-mail de teste, logo
 ---
 
@@ -36,6 +36,7 @@ Os dois remetentes usam o mesmo servidor SMTP.
 - **Campanhas**: campanha de boas-vindas, convite do Indique e ganhe e e-mails de divulgação do Bem-Estar Mental. Sugestão: `ola@mentez.com.br`.
 - **Responder para** (opcional): use quando a resposta deve cair em outra caixa, por exemplo um remetente que ninguém lê.
 - Se as campanhas não tiverem e-mail próprio, elas saem pelo remetente do sistema.
+- **E-mails das clínicas aos pacientes**: quando a clínica confirma o próprio e-mail com o código (Configurações → Lembretes), os avisos aos pacientes saem pela Mentez com o nome da clínica e este endereço como remetente; as respostas vão para o e-mail confirmado pela clínica. Sugestão: `avisos@mentez.com.br` (qualquer endereço do domínio autenticado na Brevo). Sem endereço próprio, usa o do sistema. Limite de 400 e-mails por clínica por dia.
 - Os dois endereços precisam ser do domínio autenticado no provedor. Se não forem, os e-mails caem no spam ou são recusados.
 
 ## Visual dos e-mails
