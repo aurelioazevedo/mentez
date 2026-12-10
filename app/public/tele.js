@@ -143,20 +143,38 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     if (!nt) { setStatus('Não foi possível trocar de câmera', 'warn'); return; }
     nt.enabled = on; stream.removeTrack(cur); stream.addTrack(nt);
     if (!screen) { const s = videoSender(); if (s) await s.replaceTrack(nt).catch(() => {}); local.srcObject = null; local.srcObject = stream; local.play?.().catch(() => {}); }
-    paintFacing();
+    paintFacing(); applySaver();
   }
+  // ---------- economizar dados: vídeo em 360p, até 20 quadros e ~450 kbps. Vale para o que eu envio e, avisando a outra pessoa,
+  // para o que eu recebo (ela passa a enviar no mesmo limite). A escolha fica guardada neste aparelho.
+  const SAVER_KEY = `tele-saver-${cfg.role}`;
+  let saverMe = (() => { try { const v = localStorage.getItem(SAVER_KEY); if (v === '1' || v === '0') return v === '1'; } catch { /* sem armazenamento */ } return cfg.saver === 'all' || (cfg.saver === 'mobile' && matchMedia('(pointer: coarse)').matches); })();
+  let saverPeer = false;
+  async function applySaver() {
+    const on = saverMe || saverPeer;
+    const b = $('[data-saver]'); if (b) { b.classList.toggle('on', saverMe); b.setAttribute('aria-pressed', saverMe ? 'true' : 'false'); b.title = saverMe ? 'Economia de dados ligada: vídeo em qualidade menor. Toque para voltar ao HD.' : saverPeer ? 'A outra pessoa ligou a economia de dados: o vídeo dela vem em qualidade menor.' : 'Economizar dados: vídeo em qualidade menor (bom para 4G)'; }
+    const s = videoSender(); if (!s || !s.track) return;
+    try {
+      const p = s.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+      const e = p.encodings[0]; const h = s.track.getSettings?.().height || 720;
+      if (on) { e.maxBitrate = screen ? 600000 : 450000; e.maxFramerate = screen ? 10 : 20; e.scaleResolutionDownBy = screen ? 1 : Math.max(1, h / 360); }
+      else { delete e.maxBitrate; delete e.maxFramerate; e.scaleResolutionDownBy = 1; }
+      await s.setParameters(p);
+    } catch { /* navegador sem esse controle: segue em HD */ }
+  }
+  applySaver();
   // ---------- compartilhar a tela (profissional e paciente, onde o navegador permite) ----------
   const tellPeer = (msg) => { if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(msg)); return; } catch { /* usa o servidor */ } } if (joined) post(msg); };
   async function shareOff(b) {
     if (!screen) return; const sc = screen; screen = null; sc.getTracks().forEach((t) => t.stop());
     const s = videoSender(); if (s) await s.replaceTrack(stream.getVideoTracks()[0] || null).catch(() => {});
-    b?.classList.remove('on'); delete root.dataset.sharing; local.srcObject = stream; tellPeer({ type: 'screen', on: false });
+    b?.classList.remove('on'); delete root.dataset.sharing; local.srcObject = stream; tellPeer({ type: 'screen', on: false }); applySaver();
   }
   async function shareOn(b) {
     const s = videoSender(); if (!s) { setStatus('Ligue a câmera para poder compartilhar a tela', 'warn'); return; }
     try { screen = await navigator.mediaDevices.getDisplayMedia({ video: true }); } catch { return; }
     const t = screen.getVideoTracks()[0]; await s.replaceTrack(t); b.classList.add('on'); root.dataset.sharing = '1'; local.srcObject = screen;
-    tellPeer({ type: 'screen', on: true });
+    tellPeer({ type: 'screen', on: true }); applySaver();
     t.onended = () => shareOff(b);
   }
   // ---------- vídeo da outra pessoa: preencher a tela ou ver inteiro (celular) ----------
@@ -190,7 +208,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     pc.ontrack = (e) => { if (remote.srcObject !== e.streams[0]) { remote.srcObject = e.streams[0]; remote.play?.().catch(() => {}); } const fb = $('[data-fit]'); if (fb) fb.hidden = false; if (typeof aiRemoteConnect === 'function') aiRemoteConnect(); };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
-      if (st === 'connected') { fails = 0; wait.hidden = true; setStatus('Em sessão', 'ok'); startStats(); clock?.start(); }
+      if (st === 'connected') { fails = 0; wait.hidden = true; setStatus('Em sessão', 'ok'); startStats(); clock?.start(); applySaver(); if (saverMe) tellPeer({ type: 'saver', on: true }); }
       else if (st === 'connecting') setStatus('Conectando…');
       else if (st === 'disconnected') setStatus('Conexão instável… tentando reconectar', 'warn');
       else if (st === 'failed') {
@@ -222,11 +240,12 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     }
     if (m.type === 'waiting') { if (cfg.role === 'pro') { showAdmit(m.name); setStatus('Paciente aguardando autorização', 'warn'); } return; }
     if (m.type === 'peer-joined') { onPeer(); return; }
-    if (m.type === 'peer-left') { hideAdmit(); delete root.dataset.rshare; if (!ended) { setStatus(cfg.role === 'pac' ? 'A psicóloga saiu da sala' : 'O paciente saiu da sala', 'warn'); showWait(cfg.role === 'pac' ? 'A psicóloga saiu da sala. Aguarde aqui — se ela voltar, a chamada recomeça.' : 'O paciente saiu da sala. Se ele voltar, a chamada recomeça sozinha.'); remote.srcObject = null; } return; }
+    if (m.type === 'peer-left') { hideAdmit(); delete root.dataset.rshare; saverPeer = false; if (!ended) { setStatus(cfg.role === 'pac' ? 'A psicóloga saiu da sala' : 'O paciente saiu da sala', 'warn'); showWait(cfg.role === 'pac' ? 'A psicóloga saiu da sala. Aguarde aqui — se ela voltar, a chamada recomeça.' : 'O paciente saiu da sala. Se ele voltar, a chamada recomeça sozinha.'); remote.srcObject = null; } return; }
     if (m.type === 'replaced') { ended = true; es?.close(); showWait('Esta sala foi aberta em outra aba ou aparelho.'); return; }
     if (m.type === 'bye') { finish(cfg.role === 'pac' ? 'A psicóloga encerrou a sessão. Obrigado!' : 'O paciente saiu da sessão.'); return; }
     if (m.type === 'chat') { gotChat(m.text, m.mid); return; }
     if (m.type === 'screen') { if (m.on) root.dataset.rshare = '1'; else delete root.dataset.rshare; return; }
+    if (m.type === 'saver') { saverPeer = !!m.on; applySaver(); return; }
     if (m.type === 'game') { gotGame(m.g); return; }
     if (m.type === 'state') { const bd = $('[data-recbadge]'); if (bd && cfg.role === 'pac') bd.hidden = m.state !== 'rec-on'; return; }
     if (m.type === 'offer') {
@@ -351,6 +370,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     else if (b.matches('[data-flip]')) flipCam(b);
     else if (b.matches('[data-fit]')) { root.dataset.vfit = root.dataset.vfit === 'fill' ? 'fit' : 'fill'; try { localStorage.setItem(FIT_KEY, root.dataset.vfit); } catch { /* ok */ } paintFit(); }
     else if (b.matches('[data-screen]')) { if (screen) shareOff(b); else shareOn(b); }
+    else if (b.matches('[data-saver]')) { saverMe = !saverMe; try { localStorage.setItem(SAVER_KEY, saverMe ? '1' : '0'); } catch { /* ok */ } applySaver(); tellPeer({ type: 'saver', on: saverMe }); setStatus(saverMe ? 'Economia de dados ligada' : 'Vídeo em HD', 'ok'); }
     else if (b.matches('[data-end]')) {
       if (cfg.role === 'pro' && !(await teleAsk('A chamada termina para você e para o paciente.', { title: 'Encerrar a sessão?', ok: 'Encerrar' }))) return;
       await post({ type: 'bye' });
@@ -378,8 +398,8 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   function gotChat(text, mid) { if (mid) { if (seen.has(mid)) return; seen.add(mid); } addMsg(String(text || '').slice(0, 1000), false); }
   function useChannel(ch) {
     dc = ch;
-    ch.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.type === 'chat') gotChat(m.text, m.mid); else if (m.type === 'game') gotGame(m.g); else if (m.type === 'screen') { if (m.on) root.dataset.rshare = '1'; else delete root.dataset.rshare; } } catch { /* ignora */ } };
-    ch.onopen = () => { document.dispatchEvent(new CustomEvent('mz-game-ready')); if (screen) tellPeer({ type: 'screen', on: true }); };
+    ch.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.type === 'chat') gotChat(m.text, m.mid); else if (m.type === 'game') gotGame(m.g); else if (m.type === 'screen') { if (m.on) root.dataset.rshare = '1'; else delete root.dataset.rshare; } else if (m.type === 'saver') { saverPeer = !!m.on; applySaver(); } } catch { /* ignora */ } };
+    ch.onopen = () => { document.dispatchEvent(new CustomEvent('mz-game-ready')); if (screen) tellPeer({ type: 'screen', on: true }); if (saverMe) tellPeer({ type: 'saver', on: true }); };
     if (ch.readyState === 'open') ch.onopen();
   }
   // Brinquedoteca: as jogadas vão pelo mesmo canal direto; sem ele, pelo servidor

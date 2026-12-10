@@ -38,6 +38,11 @@ settings.get('/', async (req, res) => {
           ${c.domains.map((d) => html`<option value="${d.domain}" ${sel(c.linkDomain, d.domain)}>${d.domain}${d.is_primary ? ' (principal)' : ''}</option>`)}
           ${mentez ? html`<option value="mentez" ${sel(c.linkDomain, 'mentez')}>${mentez} (endereço da Mentez)</option>` : ''}</select>
           <small class="muted">Sala própria: o paciente recebe <code>${pub}/tc/…</code>. ${c.domains.length ? '' : html`Para usar o domínio da clínica (ex.: <code>sala.suaclinica.com.br</code>), cadastre-o em <a class="link" href="/configuracoes/dominio">Domínio próprio</a>.`}</small></label>
+        <label class="fld"><span>Economizar dados na sala própria</span><select name="dataSaver">
+          <option value="off" ${sel(c.dataSaver, 'off')}>Desligado: vídeo em HD (cada um liga na sala, se quiser)</option>
+          <option value="mobile" ${sel(c.dataSaver, 'mobile')}>Ligado no celular (recomendado para pacientes no 4G)</option>
+          <option value="all" ${sel(c.dataSaver, 'all')}>Sempre ligado</option></select>
+          <small class="muted">45 min de vídeo gastam cerca de 0,5 a 1,7 GB por aparelho em HD, ou 250 a 350 MB com a economia ligada. Na sala, o botão <b>Economizar</b> liga ou desliga.</small></label>
         <label class="fld"><span>Sala própria abre</span><select name="openBefore">${[5, 10, 15, 30].map((m) => html`<option value="${m}" ${sel(c.openBefore, m)}>${m} minutos antes</option>`)}</select></label>
       </div>
       <fieldset class="card soft stack"><legend><b>Zoom</b></legend>
@@ -147,6 +152,7 @@ const IC = {
   full: SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   flip: SV('<path d="M4 9a8 8 0 0 1 14.3-3.5L20 7.5M20 3.5v4h-4M20 15a8 8 0 0 1-14.3 3.5L4 16.5M4 20.5v-4h4"/><circle cx="12" cy="12" r="2.6"/>'),
   fit: SV('<path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><rect x="7.5" y="8" width="9" height="8" rx="1.5"/>'),
+  saver: SV('<path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 17l3.5-5"/><circle cx="12" cy="17" r="1.4"/>'),
   layout: SV('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>'),
   ai: SV('<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/>'),
   play: SV('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.8" r=".6" fill="currentColor"/>'),
@@ -155,9 +161,9 @@ const IC = {
 
 // Emojis de emoções para o chat (com nome, para leitores de tela)
 const EMOJIS = [['😊', 'Feliz'], ['🙂', 'Tranquilo(a)'], ['😌', 'Aliviado(a)'], ['😄', 'Animado(a)'], ['😂', 'Rindo'], ['🥰', 'Carinho'], ['😢', 'Triste'], ['😭', 'Chorando'], ['😔', 'Desanimado(a)'], ['😟', 'Preocupado(a)'], ['😰', 'Ansioso(a)'], ['😨', 'Com medo'], ['😠', 'Bravo(a)'], ['😤', 'Frustrado(a)'], ['😳', 'Envergonhado(a)'], ['😴', 'Cansado(a)'], ['🤔', 'Pensativo(a)'], ['😮', 'Surpreso(a)'], ['❤️', 'Coração'], ['🤗', 'Abraço'], ['🙏', 'Obrigado(a)'], ['👍', 'Ok'], ['👋', 'Olá / tchau'], ['💪', 'Força']];
-function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null }) {
+function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null, saver = 'off' }) {
   const peer = role === 'pro' ? String(who || '').trim().split(/\s+/)[0] : role === 'pac' ? (pro || 'Psicóloga') : '';
-  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer };
+  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer, saver };
   return bare(title, html`<main class="tele tele-${role}" data-tele data-role="${role}">
     <script type="application/json" id="tele-cfg">${raw(JSON.stringify(cfg).replace(/</g, '\\u003c'))}</script>
     <header class="tele-top"><span class="tele-brand">${appLogo('tele-logo')}</span><div class="tele-who"><b>${who}</b><small>${role === 'pac' ? (pro ? `com ${pro}` : 'Teleconsulta') : when}</small></div><span class="tele-recbadge" data-recbadge hidden><i></i>${role === 'pro' ? 'Transcrevendo' : 'Sessão sendo transcrita'}</span>${role === 'pro' && timer ? html`<div class="tele-clock" data-clock aria-label="Relógio e tempo de sessão"><span class="tc-seg tc-nowwrap" title="Horário atual">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')}<span class="tc-now" data-clock-now>--:--</span></span>
@@ -191,6 +197,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <button type="button" data-screen hidden title="Compartilhar a tela">${IC.screen}<span>Tela</span></button>
       ${ai ? html`<button type="button" data-ai class="${ai.state === 'ok' ? '' : 'na'}" title="Transcrever com IA: o rascunho da evolução vai para o prontuário">${IC.ai}<span data-ai-label>Transcrever</span></button>` : ''}
       ${play && role === 'pro' ? html`<button type="button" data-play-toggle title="Jogos com a criança">${IC.play}<span>Jogos</span></button>` : ''}
+      ${role === 'test' ? '' : html`<button type="button" data-saver aria-pressed="false" title="Economizar dados: vídeo em qualidade menor (bom para 4G)">${IC.saver}<span>Economizar</span></button>`}
       <button type="button" data-chat-toggle title="Mensagens">${IC.chat}<span>Mensagens</span></button>
       <button type="button" data-layout title="Layout dos vídeos">${IC.layout}<span data-layout-label>Destaque</span></button>
       <button type="button" data-full title="Tela cheia">${IC.full}<span>Tela cheia</span></button>
@@ -244,7 +251,7 @@ staff.get('/:id', async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const ai = await aiFor(req, a);
   const play = await Play.isOn() ? { catalog: Play.catalog(), logUrl: '/jogos/registro', patient: a.patient_id, appt: a.id, kid: firstName(a), proName: String(req.user.name || '').trim().split(/\s+/)[0] } : null;
-  send(res, roomPage(req, { ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
+  send(res, roomPage(req, { ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
 });
 staff.get('/:id/sinal', async (req, res, next) => {
   const a = await staffAppt(req); if (!a) return next();
@@ -282,7 +289,7 @@ patient.get('/:tok', async (req, res) => {
     end = { pro, next: n ? whenOf(n).replace(/ · \d+ min$/, '').replace(/^./, (x) => x.toUpperCase()) : null, portal: pc.enabled ? '/paciente' : null };
   }
   // paciente: sem horários da sessão nem cronômetro na tela (só o nome do profissional)
-  send(res, roomPage(req, { role: 'pac', title: 'Teleconsulta', who: `Olá, ${firstName(a)}!`, when: '', sigUrl: `/tc/${req.params.tok}/sinal`, ice: closed ? [] : await T.iceServers(c), relay: T.relayReady(c), backHref: null, closed, pro, end, play: !closed && await Play.isOn() ? { catalog: Play.catalog().map(({ id, emoji, title }) => ({ id, emoji, title })) } : null }));
+  send(res, roomPage(req, { role: 'pac', title: 'Teleconsulta', who: `Olá, ${firstName(a)}!`, when: '', sigUrl: `/tc/${req.params.tok}/sinal`, ice: closed ? [] : await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: null, closed, pro, end, play: !closed && await Play.isOn() ? { catalog: Play.catalog().map(({ id, emoji, title }) => ({ id, emoji, title })) } : null }));
 });
 async function patientOpen(req) {
   const a = await patientAppt(req);
