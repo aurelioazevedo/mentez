@@ -12,6 +12,7 @@ import { pdflibAddPlaceholder } from '@signpdf/placeholder-pdf-lib';
 import { PDFDocument } from 'pdf-lib';
 import { q, one, getSetting, setSetting } from './db.js';
 import { encrypt, decrypt } from './crypto.js';
+import { GOVBR_CHAIN, GOVBR_ROOT_FP } from './certs/govbr.js';
 
 const ICP_POLICY = '2.16.76.1.2.';            // políticas de certificado da ICP-Brasil
 const OID_CPF = '2.16.76.1.3.1';              // otherName do e-CPF: nascimento (8) + CPF (11) + …
@@ -109,15 +110,19 @@ export async function issuersFor(der) {
   }
   return out;
 }
-// Cadeia: do certificado do signatário até uma raiz ICP-Brasil, usando os certificados que vieram junto
-async function chainOk(leaf, pool) {
-  const trust = await trustedRoots();
+// Cadeia gov.br (assinatura eletrônica avançada, Lei 14.063/2020): raiz e intermediárias fixas, conferidas pela impressão digital
+const GOVBR = GOVBR_CHAIN.map((p) => new crypto.X509Certificate(p));
+const GOVBR_ROOTS = GOVBR.filter((x) => x.fingerprint256 === GOVBR_ROOT_FP);
+// Cadeia: do certificado do signatário até uma raiz confiável (ICP-Brasil, ou gov.br quando pedida), usando os certificados que vieram junto
+async function chainOk(leaf, pool, govbr = false) {
+  const trust = govbr ? GOVBR_ROOTS : await trustedRoots();
+  if (govbr) pool = [...pool, ...GOVBR];
   let cur = leaf; const seen = new Set();
   for (let i = 0; i < 8; i++) {
     const root = trust.find((r) => cur.checkIssued(r) && cur.verify(r.publicKey));
     if (root) return { ok: true, root: (root.subject.match(/CN=([^\n]+)/) || [])[1] || 'Raiz ICP-Brasil' };
     let up = pool.find((c) => !seen.has(c.fingerprint256) && c.fingerprint256 !== cur.fingerprint256 && cur.checkIssued(c) && cur.verify(c.publicKey));
-    if (!up) { const a2 = await aiaIssuer(cur); if (a2 && cur.checkIssued(a2) && cur.verify(a2.publicKey) && !seen.has(a2.fingerprint256)) up = a2; } // intermediária que não veio no arquivo
+    if (!up && !govbr) { const a2 = await aiaIssuer(cur); if (a2 && cur.checkIssued(a2) && cur.verify(a2.publicKey) && !seen.has(a2.fingerprint256)) up = a2; } // intermediária que não veio no arquivo
     if (!up) break;
     seen.add(up.fingerprint256); cur = up;
   }
@@ -225,12 +230,14 @@ export async function verifyPdf(buf) {
       const hash = crypto.createHash(cms.digest).update(content).digest();
       const intact = cms.md ? cms.md.equals(hash) : false;
       const sigOk = cms.attrsDer ? crypto.verify(cms.digest, cms.attrsDer, leaf.publicKey, cms.signature) : false;
-      const chain = await chainOk(leaf, xs);
+      const chain = info.icpPolicy ? await chainOk(leaf, xs) : { ok: false, rootsLoaded: true };
+      const gov = !info.icpPolicy ? await chainOk(leaf, xs, true) : { ok: false };
+      const level = info.icpPolicy && chain.ok ? 'icp' : gov.ok ? 'govbr' : null; // icp = qualificada (ICP-Brasil); govbr = avançada (gov.br)
       const when = cms.signingTime || new Date();
       const inTime = when >= info.validFrom && when <= info.validTo;
-      Object.assign(r, { intact, sigOk, chain: chain.ok, root: chain.root, rootsLoaded: chain.rootsLoaded !== false, icpPolicy: info.icpPolicy, inTime,
+      Object.assign(r, { intact, sigOk, chain: chain.ok || gov.ok, root: chain.root || gov.root, rootsLoaded: chain.rootsLoaded !== false, icpPolicy: info.icpPolicy, level, inTime,
         name: info.name, cpf: info.cpf, issuer: info.issuer, serial: info.serial, validTo: info.validTo, signingTime: cms.signingTime, coversEnd: e.br[2] + e.br[3] === buf.length });
-      r.ok = intact && sigOk && chain.ok && info.icpPolicy && inTime;
+      r.ok = intact && sigOk && !!level && inTime;
     } catch (err) { r.error = `Assinatura ilegível (${err.message})`; }
     sigs.push(r);
   }
@@ -241,10 +248,11 @@ export async function verifyPdf(buf) {
     else {
       if (!s.intact) problems.push('o documento foi alterado depois de assinado');
       if (!s.sigOk) problems.push('a assinatura não confere com o certificado');
-      if (!s.icpPolicy) problems.push(`o certificado de ${s.name || 'quem assinou'} não é da ICP-Brasil`);
+      if (!s.icpPolicy && !s.level) problems.push(`o certificado de ${s.name || 'quem assinou'} não é da ICP-Brasil nem da assinatura gov.br`);
       else if (!s.chain) problems.push(s.rootsLoaded ? 'a cadeia do certificado não chega à raiz da ICP-Brasil' : 'não foi possível baixar as raízes da ICP-Brasil para conferir a cadeia (tente de novo)');
       if (!s.inTime) problems.push('o certificado estava fora da validade na hora da assinatura');
     }
   }
-  return { ok: sigs.every((s) => s.ok) && !!last?.coversEnd, signatures: sigs, last, problems: [...new Set(problems)], modifiedAfter: !last?.coversEnd };
+  const level = sigs.every((s) => s.level === 'icp') ? 'icp' : sigs.every((s) => s.level) ? 'govbr' : null; // o nível mais baixo entre as assinaturas
+  return { ok: sigs.every((s) => s.ok) && !!last?.coversEnd, level, signatures: sigs, last, problems: [...new Set(problems)], modifiedAfter: !last?.coversEnd };
 }

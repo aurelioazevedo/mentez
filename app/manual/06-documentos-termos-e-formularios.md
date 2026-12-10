@@ -5,7 +5,7 @@ icone: file-check
 ordem: 6
 publico: equipe
 atualizado: 2026-12-10
-palavras: termo de consentimento, contrato terapêutico, lgpd, assinatura, aceite, declaração, atestado, relatório, laudo, parecer, cfp, certificado digital, birdid, vidaas, pré-anamnese, formulário, primeira consulta, anamnese
+palavras: gov.br, assinatura gov.br, assinatura avançada, assinador.iti.br, termo de consentimento, contrato terapêutico, lgpd, assinatura, aceite, declaração, atestado, relatório, laudo, parecer, cfp, certificado digital, birdid, vidaas, pré-anamnese, formulário, primeira consulta, anamnese
 ---
 # Termos, documentos e pré-anamnese
 
@@ -23,6 +23,7 @@ Declaração, atestado, relatório, laudo e parecer, conforme a Resolução CFP 
    - **Em nuvem (BirdID, VIDaaS, SafeID ou o do CFM):** escolha o seu em [Minha conta → Certificado digital](/conta#certificado), abra o documento e clique em **Assinar com…**. Você aprova no aplicativo do celular e volta ao documento já assinado. A Mentez já tem cadastro nas certificadoras: a clínica não precisa pedir credenciais (pode desligar alguma em [Configurações → Assinatura digital](/configuracoes/assinatura-digital)).
    - **A1 (arquivo):** envie o certificado em Minha conta e assine direto no documento.
    - **A3 (token ou cartão):** baixe o PDF, assine no programa da certificadora ou no assinador do ITI e envie o PDF assinado de volta no documento.
+   - **Assinatura gov.br (gratuita):** baixe o PDF, assine em assinador.iti.br com a sua conta gov.br (nível prata ou ouro) e envie o PDF assinado de volta no documento. O sistema confere a cadeia do gov.br e marca o documento como "assinado com a assinatura gov.br". Ela vale como **assinatura eletrônica avançada** (Lei 14.063/2020); a com certificado ICP-Brasil é a **qualificada**. Se quem vai receber exigir ICP-Brasil, use o certificado.
 4. Envie ao paciente ou baixe o PDF.
 
 ## Pré-anamnese (formulário de primeira consulta)

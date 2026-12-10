@@ -174,13 +174,14 @@ async function icpCard(req, d) {
   const cloudOk = cloud && Cloud.ready(cc, cloud);
   const cloudSession = cloudOk ? !!(await Cloud.sessionToken(req.user.id, cloud)) : false;
   if (d.icp_signed_at) {
-    return html`<section class="card psy-icp ok" id="icp"><h2>✓ Assinado com certificado digital ICP-Brasil</h2>
-      <p>${d.icp_name}${D.icpCpf(d) ? html` · CPF ${ICP.maskCpf(D.icpCpf(d))}` : ''} · ${d.icp_issuer || ''}<br><small class="muted">em ${brDateTime(d.icp_signed_at)} · ${d.icp_via === 'a1' ? 'certificado A1, pelo sistema' : d.icp_via === 'nuvem' ? `certificado em nuvem (${Cloud.PROVIDERS[d.icp_provider]?.label || 'nuvem'}), aprovado no celular` : 'assinado fora do sistema e conferido aqui'}</small></p>
+    const gov = d.icp_via === 'govbr';
+    return html`<section class="card psy-icp ok" id="icp"><h2>${gov ? '✓ Assinado com a assinatura gov.br' : '✓ Assinado com certificado digital ICP-Brasil'}</h2>
+      <p>${d.icp_name}${D.icpCpf(d) ? html` · CPF ${ICP.maskCpf(D.icpCpf(d))}` : ''} · ${d.icp_issuer || ''}<br><small class="muted">em ${brDateTime(d.icp_signed_at)} · ${d.icp_via === 'govbr' ? 'assinatura eletrônica avançada (gov.br), feita no assinador do ITI e conferida aqui' : d.icp_via === 'a1' ? 'certificado A1, pelo sistema' : d.icp_via === 'nuvem' ? `certificado em nuvem (${Cloud.PROVIDERS[d.icp_provider]?.label || 'nuvem'}), aprovado no celular` : 'assinado fora do sistema e conferido aqui'}</small></p>
       <div class="actions"><a class="btn" href="/documentos/${d.id}/pdf">Baixar o PDF assinado</a></div>
       <p class="muted small">O paciente recebe este PDF pelo link do documento. Qualquer pessoa pode conferir a assinatura em <b>validar.iti.gov.br</b>.</p></section>`;
   }
-  return html`<section class="card psy-icp" id="icp"><h2>Assinatura digital ICP-Brasil</h2>
-    <p class="muted small">Dá validade jurídica plena ao documento digital (MP 2.200-2/2001). ${mine ? '' : `Só ${d.signer_name || 'quem emitiu'} pode assinar, com o próprio certificado.`}</p>
+  return html`<section class="card psy-icp" id="icp"><h2>Assinatura digital</h2>
+    <p class="muted small">Com certificado ICP-Brasil, o documento digital tem validade jurídica plena (MP 2.200-2/2001); a assinatura gov.br também é aceita, como assinatura avançada. ${mine ? '' : `Só ${d.signer_name || 'quem emitiu'} pode assinar, com o próprio certificado.`}</p>
     ${mine && cloudOk ? (cloudSession
       ? html`<form method="post" action="/documentos/${d.id}/nuvem" class="inline-form psy-icp-a1">
         <span><b>Com o meu certificado em nuvem · ${Cloud.PROVIDERS[cloud].label}</b><small class="muted"> · sessão de assinatura já aprovada no celular</small></span>
@@ -193,10 +194,11 @@ async function icpCard(req, d) {
         ${cert.remembered ? '' : html`<input type="password" name="senha" placeholder="Senha do certificado" autocomplete="off" required aria-label="Senha do certificado">`}
         <button class="btn">Assinar com certificado digital</button></form>`
       : cloudOk ? '' : html`<p class="small">${cert?.expired ? 'O seu certificado A1 venceu. ' : ''}<a class="link" href="/conta#certificado">${cert?.expired ? 'Enviar o certificado novo' : Cloud.available(cc).length ? 'Escolher o meu certificado (em nuvem ou A1)' : 'Cadastrar o meu certificado A1'}</a> para assinar sem sair do sistema.</p>`}
-      <details class="psy-icp-ext"${cert && !cert.expired ? '' : raw(' open')}><summary><b>Com certificado em nuvem (VIDaaS, BirdID…) ou token A3</b></summary><ol class="small">
+      <details class="psy-icp-ext"${cert && !cert.expired ? '' : raw(' open')}><summary><b>Com token A3, outro certificado ou a assinatura gov.br</b></summary><ol class="small">
         <li><a class="link" href="/documentos/${d.id}/pdf?base=1">Baixe o PDF do documento</a>.</li>
-        <li>Assine no aplicativo da sua certificadora ou no assinador do ITI (<b>assinador.iti.br</b>), escolhendo o seu certificado ICP-Brasil.</li>
-        <li>Envie aqui o PDF assinado: o sistema confere a assinatura, a cadeia ICP-Brasil e se é o mesmo documento.</li></ol>
+        <li>Assine no aplicativo da sua certificadora (certificado ICP-Brasil) ou em <b>assinador.iti.br</b>, com o certificado ICP-Brasil ou com a sua conta <b>gov.br</b> (nível prata ou ouro).</li>
+        <li>Envie aqui o PDF assinado: o sistema confere a assinatura, a cadeia (ICP-Brasil ou gov.br) e se é o mesmo documento.</li></ol>
+        <p class="muted small">A assinatura gov.br é gratuita e vale como <b>assinatura eletrônica avançada</b> (Lei 14.063/2020); a com certificado ICP-Brasil é a <b>qualificada</b>, de validade jurídica plena. Se quem vai receber o documento exigir ICP-Brasil, use o certificado.</p>
         <label class="btn ghost file-btn"><input type="file" accept="application/pdf" data-upload="/documentos/${d.id}/assinado" hidden>Enviar o PDF assinado</label>
         <span class="muted small" data-upload-msg></span></details>` : ''}
     <div class="actions"><a class="btn ghost" href="/documentos/${d.id}/pdf?base=1">Baixar PDF (sem assinatura digital)</a></div></section>`;
@@ -214,7 +216,7 @@ r.get('/:id/pdf', async (req, res, next) => {
 async function cloudSign(req, d, provider, token) {
   const { pdf, info } = await Cloud.signPdf({ provider, token, pdf: await D.basePdf(d, baseOf(req)), reason: `${D.KINDS[d.kind]?.label || 'Documento'} · código ${d.verify_code}`, location: Brand.get().place || 'Brasil' });
   const v = await ICP.verifyPdf(pdf);
-  if (!v.ok) throw new Error(`a conferência falhou: ${v.problems.join('; ')}`);
+  if (!v.ok || v.level !== 'icp') throw new Error(`a conferência falhou: ${v.problems.join('; ') || 'o certificado não é da ICP-Brasil'}`);
   const want = await expectedCpf(req.user.id);
   if (want && info.cpf && info.cpf !== want) throw new Error(`o certificado aprovado é de outra pessoa (${info.name}).`);
   await D.saveSigned(d.id, pdf, { name: info.name, cpf: info.cpf, issuer: info.issuer, provider }, 'nuvem');
@@ -250,7 +252,7 @@ r.post('/:id/assinar', async (req, res, next) => {
   try {
     const { pdf, info } = await ICP.signWithA1(req.user.id, await D.basePdf(d, baseOf(req)), { pass: String(req.body.senha || ''), reason: `${D.KINDS[d.kind]?.label || 'Documento'} · código ${d.verify_code}`, location: Brand.get().place || 'Brasil' });
     const v = await ICP.verifyPdf(pdf);
-    if (!v.ok) throw new Error(`a conferência falhou: ${v.problems.join('; ')}`);
+    if (!v.ok || v.level !== 'icp') throw new Error(`a conferência falhou: ${v.problems.join('; ') || 'o certificado não é da ICP-Brasil'}`);
     await D.saveSigned(d.id, pdf, { name: info.name, cpf: info.cpf, issuer: info.issuer }, 'a1');
     await audit(req, 'documento-assinar-icp', `doc:${d.id} a1`);
     res.flash('Documento assinado com o seu certificado digital ICP-Brasil.');
@@ -275,9 +277,10 @@ r.post('/:id/assinado', express.raw({ type: () => true, limit: '8mb' }), async (
   if (!v.ok) return fail(`${v.problems.join('; ') || (v.modifiedAfter ? 'o arquivo foi alterado depois da assinatura' : 'assinatura inválida')}.`);
   const want = await expectedCpf(req.user.id);
   if (want && v.last.cpf && v.last.cpf !== want) return fail(`o certificado usado é de outra pessoa (${v.last.name}). Assine com o seu certificado.`);
-  await D.saveSigned(d.id, buf, { name: v.last.name, cpf: v.last.cpf, issuer: v.last.issuer }, 'externo');
-  await audit(req, 'documento-assinar-icp', `doc:${d.id} externo`);
-  res.flash(`Assinatura conferida e guardada: ${v.last.name} · ${v.last.issuer}.`);
+  const via = v.level === 'govbr' ? 'govbr' : 'externo';
+  await D.saveSigned(d.id, buf, { name: v.last.name, cpf: v.last.cpf, issuer: v.last.issuer }, via);
+  await audit(req, 'documento-assinar-icp', `doc:${d.id} ${via}`);
+  res.flash(via === 'govbr' ? `Assinatura gov.br conferida e guardada: ${v.last.name} (assinatura eletrônica avançada).` : `Assinatura conferida e guardada: ${v.last.name} · ${v.last.issuer}.`);
   res.json({ ok: true, redirect: back });
 });
 r.get('/:id/editar', async (req, res, next) => {
@@ -332,7 +335,7 @@ export async function publicDoc(req, res) {
   const author = d.author_id ? await one('SELECT signature_png FROM users WHERE id = ?', [d.author_id]) : null;
   res.set('Cache-Control', 'no-store');
   res.send(String(bare(d.title, html`<main class="psy-public">${await letter(d, baseOf(req), { signature: author?.signature_png })}<p class="no-print psy-pub-act">${d.icp_signed_at ? html`<a class="btn" href="/d/${req.params.token}/pdf">Baixar o PDF com assinatura digital</a> ` : ''}<button class="btn ${d.icp_signed_at ? 'ghost' : ''}" data-print>Imprimir / salvar PDF</button></p>
-    ${d.icp_signed_at ? html`<p class="no-print muted small psy-pub-act">Documento assinado digitalmente com certificado ICP-Brasil por ${d.icp_name}. Confira em validar.iti.gov.br.</p>` : ''}</main>`, 'bare psy-page', req)));
+    ${d.icp_signed_at ? html`<p class="no-print muted small psy-pub-act">Documento assinado digitalmente ${d.icp_via === 'govbr' ? 'com a assinatura gov.br' : 'com certificado ICP-Brasil'} por ${d.icp_name}. Confira em validar.iti.gov.br.</p>` : ''}</main>`, 'bare psy-page', req)));
 }
 // Retorno da certificadora (depois da aprovação no celular)
 export async function cloudReturn(req, res) {
@@ -379,7 +382,7 @@ export async function verifyPage(req, res) {
         <tr><th>Emitido por</th><td>${d.signer_name} — CRP ${d.signer_crp || '—'}</td></tr>
         <tr><th>Data da emissão</th><td>${brDateTime(d.signed_at)}</td></tr>
         <tr><th>Código</th><td>${d.verify_code}</td></tr>
-        ${d.icp_signed_at ? html`<tr><th>Assinatura digital</th><td>ICP-Brasil · ${d.icp_name} · ${d.icp_issuer || ''} · ${brDateTime(d.icp_signed_at)}</td></tr>` : ''}
+        ${d.icp_signed_at ? html`<tr><th>Assinatura digital</th><td>${d.icp_via === 'govbr' ? 'gov.br (avançada)' : 'ICP-Brasil'} · ${d.icp_name} · ${d.icp_issuer || ''} · ${brDateTime(d.icp_signed_at)}</td></tr>` : ''}
         <tr><th>Resumo SHA-256</th><td><code class="small">${d.hash}</code></td></tr>
       </tbody></table>
       <p class="muted small">Por sigilo profissional, o conteúdo não é exibido aqui. Compare os dados acima com o documento recebido.</p>`}

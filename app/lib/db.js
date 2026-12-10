@@ -1448,7 +1448,7 @@ const COLUMNS = [
   ['users', 'cert_serial', 'VARCHAR(64) NULL'],
   ['users', 'cert_valid_to', 'DATETIME NULL'],
   // PDF do documento psicológico e a versão assinada com ICP-Brasil
-  ['psy_docs', 'icp_via', "ENUM('a1','externo','nuvem') NULL"],
+  ['psy_docs', 'icp_via', "ENUM('a1','externo','nuvem','govbr') NULL"],
   ['psy_docs', 'icp_provider', 'VARCHAR(20) NULL'],
   ['users', 'cloud_provider', 'VARCHAR(20) NULL'],
   ['patients', 'react_optin', 'TINYINT(1) NOT NULL DEFAULT 1'],
@@ -1691,7 +1691,7 @@ export async function migrate() {
   // convênios mais comuns já na lista (a clínica liga os que tem contrato)
   for (const n of ['Unimed', 'Bradesco Saúde', 'Amil', 'SulAmérica', 'Cassi', 'GEAP', 'Saúde Caixa', 'NotreDame Intermédica', 'Porto Seguro Saúde', 'Allianz Saúde', 'Postal Saúde', 'Ipasgo', 'AFFEGO', 'Mais Saúde', 'CAESAN/Saneago', 'Saúde Itaú']) await q('INSERT IGNORE INTO insurers (name) VALUES (?)', [n]);
   const iv = await one("SELECT COLUMN_TYPE t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'psy_docs' AND COLUMN_NAME = 'icp_via'");
-  if (iv && !iv.t.includes("'nuvem'")) await q("ALTER TABLE psy_docs MODIFY icp_via ENUM('a1','externo','nuvem') NULL");
+  if (iv && !iv.t.includes("'govbr'")) await q("ALTER TABLE psy_docs MODIFY icp_via ENUM('a1','externo','nuvem','govbr') NULL");
   if (pm && !pm.t.includes("'boleto'")) await q("ALTER TABLE payments MODIFY method ENUM('pix','dinheiro','cartao','transferencia','boleto','outro') NULL");
   // Financeiro: categorias padrão e profissional responsável nos lançamentos antigos
   const CATS = ['Aluguel', 'Condomínio', 'Energia', 'Água', 'Internet e telefone', 'Anuidade do CRP', 'Supervisão', 'Cursos e formação', 'Sistemas e assinaturas', 'Marketing', 'Material de consumo', 'Impostos e taxas', 'Contador', 'Repasse a profissionais', 'Outras despesas'];

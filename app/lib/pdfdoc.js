@@ -83,7 +83,7 @@ export async function buildPdf(d, { base, signaturePng = null, city = Brand.get(
     const lines = [
       `Documento emitido por ${d.signer_name || ''} (CRP ${d.signer_crp || '-'}) em ${brDateTime(d.signed_at)}.`,
       `Código de verificação: ${d.verify_code} · ${url}`,
-      'Assinatura digital ICP-Brasil: confira também em validar.iti.gov.br',
+      'Assinatura digital (ICP-Brasil ou gov.br): confira também em validar.iti.gov.br',
       'Documento sigiloso (Resolução CFP nº 06/2019): destina-se exclusivamente à finalidade indicada.',
     ];
     lines.forEach((t, i) => pg.drawText(clean(reg, t), { x: M + 72, y: fy + 50 - i * 12, size: 7.6, font: i === 1 ? bold : reg, color: i === 1 ? ACCENT : MUTED }));
