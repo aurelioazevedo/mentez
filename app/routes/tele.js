@@ -149,7 +149,8 @@ const IC = {
 // Emojis de emoções para o chat (com nome, para leitores de tela)
 const EMOJIS = [['😊', 'Feliz'], ['🙂', 'Tranquilo(a)'], ['😌', 'Aliviado(a)'], ['😄', 'Animado(a)'], ['😂', 'Rindo'], ['🥰', 'Carinho'], ['😢', 'Triste'], ['😭', 'Chorando'], ['😔', 'Desanimado(a)'], ['😟', 'Preocupado(a)'], ['😰', 'Ansioso(a)'], ['😨', 'Com medo'], ['😠', 'Bravo(a)'], ['😤', 'Frustrado(a)'], ['😳', 'Envergonhado(a)'], ['😴', 'Cansado(a)'], ['🤔', 'Pensativo(a)'], ['😮', 'Surpreso(a)'], ['❤️', 'Coração'], ['🤗', 'Abraço'], ['🙏', 'Obrigado(a)'], ['👍', 'Ok'], ['👋', 'Olá / tchau'], ['💪', 'Força']];
 function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null }) {
-  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end };
+  const peer = role === 'pro' ? String(who || '').trim().split(/\s+/)[0] : role === 'pac' ? (pro || 'Psicóloga') : '';
+  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer };
   return bare(title, html`<main class="tele tele-${role}" data-tele data-role="${role}">
     <script type="application/json" id="tele-cfg">${raw(JSON.stringify(cfg).replace(/</g, '\\u003c'))}</script>
     <header class="tele-top"><span class="tele-brand">${appLogo('tele-logo')}</span><div class="tele-who"><b>${who}</b><small>${role === 'pac' ? (pro ? `com ${pro}` : 'Teleconsulta') : when}</small></div><span class="tele-recbadge" data-recbadge hidden><i></i>${role === 'pro' ? 'Transcrevendo' : 'Sessão sendo transcrita'}</span>${role === 'pro' && timer ? html`<div class="tele-clock" data-clock aria-label="Relógio e tempo de sessão"><span class="tc-seg tc-nowwrap" title="Horário atual">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')}<span class="tc-now" data-clock-now>--:--</span></span>
@@ -169,9 +170,10 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <video class="tele-local" data-local playsinline autoplay muted title="Clique para trocar os vídeos de lugar"></video>
       <button type="button" class="tele-pipsize" data-pipsize title="Tamanho do vídeo pequeno" aria-label="Tamanho do vídeo pequeno">P</button>
       <button type="button" class="tele-fit" data-fit hidden title="Ver o vídeo inteiro" aria-label="Ver o vídeo inteiro ou preencher a tela">${IC.fit}</button>
-      <aside class="tele-chat" data-chat hidden><div class="tele-chat-h"><b>Mensagens</b><button type="button" data-chat-close title="Fechar as mensagens" aria-label="Fechar as mensagens">×</button></div><div class="tele-msgs" data-msgs></div>
+      <aside class="tele-chat" data-chat hidden aria-labelledby="tele-chat-t"><div class="tele-chat-h"><h2 id="tele-chat-t">Mensagens na chamada</h2><button type="button" data-chat-close title="Fechar" aria-label="Fechar as mensagens">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>')}</button></div>
+        <p class="tele-chat-note">As mensagens só aparecem para quem está na sessão e somem quando a sala é fechada.</p><div class="tele-msgs" data-msgs aria-live="polite"></div>
         <div class="tele-emojis" data-emojis hidden role="group" aria-label="Emojis">${EMOJIS.map(([e, t]) => html`<button type="button" data-emoji="${e}" title="${t}" aria-label="${t}">${e}</button>`)}</div>
-        <form data-chat-form><button type="button" class="tele-emoji-btn" data-emoji-toggle title="Emojis de emoções" aria-label="Emojis" aria-expanded="false">😊</button><input name="m" maxlength="500" placeholder="Mensagem" autocomplete="off" aria-label="Mensagem"><button class="btn">Enviar</button></form></aside>
+        <form data-chat-form class="tele-chat-f"><div class="tele-pill"><button type="button" class="tele-emoji-btn" data-emoji-toggle title="Emojis de emoções" aria-label="Emojis" aria-expanded="false">😊</button><input name="m" maxlength="500" placeholder="Enviar uma mensagem" autocomplete="off" aria-label="Mensagem"><button class="tele-send" data-send disabled title="Enviar" aria-label="Enviar">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>')}</button></div></form></aside>
       ${play ? html`<section class="tele-play" data-play hidden aria-label="Jogos"></section>` : ''}
     </section>
     <nav class="tele-bar" data-bar hidden>
