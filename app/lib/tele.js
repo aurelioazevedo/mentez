@@ -10,7 +10,7 @@ import * as Live from './live.js';
 
 export const PROVIDERS = { propria: 'Teleconsulta própria (no navegador)', meet: 'Google Meet', zoom: 'Zoom', manual: 'Outro link (informado na sessão)' };
 export const SHORT = { propria: 'Sala própria', meet: 'Google Meet', zoom: 'Zoom', manual: 'Link manual' };
-const DEFAULTS = { ownAllowed: false, meetAllowed: true, zoomAllowed: false, clinicDefault: 'meet', zoomMode: 'link', zoomAccountId: '', zoomClientId: '', openBefore: 15, turnUrl: '', turnUser: '', cfTurnKeyId: '' };
+const DEFAULTS = { ownAllowed: false, meetAllowed: true, zoomAllowed: false, clinicDefault: 'meet', zoomMode: 'link', zoomAccountId: '', zoomClientId: '', openBefore: 15, linkDomain: '', turnUrl: '', turnUser: '', cfTurnKeyId: '' };
 
 export async function config() {
   let c = {};
@@ -19,8 +19,18 @@ export async function config() {
   const dec = (v) => { try { return v ? decrypt(v) : ''; } catch { return ''; } };
   out.zoomSecret = dec(c.zoom_secret_enc); out.turnPass = dec(c.turn_pass_enc); out.cfTurnToken = dec(c.cf_turn_token_enc);
   delete out.zoom_secret_enc; delete out.turn_pass_enc; delete out.cf_turn_token_enc;
+  // endereço do link do paciente: o domínio escolhido aqui (se ainda ativo), senão o principal da clínica, senão o da Mentez
+  out.domains = await clinicDomains();
+  const pick = out.domains.find((d) => d.domain === out.linkDomain) || (out.linkDomain === 'mentez' ? null : out.domains.find((d) => d.is_primary));
+  out.linkBase = pick ? `https://${pick.domain}` : out.linkDomain === 'mentez' ? mentezBase() : '';
   return out;
 }
+// Domínios próprios da clínica já ativos (DNS e HTTPS) que abrem o sistema — consulta direta, sem o cache da clínica
+async function clinicDomains() {
+  const t = Tenancy.current(); if (!t) return [];
+  try { return await Tenancy.pq("SELECT domain, is_primary FROM tenant_domains WHERE tenant_id = ? AND purpose = 'app' AND verified_at IS NOT NULL AND https_at IS NOT NULL ORDER BY is_primary DESC, domain", [t.id]); } catch { return []; }
+}
+const mentezBase = () => { const t = Tenancy.current(); return t?.slug ? `https://${t.slug}.${Tenancy.baseDomain()}` : base(); };
 export const allowed = (c) => Object.keys(PROVIDERS).filter((k) => k === 'manual' || (k === 'propria' && c.ownAllowed) || (k === 'meet' && c.meetAllowed) || (k === 'zoom' && c.zoomAllowed));
 export const zoomApiReady = (c) => c.zoomAllowed && c.zoomMode === 'api' && c.zoomAccountId && c.zoomClientId && c.zoomSecret;
 export function checkInput(b) {
@@ -35,6 +45,7 @@ export async function saveConfig(b, cur) {
     zoomAccountId: String(b.zoomAccountId || '').trim().slice(0, 80), zoomClientId: String(b.zoomClientId || '').trim().slice(0, 80), zoom_secret_enc: keep(b.zoomSecret, cur.zoomSecret),
     openBefore: [5, 10, 15, 30].includes(Number(b.openBefore)) ? Number(b.openBefore) : 15,
     turnUrl: String(b.turnUrl || '').trim().slice(0, 200), turnUser: String(b.turnUser || '').trim().slice(0, 120), turn_pass_enc: keep(b.turnPass, cur.turnPass),
+    linkDomain: b.linkDomain === 'mentez' || (cur.domains || []).some((d) => d.domain === b.linkDomain) ? b.linkDomain : '',
     cfTurnKeyId: String(b.cfTurnKeyId || '').trim().slice(0, 80), cf_turn_token_enc: b.cfTurnRemove ? null : keep(b.cfTurnToken, cur.cfTurnToken),
   };
   if (b.cfTurnRemove) next.cfTurnKeyId = '';
@@ -82,7 +93,7 @@ export function idOfToken(tok) {
   return crypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(sigOf(m[1]))) ? Number(m[1]) : null;
 }
 const base = () => (Tenancy.env('PUBLIC_URL') || 'https://sistema.lorrainymendes.com.br').replace(/\/+$/, '');
-export const patientUrl = (id) => `${base()}/tc/${tokenOf(id)}`;
+export const patientUrl = (id, c = null) => `${(c?.linkBase || base()).replace(/\/+$/, '')}/tc/${tokenOf(id)}`;
 export const staffPath = (id) => `/teleconsulta/${id}`;
 
 // ---------- plataforma de cada sessão ----------
@@ -138,7 +149,7 @@ export async function ensureLink(a) {
   }
   const { p, owner } = await resolve(a, c);
   if (p !== 'zoom' && a.zoom_meeting_id) await zoomDelete(c, a);
-  if (p === 'propria') { const link = patientUrl(a.id); if (a.meeting_link !== link || used !== 'propria') await set(link, 'propria'); return p; }
+  if (p === 'propria') { const link = patientUrl(a.id, c); if (a.meeting_link !== link || used !== 'propria') await set(link, 'propria'); return p; }
   if (p === 'zoom') {
     if (zoomApiReady(c)) {
       try {

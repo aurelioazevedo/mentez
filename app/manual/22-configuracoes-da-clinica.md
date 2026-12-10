@@ -24,7 +24,7 @@ Tudo fica na **engrenagem** do topo ([Configurações](/configuracoes)), com a s
 - Cada profissional escolhe o certificado em [Minha conta → Certificado digital](/conta#certificado).
 
 ## Domínio próprio
-[Abrir](/configuracoes/dominio): use seu domínio para o sistema e para o site. Crie no DNS o registro indicado; a Mentez emite o certificado (https) sozinha.
+[Abrir](/configuracoes/dominio): use seu domínio para o sistema e para o site. Crie no DNS o registro indicado; a Mentez emite o certificado (https) sozinha. Ao tornar um domínio principal (ou removê-lo), os links das próximas teleconsultas são refeitos com o novo endereço; para usar um domínio só na teleconsulta, veja [Teleconsulta](/ajuda/teleconsulta).
 
 Na Cloudflare, o registro pode ficar **com proxy** (nuvem laranja) ou **somente DNS** (nuvem cinza). Com a nuvem laranja, escolha em SSL/TLS → Visão geral o modo **Full**: a Mentez confirma o domínio abrindo o endereço pela própria Cloudflare (a confirmação pode levar alguns minutos). No modo “Flexible” o endereço não abre. Redes com filtro (como o Fortinet de empresas) costumam bloquear domínios recém-apontados direto para um servidor; atrás da Cloudflare isso costuma não acontecer.
 

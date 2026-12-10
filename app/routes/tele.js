@@ -20,7 +20,9 @@ const firstName = (p) => String(p.social_name || p.name || '').trim().split(/\s+
 export const settings = router();
 settings.get('/', async (req, res) => {
   const c = await T.config();
-  const pub = (Tenancy.env('PUBLIC_URL') || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  const pub = (c.linkBase || Tenancy.env('PUBLIC_URL') || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  const mentez = Tenancy.current()?.slug ? `${Tenancy.current().slug}.${Tenancy.baseDomain()}` : '';
+  const prim = c.domains.find((d) => d.is_primary);
   send(res, page(req, { title: 'Teleconsulta', active: 'config', body: html`<header class="ph"><div><p class="eyebrow">Configurações</p><h1>Teleconsulta</h1>
       <p class="muted">Escolha quais plataformas a clínica permite e qual é o padrão. Cada profissional escolhe a sua em Minha conta → Teleconsulta, e em cada sessão dá para trocar.</p></div>
       <div class="ph-actions"><a class="btn ghost" href="/tc/teste" target="_blank" rel="noopener">Testar câmera e microfone</a><a class="btn ghost" href="/configuracoes">Voltar</a></div></header>
@@ -31,6 +33,11 @@ settings.get('/', async (req, res) => {
       <label class="fld check"><input type="checkbox" name="zoomAllowed" value="1" ${chk(c.zoomAllowed)}><span><b>Zoom</b> — sala pessoal de cada profissional ou uma reunião nova por sessão (com a integração abaixo).</span></label>
       <div class="form-grid">
         <label class="fld"><span>Padrão da clínica</span><select name="clinicDefault">${Object.entries(T.PROVIDERS).map(([k, l]) => html`<option value="${k}" ${sel(c.clinicDefault, k)}>${l}</option>`)}</select><small class="muted">Usado por quem não escolheu uma plataforma.</small></label>
+        <label class="fld"><span>Endereço do link do paciente</span><select name="linkDomain">
+          <option value="" ${sel(c.linkDomain, '')}>Automático: ${prim ? `${prim.domain} (endereço principal)` : 'endereço principal da clínica'}</option>
+          ${c.domains.map((d) => html`<option value="${d.domain}" ${sel(c.linkDomain, d.domain)}>${d.domain}${d.is_primary ? ' (principal)' : ''}</option>`)}
+          ${mentez ? html`<option value="mentez" ${sel(c.linkDomain, 'mentez')}>${mentez} (endereço da Mentez)</option>` : ''}</select>
+          <small class="muted">Sala própria: o paciente recebe <code>${pub}/tc/…</code>. ${c.domains.length ? '' : html`Para usar o domínio da clínica (ex.: <code>sala.suaclinica.com.br</code>), cadastre-o em <a class="link" href="/configuracoes/dominio">Domínio próprio</a>.`}</small></label>
         <label class="fld"><span>Sala própria abre</span><select name="openBefore">${[5, 10, 15, 30].map((m) => html`<option value="${m}" ${sel(c.openBefore, m)}>${m} minutos antes</option>`)}</select></label>
       </div>
       <fieldset class="card soft stack"><legend><b>Zoom</b></legend>
@@ -236,7 +243,7 @@ staff.get('/:id', async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   const ai = await aiFor(req, a);
   const play = await Play.isOn() ? { catalog: Play.catalog(), logUrl: '/jogos/registro', patient: a.patient_id, appt: a.id, kid: firstName(a), proName: String(req.user.name || '').trim().split(/\s+/)[0] } : null;
-  send(res, roomPage(req, { ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
+  send(res, roomPage(req, { ai, play, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
 });
 staff.get('/:id/sinal', async (req, res, next) => {
   const a = await staffAppt(req); if (!a) return next();

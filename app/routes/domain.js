@@ -5,6 +5,9 @@ import { page, html, raw } from '../lib/html.js';
 import { router, send } from '../lib/router.js';
 import * as T from '../lib/tenancy.js';
 import * as D from '../lib/domains.js';
+import { syncLater, futureIds } from '../lib/google.js';
+// Domínio mudou: refaz o link da sala própria das próximas sessões on-line (lembretes e Google Agenda usam o link salvo)
+const relinkTele = async () => { try { syncLater(await futureIds("a.status IN ('agendada','confirmada') AND a.modality = 'online' AND (a.tele_used = 'propria' OR a.meeting_link LIKE '%/tc/%')", [])); } catch (e) { console.error('teleconsulta: refazer links', e.message); } };
 
 export const domainSettings = router();
 const brDT = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -163,13 +166,13 @@ domainSettings.post('/principal', async (req, res) => {
   try {
     const d = req.body.domain ? D.normalize(req.body.domain) : '';
     await D.setPrimary(t.id, d, `clinica:${req.user?.email || req.user?.id || ''}`);
-    await audit(req, 'dominio-principal', d || 'mentez');
+    await audit(req, 'dominio-principal', d || 'mentez'); await relinkTele();
     res.flash(d ? `${d} agora é o endereço principal.` : 'O endereço da Mentez voltou a ser o principal.');
   } catch (e) { res.flash(e.message, 'err'); }
   back(res);
 });
 domainSettings.post('/remover', async (req, res) => {
   const t = T.current(); if (!t) return back(res);
-  try { const d = D.normalize(req.body.domain); await D.remove(t.id, d, `clinica:${req.user?.email || req.user?.id || ''}`); await audit(req, 'dominio-remover', d); res.flash('Domínio removido.'); } catch (e) { res.flash(e.message, 'err'); }
+  try { const d = D.normalize(req.body.domain); await D.remove(t.id, d, `clinica:${req.user?.email || req.user?.id || ''}`); await audit(req, 'dominio-remover', d); await relinkTele(); res.flash('Domínio removido.'); } catch (e) { res.flash(e.message, 'err'); }
   back(res);
 });
