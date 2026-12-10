@@ -138,6 +138,8 @@ const IC = {
   chat: SV('<path d="M20 15a2 2 0 0 1-2 2H8l-4.5 3.5V6a2 2 0 0 1 2-2H18a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 12.5h5"/>'),
   bell: SV('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>'),
   full: SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  flip: SV('<path d="M4 9a8 8 0 0 1 14.3-3.5L20 7.5M20 3.5v4h-4M20 15a8 8 0 0 1-14.3 3.5L4 16.5M4 20.5v-4h4"/><circle cx="12" cy="12" r="2.6"/>'),
+  fit: SV('<path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/><rect x="7.5" y="8" width="9" height="8" rx="1.5"/>'),
   layout: SV('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>'),
   ai: SV('<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/>'),
   play: SV('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="13.8" r=".6" fill="currentColor"/>'),
@@ -166,7 +168,8 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
         <button type="button" class="btn" data-admit-ok>Autorizar entrada</button><button type="button" class="tele-mute" data-admit-mute title="Silenciar o alerta" aria-pressed="false">${IC.bell}</button></div>` : ''}
       <video class="tele-local" data-local playsinline autoplay muted title="Clique para trocar os vídeos de lugar"></video>
       <button type="button" class="tele-pipsize" data-pipsize title="Tamanho do vídeo pequeno" aria-label="Tamanho do vídeo pequeno">P</button>
-      <aside class="tele-chat" data-chat hidden><div class="tele-msgs" data-msgs></div>
+      <button type="button" class="tele-fit" data-fit hidden title="Ver o vídeo inteiro" aria-label="Ver o vídeo inteiro ou preencher a tela">${IC.fit}</button>
+      <aside class="tele-chat" data-chat hidden><div class="tele-chat-h"><b>Mensagens</b><button type="button" data-chat-close title="Fechar as mensagens" aria-label="Fechar as mensagens">×</button></div><div class="tele-msgs" data-msgs></div>
         <div class="tele-emojis" data-emojis hidden role="group" aria-label="Emojis">${EMOJIS.map(([e, t]) => html`<button type="button" data-emoji="${e}" title="${t}" aria-label="${t}">${e}</button>`)}</div>
         <form data-chat-form><button type="button" class="tele-emoji-btn" data-emoji-toggle title="Emojis de emoções" aria-label="Emojis" aria-expanded="false">😊</button><input name="m" maxlength="500" placeholder="Mensagem" autocomplete="off" aria-label="Mensagem"><button class="btn">Enviar</button></form></aside>
       ${play ? html`<section class="tele-play" data-play hidden aria-label="Jogos"></section>` : ''}
@@ -174,7 +177,8 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
     <nav class="tele-bar" data-bar hidden>
       <button type="button" data-mic aria-pressed="true" title="Microfone">${IC.mic}${IC.micOff}<span>Microfone</span></button>
       <button type="button" data-cam aria-pressed="true" title="Câmera">${IC.cam}${IC.camOff}<span>Câmera</span></button>
-      ${role === 'pro' ? html`<button type="button" data-screen title="Compartilhar tela">${IC.screen}<span>Tela</span></button>` : ''}
+      <button type="button" data-flip hidden title="Trocar de câmera">${IC.flip}<span>Trocar câmera</span></button>
+      <button type="button" data-screen hidden title="Compartilhar a tela">${IC.screen}<span>Tela</span></button>
       ${ai ? html`<button type="button" data-ai class="${ai.state === 'ok' ? '' : 'na'}" title="Transcrever com IA: o rascunho da evolução vai para o prontuário">${IC.ai}<span data-ai-label>Transcrever</span></button>` : ''}
       ${play && role === 'pro' ? html`<button type="button" data-play-toggle title="Jogos com a criança">${IC.play}<span>Jogos</span></button>` : ''}
       <button type="button" data-chat-toggle title="Mensagens">${IC.chat}<span>Mensagens</span></button>
