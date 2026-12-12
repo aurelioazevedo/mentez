@@ -22,7 +22,7 @@ const minsOf = (len) => Math.max(1, Math.round(Number(len || 0) / 1150));
 
 // o site.js busca preços em app.mentez.com.br; o resto é do próprio site
 router.use((req, res, next) => {
-  res.set('Content-Security-Policy', `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' ${APP}; form-action 'self' ${APP}; frame-ancestors 'none'; base-uri 'none'`);
+  res.set('Content-Security-Policy', `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' ${APP}; frame-src ${APP} https://app.dev.mentez.com.br; form-action 'self' ${APP}; frame-ancestors 'none'; base-uri 'none'`);
   next();
 });
 

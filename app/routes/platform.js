@@ -29,6 +29,7 @@ import { mount as mountIcp } from './platform-icp.js';
 import { mount as mountPlatAds, oauthReturn as platAdsReturn, isPadsState } from './platads.js';
 import { mountAdmin as mountAffiliatesAdmin, mountPublic as mountAffiliatesPublic } from './affiliates.js';
 import { mount as mountTickets } from './platform-tickets.js';
+import { mount as mountPlayDemo } from './play-demo.js';
 import { mount as mountBem } from './platform-bem.js';
 import { mount as mountCRM, clinicTabs, pinnedBox } from './platform-crm.js';
 import * as PlatCRM from '../lib/platcrm.js';
@@ -259,6 +260,7 @@ const need = (req, res, next) => {
   });
 };
 mountSignup(handle, layout);
+mountPlayDemo(handle);
 mountAffiliatesPublic(handle, { layout });
 mountTickets(handle, { need, layout, log });
 mountBem(handle, { need, layout, log });

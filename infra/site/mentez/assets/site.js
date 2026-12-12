@@ -180,3 +180,17 @@ document.querySelectorAll('[data-zs]').forEach((box) => {
   // animações contínuas só enquanto a seção está na tela
   if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => sec.classList.toggle('live', e.isIntersecting)).observe(sec); else sec.classList.add('live');
 });
+
+// ---------- experimente os jogos: o jogo de verdade, do sistema, num quadro (só carrega quando a pessoa pede) ----------
+document.querySelectorAll('[data-pdemo]').forEach((box) => {
+  const APP = /(^|\.)dev\.mentez\.com\.br$/.test(location.hostname) ? 'https://app.dev.mentez.com.br' : 'https://app.mentez.com.br';
+  const frame = box.querySelector('[data-pdemo-frame]'); const start = box.querySelector('[data-pdemo-start]');
+  const tabs = [...box.querySelectorAll('[data-pdemo-game]')];
+  let game = tabs[0]?.dataset.pdemoGame || 'termometro';
+  const load = () => { frame.src = `${APP}/experimente/jogos?jogo=${encodeURIComponent(game)}`; frame.hidden = false; start.hidden = true; };
+  start?.addEventListener('click', load);
+  tabs.forEach((b) => b.addEventListener('click', () => {
+    game = b.dataset.pdemoGame; tabs.forEach((x) => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+    if (!frame.hidden) load();
+  }));
+});

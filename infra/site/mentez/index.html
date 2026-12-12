@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=9">
+<link rel="stylesheet" href="/assets/site.css?v=10">
 <link rel="preload" as="image" href="/img/agenda.webp">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Mentez","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","url":"https://mentez.com.br","description":"Sistema de gestão para psicólogos e clínicas de psicologia: agenda, prontuário, documentos, financeiro, convênios e atendente de IA no WhatsApp.","offers":{"@type":"Offer","price":"39","priceCurrency":"BRL"}}</script>
 </head>
@@ -320,6 +320,24 @@
   </div>
 </section>
 
+<!-- ============ EXPERIMENTE OS JOGOS ============ -->
+<section class="pad paper2" id="experimente">
+  <div class="wrap">
+    <div class="sec-head split"><div><span class="kick">Experimente agora</span><h2 class="h-l" style="margin-top:22px">Jogue antes <span class="s">de assinar.</span></h2></div><p class="lede">Dois dos jogos que você usa na sessão, aqui mesmo, sem cadastro: o Termômetro das Emoções, para crianças, e o Baralho das Emoções, para adolescentes e adultos. Nada do que você fizer é salvo.</p></div>
+    <div class="pdemo rv" data-pdemo>
+      <div class="pdemo-tabs" role="tablist" aria-label="Escolha o jogo">
+        <button type="button" role="tab" aria-selected="true" data-pdemo-game="termometro">🌡️ Termômetro das Emoções <small>4 a 12 anos</small></button>
+        <button type="button" role="tab" aria-selected="false" data-pdemo-game="bar-emocoes">🎭 Baralho das Emoções <small>adolescentes e adultos</small></button>
+      </div>
+      <div class="pdemo-box">
+        <button type="button" class="pdemo-start" data-pdemo-start><span>▶</span><b>Começar a jogar</b><small>Abre o jogo de verdade, como na sessão</small></button>
+        <iframe title="Jogos da Mentez" data-pdemo-frame hidden allow="fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe>
+      </div>
+      <p class="pdemo-note">No sistema são 73 jogos e 12 baralhos, que funcionam na teleconsulta (nas duas telas), com Meet ou Zoom e no consultório. <a href="/recursos/#jogos">Conheça todos os recursos dos Jogos</a>.</p>
+    </div>
+  </div>
+</section>
+
 <!-- ============ IA ============ -->
 <section class="pad paper2">
   <div class="wrap ai">
@@ -463,6 +481,6 @@
     <div class="legal"><span>© <span data-year>2026</span> Mentez. Feito no Brasil. Fotos: Pexels.</span><span>Em crise? CVV 188 · SAMU 192</span></div>
   </div>
 </footer>
-<script src="/assets/site.js?v=7" defer></script>
+<script src="/assets/site.js?v=8" defer></script>
 </body>
 </html>
