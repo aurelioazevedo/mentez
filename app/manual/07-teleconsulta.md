@@ -4,8 +4,8 @@ resumo: Sala de vídeo própria com sala de espera, Google Meet ou Zoom; como o 
 icone: video
 ordem: 7
 publico: equipe
-atualizado: 2026-12-10
-palavras: efeitos, filtros, filtro, pele, pele suave, maquiagem, câmera profissional, fundo, fundo virtual, desfocar fundo, desfoque, imagem de fundo, plano de fundo, background, consultório, escritório, paisagem, webp, anotações, anotar, bloco de notas, links, materiais, economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+atualizado: 2026-12-12
+palavras: efeitos, desfoque leve, recorte, contorno, borda, filtros, filtro, pele, pele suave, maquiagem, câmera profissional, fundo, fundo virtual, desfocar fundo, desfoque, imagem de fundo, plano de fundo, background, consultório, escritório, paisagem, webp, anotações, anotar, bloco de notas, links, materiais, economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -45,9 +45,9 @@ O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, j
 ## Efeitos de vídeo: filtros e fundo
 Na sala própria da Mentez, o botão **Efeitos** (na barra) — ou **Filtros e fundo**, antes de entrar — abre o painel **Efeitos de vídeo**. Vale para a profissional e para o paciente, e também na página de teste de câmera.
 - **Filtros** (dá para combinar): **Pele suave** suaviza a pele sem borrar olhos e contornos; **Maquiagem discreta** dá um tom levemente corado à pele e define um pouco os lábios; **Câmera profissional** ajusta contraste, cores e luz, escurece de leve os cantos e desfoca suavemente o fundo, como numa câmera de lente boa.
-- **Fundo**: **Nenhum**, **Desfocar**, **Consultório**, **Escritório**, **Paisagem** ou uma imagem sua em **Enviar imagem**. A imagem é reduzida e convertida em WebP antes de ser usada (fica com poucos KB). A da profissional fica guardada na conta dela (até 6 imagens; o **×** remove); a do paciente fica só no aparelho dele (até 3).
+- **Fundo**: **Nenhum**, **Desfocar** (fundo bem desfocado), **Desfoque leve** (só suaviza o fundo), **Consultório**, **Escritório**, **Paisagem** ou uma imagem sua em **Enviar imagem**. A imagem é reduzida e convertida em WebP antes de ser usada (fica com poucos KB). A da profissional fica guardada na conta dela (até 6 imagens; o **×** remove); a do paciente fica só no aparelho dele (até 3).
 - O efeito vale para o que a outra pessoa vê e para o seu vídeo pequeno. O aparelho lembra a escolha para as próximas sessões. Tudo é processado no próprio aparelho: a imagem da câmera não vai para nenhum servidor.
-- O recorte da pessoa (fundo e Câmera profissional) leva alguns segundos para carregar na primeira vez. Em aparelhos mais simples o vídeo pode ficar menos fluido — o painel avisa; se acontecer, desligue algum filtro. Funciona no Chrome, Edge, Firefox e Safari atualizados.
+- O recorte da pessoa (fundo e Câmera profissional) é refeito a cada quadro e segue o contorno do cabelo e do rosto; o desfoque usa só o fundo, então a pessoa não deixa "sombra" em volta. Ele leva alguns segundos para carregar na primeira vez. Em aparelhos mais simples o vídeo pode ficar menos fluido — o painel avisa; se acontecer, desligue algum filtro. Funciona no Chrome, Edge, Firefox e Safari atualizados.
 
 ## Jogos com crianças
 Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).

@@ -1,0 +1,1 @@
+MediaPipe Tasks Vision 1.4.0 (@mediapipe/tasks-vision, Apache-2.0) e modelo Selfie Segmenter (float16), servidos pelo próprio sistema para o recorte da pessoa nos efeitos de vídeo da teleconsulta (public/tele-fx.js).

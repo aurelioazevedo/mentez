@@ -256,7 +256,7 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
       list.splice(Number(String(id).slice(1)), 1); try { localStorage.setItem(FX_IMGS, JSON.stringify(list)); } catch { /* ok */ }
       myBgs = list.map((u, i) => ({ id: `l${i}`, url: u }));
     }
-    if (fxSt.bg === `u${id}` || !bgUrl(fxSt.bg) && !['none', 'blur'].includes(fxSt.bg)) { fxSt.bg = 'none'; fxSave(); applyFx(); }
+    if (fxSt.bg === `u${id}` || !bgUrl(fxSt.bg) && !['none', 'blur', 'blur1'].includes(fxSt.bg)) { fxSt.bg = 'none'; fxSave(); applyFx(); }
     paintFx();
   }
   $('[data-fx-file]')?.addEventListener('change', (e) => { const f = e.target.files?.[0]; e.target.value = ''; fxUpload(f); });

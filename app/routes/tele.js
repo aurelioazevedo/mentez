@@ -210,6 +210,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
         <div class="tele-fx-bgs" data-fx-bgs role="group" aria-label="Fundo">
           <button type="button" data-fxbg="none" aria-pressed="true"><span class="bgt bgt-none" aria-hidden="true"></span>Nenhum</button>
           <button type="button" data-fxbg="blur" aria-pressed="false"><span class="bgt bgt-blur" aria-hidden="true"></span>Desfocar</button>
+          <button type="button" data-fxbg="blur1" aria-pressed="false"><span class="bgt bgt-blur1" aria-hidden="true"></span>Desfoque leve</button>
           <button type="button" data-fxbg="consultorio" aria-pressed="false"><img class="bgt" src="/static/img/tele-fundos/consultorio-p.webp" alt="" loading="lazy">Consultório</button>
           <button type="button" data-fxbg="escritorio" aria-pressed="false"><img class="bgt" src="/static/img/tele-fundos/escritorio-p.webp" alt="" loading="lazy">Escritório</button>
           <button type="button" data-fxbg="paisagem" aria-pressed="false"><img class="bgt" src="/static/img/tele-fundos/paisagem-p.webp" alt="" loading="lazy">Paisagem</button>
