@@ -4533,3 +4533,6 @@ img.mz2-avxl{display:block}
 .bq-fitmode .bq-fluid .bq-tp { grid-template-columns: repeat(var(--w), clamp(12px, 3.2cqh, 26px)); padding: 6px; }
 .bq-fitmode .bq-fluid .bq-qd-board { width: min(60cqw, 330px, (100cqh - 140px) * 10 / 18); min-width: 120px; }
 .bq-fitmode .bq-fluid .bq-qd-b { min-height: 40px; min-width: 46px; font-size: 19px; }
+/* demonstração pública dos Jogos (site mentez.com.br) */
+.bq-demo { padding: 0; }
+.bq-demo .bq-page { margin: 0; border: 0; border-radius: 0; min-height: 100vh; }

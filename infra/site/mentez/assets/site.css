@@ -617,3 +617,22 @@ html { scrollbar-width: thin; scrollbar-color: #07C6BC #071936; }
   .bl-inline { padding: 22px; }
   .bl-inline .btn, .bl-band__cta .btn { width: 100%; white-space: normal; }
 }
+
+/* ---------- experimente os jogos (demonstração do sistema num quadro) ---------- */
+.pdemo { display: grid; gap: 18px; }
+.pdemo-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
+.pdemo-tabs button { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 20px; border-radius: 16px; border: 1.5px solid rgba(127, 140, 165, .35); background: #fff; color: var(--navy); font: 700 16px/1.2 var(--sans); cursor: pointer; transition: border-color 200ms ease, background-color 200ms ease, transform 160ms var(--ease-out); }
+.pdemo-tabs button small { font: 500 13px/1 var(--sans); color: var(--muted); }
+.pdemo-tabs button[aria-selected="true"] { border-color: var(--teal-d); background: #E3F8F6; box-shadow: inset 0 0 0 1px var(--teal-d); }
+.pdemo-tabs button:active { transform: scale(.98); }
+.pdemo-box { position: relative; height: min(820px, 86vh); min-height: 560px; border-radius: 24px; overflow: hidden; background: #fffaf2; border: 1px solid #ece3d6; box-shadow: 0 30px 60px -36px rgba(7, 25, 54, .45); }
+.pdemo-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.pdemo-start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 0; background: radial-gradient(circle at 50% 42%, #fff 0, #fffaf2 60%); color: var(--navy); cursor: pointer; font-family: var(--sans); }
+.pdemo-start span { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: var(--teal); color: var(--navy); font-size: 30px; padding-left: 6px; box-shadow: 0 18px 36px -16px rgba(4, 133, 126, .7); transition: transform 200ms var(--ease-out); }
+.pdemo-start b { font-size: 22px; }
+.pdemo-start small { font-size: 15px; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .pdemo-start:hover span { transform: scale(1.06); } .pdemo-tabs button:hover { border-color: var(--teal-d); } }
+.pdemo-box [hidden] { display: none; }
+.pdemo-note { color: var(--muted); font-size: 15.5px; max-width: 760px; }
+.pdemo-note a { color: var(--teal-ink); font-weight: 600; }
+@media (max-width: 640px) { .pdemo-tabs button { flex: 1 1 100%; } .pdemo-box { height: 80vh; min-height: 520px; border-radius: 18px; } }
