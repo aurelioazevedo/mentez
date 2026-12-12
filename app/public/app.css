@@ -4471,6 +4471,7 @@ img.mz2-avxl{display:block}
 .tele-fx-bgs button[aria-pressed="true"] { color: var(--terracota, #04857E); font-weight: 600; }
 .bgt-none { background: repeating-linear-gradient(135deg, var(--neutral-bg, #f1f3f4) 0 6px, var(--surface, #fff) 6px 12px); }
 .bgt-blur { background: radial-gradient(circle at 50% 70%, #6b8796 0 18%, transparent 19%), linear-gradient(120deg, #c9d6de, #a7b6a1); filter: blur(1.5px); }
+.bgt-blur1 { background: radial-gradient(circle at 50% 70%, #6b8796 0 18%, transparent 19%), linear-gradient(120deg, #c9d6de, #a7b6a1); filter: blur(.6px); }
 .bgt-up { font-size: 22px; color: var(--muted, #5f6368); outline-style: dashed; }
 .tele-fx-up input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .tele-fx-up:focus-within .bgt { outline: 2px solid var(--terracota, #04857E); }
