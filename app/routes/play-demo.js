@@ -25,7 +25,7 @@ export function mount(handle) {
     send(res, bare('Experimente os Jogos', html`<main class="bq-demo">
       <section class="bq-page" data-bq-page data-mode="estudo"></section>
       <script type="application/json" id="bq-cfg">${json({ catalog, proName: 'Terapeuta', canLog: false, open })}</script>
-      <script src="/static/baralhos.js?v=${Decks.version()}" defer></script><script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos2.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos3.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>
+      <script src="/static/baralhos.js?v=${Decks.version()}" defer></script><script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos2.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos3.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos4.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>
     </main>`, 'bare bq-kid-body bq-demo-body', req, { suffix: 'Mentez' }));
   });
 }

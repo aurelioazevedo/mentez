@@ -18,7 +18,7 @@ export async function isOn() {
 }
 export async function setOn(on) { await setSetting('mod_brinquedoteca', on ? '1' : '0'); FEATURES.brinquedoteca = !!on; }
 
-export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', blocos: 'Jogos de blocos', tabuleiro: 'Jogos em dupla', baralhos: 'Baralhos terapêuticos' };
+export const GROUPS = { emocoes: 'Emoções', regulacao: 'Calma e ansiedade', autoestima: 'Autoestima', social: 'Convivência e empatia', vinculo: 'Vínculo e expressão', narrativa: 'Histórias e linguagem', cognitivo: 'Atenção e memória', leitura: 'Letras e palavras', numeros: 'Números', blocos: 'Jogos de blocos', tabuleiro: 'Jogos em dupla', ferramentas: 'Ferramentas terapêuticas (adolescentes e adultos)', baralhos: 'Baralhos terapêuticos' };
 // ficha clínica de cada jogo (o funcionamento está em public/brinquedoteca.js, com o mesmo id)
 export const GAMES = [
   { id: 'termometro', emoji: '🌡️', title: 'Termômetro das Emoções', group: 'emocoes', ages: [4, 12], turn: false,
@@ -48,10 +48,10 @@ export const GAMES = [
   { id: 'palavra', emoji: '🔤', title: 'Adivinhe a Palavra', group: 'cognitivo', ages: [6, 12], turn: false,
     goal: 'Vocabulário, raciocínio e tolerância à frustração.', how: 'Descubra a palavra secreta letra por letra antes de estourar os balões. A palavra pode ser sorteada ou escrita pelo terapeuta.',
     observe: 'Estratégia de escolha das letras; reação aos erros.' },
-  { id: 'quatro', emoji: '🔴', title: 'Quatro em Linha', group: 'tabuleiro', ages: [6, 12], turn: true,
+  { id: 'quatro', emoji: '🔴', title: 'Quatro em Linha', group: 'tabuleiro', ages: [6, 99], turn: true,
     goal: 'Planejamento, antecipação e respeito às regras e à vez.', how: 'Cada um solta uma peça por vez numa coluna. Vence quem alinhar quatro (em pé, deitado ou na diagonal).',
     observe: 'Planejamento, controle inibitório, como lida com ganhar e perder.' },
-  { id: 'damas', emoji: '⚪', title: 'Damas', group: 'tabuleiro', ages: [6, 12], turn: true,
+  { id: 'damas', emoji: '⚪', title: 'Damas', group: 'tabuleiro', ages: [6, 99], turn: true,
     goal: 'Raciocínio estratégico, atenção e espera da vez.', how: 'Mova na diagonal, capture pulando a peça do outro e vire dama ao chegar na última linha.',
     observe: 'Planejamento, tolerância à frustração, respeito às regras.' },
 
@@ -183,7 +183,7 @@ export const GAMES = [
   { id: 'domino', emoji: '🁫', title: 'Dominó', group: 'tabuleiro', ages: [5, 12], turn: true,
     goal: 'Correspondência de números, planejamento e espera da vez.', how: 'Encaixe uma peça com o mesmo número de uma das pontas. Sem peça que sirva, compre do monte ou passe. Vence quem bater.',
     observe: 'Contagem dos pontos, escolha da peça, reação a ter que comprar.' },
-  { id: 'xadrez', emoji: '♟️', title: 'Xadrez', group: 'tabuleiro', ages: [7, 12], turn: true,
+  { id: 'xadrez', emoji: '♟️', title: 'Xadrez', group: 'tabuleiro', ages: [7, 99], turn: true,
     goal: 'Planejamento, pensamento consequencial e atenção sustentada.', how: 'Toque numa peça para ver onde ela pode ir. Com dicas, as peças em perigo ficam com borda vermelha. O peão vira dama automaticamente.',
     observe: 'Se olha as ameaças antes de jogar, impulsividade nas trocas, persistência em partidas longas.' },
   { id: 'penalti', emoji: '🥅', title: 'Pênalti Certeiro', group: 'tabuleiro', ages: [5, 12], turn: true,
@@ -192,7 +192,7 @@ export const GAMES = [
   { id: 'adedonha', emoji: '✋', title: 'Adedonha Relâmpago', group: 'leitura', ages: [8, 12], turn: false,
     goal: 'Fluência verbal, vocabulário e flexibilidade sob tempo.', how: 'Sorteie a letra e escreva uma palavra por categoria (nome, animal, fruta, cor, objeto, lugar). Palavra igual à do outro vale 5, diferente vale 10.',
     observe: 'Velocidade de acesso às palavras, ortografia, como lida com a pressão do tempo.' },
-  { id: 'escondida', emoji: '🟩', title: 'Palavra Escondida', group: 'leitura', ages: [8, 12], turn: false,
+  { id: 'escondida', emoji: '🟩', title: 'Palavra Escondida', group: 'leitura', ages: [8, 99], turn: false,
     goal: 'Raciocínio dedutivo e consciência ortográfica.', how: 'Descubra a palavra de 5 letras em até 6 tentativas. Verde: letra no lugar certo; amarelo: a letra existe em outro lugar.',
     observe: 'Se usa as pistas das cores; persistência diante do erro.' },
   { id: 'letras', emoji: '🔠', title: 'Letras Escondidas', group: 'leitura', ages: [6, 12], turn: false,
@@ -243,6 +243,43 @@ export const GAMES = [
   { id: 'imaginei', emoji: '💭', title: 'Imaginei × Aconteceu', group: 'regulacao', ages: [8, 12], turn: false,
     goal: 'Testar previsões ansiosas comparando com o que aconteceu de fato.', how: 'Antes de uma situação que preocupa, escreva o que imagina e dê uma nota. Depois, registre o que aconteceu e compare as notas.',
     observe: 'Catastrofização, diferença entre as notas ao longo das sessões.' },
+  // ---- ferramentas para adolescentes e adultos (public/brinquedoteca-jogos4.js) ----
+  { id: 'registro', emoji: '🧾', title: 'Registro de Pensamentos', group: 'ferramentas', ages: [13, 99], turn: false,
+    goal: 'Identificar pensamentos automáticos, examinar as evidências e construir um pensamento alternativo.', how: 'Preencham juntos, etapa por etapa: situação, pensamento (quanto acredita), emoção (intensidade), evidências a favor e contra, pensamento alternativo e a emoção depois.',
+    observe: 'Temas e crenças que se repetem nos registros; mudança na intensidade da emoção e na crença no pensamento.' },
+  { id: 'distorcoes', emoji: '🕵️', title: 'Detetive das Distorções', group: 'ferramentas', ages: [12, 99], turn: false,
+    goal: 'Psicoeducação sobre distorções cognitivas: reconhecer as armadilhas do pensamento em frases do dia a dia.', how: 'Leia a frase e escolha a armadilha. Depois de cada resposta, conversem sobre um jeito mais equilibrado de pensar. Nas opções, escolha 10, 20 ou 30 frases.',
+    observe: 'Distorções que o paciente reconhece em si; distorções que confunde.' },
+  { id: 'balanca', emoji: '⚖️', title: 'Balança da Decisão', group: 'ferramentas', ages: [13, 99], turn: false,
+    goal: 'Explorar a ambivalência sobre uma mudança, pesando vantagens e desvantagens de mudar e de continuar.', how: 'Escreva o tema. Coloque cada item num dos quatro quadros, com peso de 1 a 5. A balança mostra para que lado pende.',
+    observe: 'Itens de maior peso; ambivalência; falas de mudança que aparecem durante a conversa.' },
+  { id: 'onda', emoji: '🌊', title: 'Surfando a Onda', group: 'ferramentas', ages: [12, 99], turn: false,
+    goal: 'Mostrar na prática que vontades e emoções fortes sobem, chegam ao pico e passam, sem precisar agir sobre elas.', how: 'Escolha o que observar (vontade, raiva, ansiedade). Marque a intensidade de 0 a 10 a cada minuto, respirando devagar. O gráfico mostra a onda.',
+    observe: 'Pico, tempo até baixar, estratégias usadas enquanto a onda passava.' },
+  { id: 'crise', emoji: '🧰', title: 'Caixa de Ferramentas da Crise', group: 'ferramentas', ages: [12, 99], turn: false,
+    goal: 'Montar um plano de segurança para momentos de crise.', how: 'Preencham as sete partes do plano, de cima para baixo. Use as sugestões como ponto de partida e, no fim, salve ou imprima o plano.',
+    observe: 'Sinais de alerta; rede de apoio disponível; restrição de meios. Em risco, siga o protocolo de crise da clínica.' },
+  { id: 'folhas', emoji: '🍃', title: 'Folhas no Rio', group: 'ferramentas', ages: [12, 99], turn: false,
+    goal: 'Praticar a desfusão cognitiva: observar os pensamentos passarem, sem lutar contra eles.', how: 'Conduza a imaginação do rio. A cada pensamento, o paciente escreve e coloca numa folha, que desce o rio.',
+    observe: 'Pensamentos que voltam; vontade de segurar ou empurrar as folhas; como o paciente se sente depois.' },
+  { id: 'valores', emoji: '🧭', title: 'Classificação de Valores', group: 'ferramentas', ages: [13, 99], turn: false,
+    goal: 'Descobrir os valores mais importantes e o quanto eles estão presentes na vida hoje.', how: 'Classifique 30 cartões em muito importante, importante ou pouco importante; escolha os 5 principais e dê uma nota de 0 a 10 para o quanto vive cada um.',
+    observe: 'Distância entre valor e vida atual; valores que geram emoção ou conflito.' },
+  { id: 'roda', emoji: '🎯', title: 'Roda da Vida', group: 'ferramentas', ages: [13, 99], turn: false,
+    goal: 'Avaliar a satisfação com oito áreas da vida e definir metas.', how: 'Toque nos anéis para dar a nota de cada área hoje. Depois mude para “Minha meta” e marque aonde quer chegar.',
+    observe: 'Áreas com nota baixa e grande distância da meta; compare o registro entre sessões.' },
+  { id: 'escada', emoji: '🪜', title: 'Escada de Exposição', group: 'ferramentas', ages: [10, 99], turn: false,
+    goal: 'Montar a hierarquia de exposição gradual para ansiedade, fobias e evitação.', how: 'Liste as situações evitadas com a nota de medo (0 a 100). A escada se ordena sozinha. Marque cada degrau enfrentado e quanto foi o medo na hora.',
+    observe: 'Diferença entre o medo previsto e o vivido; comportamentos de segurança; ritmo de subida.' },
+  { id: 'vinculos', emoji: '🗺️', title: 'Mapa de Vínculos', group: 'ferramentas', ages: [13, 99], turn: false,
+    goal: 'Mapear a rede de apoio e a qualidade das relações (ecomapa).', how: 'Coloque pessoas, grupos e serviços em três distâncias (bem perto, perto, mais longe) e escolha o tipo de relação: apoio, neutra, ambivalente, conflito ou rompida.',
+    observe: 'Fontes de apoio e de conflito; isolamento; quem falta no mapa.' },
+  { id: 'desc', emoji: '💬', title: 'Ensaio de Conversa', group: 'ferramentas', ages: [13, 99], turn: false,
+    goal: 'Preparar e ensaiar uma conversa difícil com a técnica DESC (descrever, expressar, especificar, consequências).', how: 'Monte o roteiro em quatro partes e marque a confiança. Ensaiem com troca de papéis e registre a confiança depois.',
+    observe: 'Acusações ou generalizações no roteiro; postura e tom no ensaio; mudança na confiança.' },
+  { id: 'desafio', emoji: '⏱️', title: 'Desafio das Perguntas', group: 'ferramentas', ages: [12, 99], turn: true,
+    goal: 'Quebrar o gelo e abrir conversa com adolescentes e adultos, das perguntas leves às mais profundas.', how: 'Cada um sorteia e responde na sua vez. Vale trocar a pergunta. Nas opções, escolha só as leves ou as mais profundas.',
+    observe: 'Temas evitados ou que geram mais conversa; abertura ao longo da partida.' },
   ...Decks.games(), // baralhos terapêuticos (conteudo/baralhos/*.md)
 ];
 // catálogo para o navegador (com o nome do grupo)
