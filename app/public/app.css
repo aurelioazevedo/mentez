@@ -4672,3 +4672,6 @@ img.mz2-avxl{display:block}
   .ad-esc li { margin-left: 0; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .ad-river::before, .ad-qcard.up { animation: none; } }
+
+.bq-loading { margin: 60px 0; text-align: center; color: var(--bq-mut); font: 600 15px var(--sans); animation: bq-ld 1.2s ease-in-out infinite alternate; }
+@keyframes bq-ld { from { opacity: .45; } }

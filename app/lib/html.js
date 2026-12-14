@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as Tenancy from './tenancy.js';
 import * as Brand from './brand.js';
 import * as Styles from './styles.js';
+import * as PlayBundle from './playbundle.js';
 import { can, ROLES } from './perm.js';
 
 // Templates HTML seguros: tudo é escapado, exceto valores marcados com raw().
@@ -227,6 +228,7 @@ ${u && Tenancy.multi() && HELPBOT.on ? html`<div class="hb${/(?:^|;\s*)hb_seen=1
 </div>` : ''}
 ${ui !== 'lateral' ? raw('<div class="glass-tip" aria-hidden="true"></div>') : ''}
 <script src="/static/app.js?v=${VERSION}"></script>
+${active !== 'brinquedoteca' && nav.some(([, , ic]) => ic === 'brinquedoteca') ? raw(`<link rel="prefetch" href="${PlayBundle.url()}" as="script">`) : ''}
 </body></html>`;
 }
 

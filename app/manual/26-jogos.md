@@ -4,7 +4,7 @@ resumo: Jogos terapêuticos para crianças, ferramentas terapêuticas e baralhos
 icone: toy
 ordem: 26
 publico: equipe
-atualizado: 2026-12-13
+atualizado: 2026-12-14
 palavras: jogos, ferramentas terapêuticas, registro de pensamentos, RPD, distorções cognitivas, balança decisória, entrevista motivacional, surfar a vontade, fissura, plano de segurança, plano de crise, suicídio, folhas no rio, desfusão, valores, roda da vida, exposição, hierarquia de exposição, ecomapa, rede de apoio, DESC, assertividade, quebra-gelo, perguntas para adolescentes, baralho, baralho do ânimo, baralho do casal, relacionamento, casal, ciúme, estresse, burnout, esgotamento, regulação emocional, aceitação, atenção plena, mindfulness, act, procrastinação, foco, parentalidade, mães, pais, cuidadores, mudanças, recomeço, separação, aposentadoria, sono, insônia, descanso, hábitos, álcool, dependência, compulsão, entrevista motivacional, recaída, imagem corporal, alimentação, comer emocional, depressão, desânimo, ativação comportamental, blocos, encaixar blocos, peças que caem, encaixa blocos, chuva de blocos, lousa grande, quadro grande, desenhar na tela toda, desenhar deitado, horizontal, monte, virar carta, animação, autoconfiança, autoeficácia, uso de telas, vício em jogos, videogame, celular, redes sociais, comportamento, combinados, regras, limites, TOD, raiva, crenças centrais, regras de vida, propósito, valores, sentido de vida, habilidades sociais, assertividade, role-play, baralho da autoestima, baralho da ansiedade, pânico, crise de pânico, baralho do luto, perda, baralhos terapêuticos, cartas, adolescentes, adultos, baralho das emoções, baralho dos pensamentos, modelo cognitivo, distorções cognitivas, o que você faria, tcc, psicoeducação, teclado cobre o campo, teclado do celular, alinhar jogo ao topo, vez de quem joga, sua vez, centralizar jogo, ficha clínica, funções executivas, intensidade, demanda, condições, brinquedoteca, tabuada, sílabas, rimas, autoestima, empatia, habilidades sociais, atenção, controle inibitório, tela cheia, fullscreen, prontuário, linha do tempo, meet, zoom, link de jogos, brincar, jogos, jogo, ludoterapia, lúdico, criança, infantil, atendimento infantil, brincar, termômetro das emoções, roleta das emoções, jogo da memória, damas, quatro em linha, desenho, respiração, preocupações, perguntas, adivinhe a palavra, sequência
 ---
 # Jogos (jogos terapêuticos e baralhos)
@@ -16,6 +16,8 @@ O módulo **Jogos** reúne jogos terapêuticos para crianças de 3 a 12 anos, fe
 - **Estudo:** para você conhecer os jogos. Nada é salvo.
 
 Está incluído em todos os planos. Fica no menu **Jogos**.
+
+Os jogos vêm num arquivo só, que o navegador já baixa enquanto você usa as outras telas do sistema e guarda até os jogos mudarem: ao clicar em **Jogos**, o catálogo abre na hora. Só na primeira vez (ou logo depois de uma atualização dos jogos) aparece por um instante o aviso “Carregando os jogos…”.
 
 ## Jogos disponíveis
 São 85 jogos (73 infantis e 12 ferramentas para adolescentes e adultos) e 23 baralhos, organizados por objetivo:
