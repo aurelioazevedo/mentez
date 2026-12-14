@@ -195,7 +195,7 @@ catalog.get('/', (req, res) => {
   const all = Object.values(S.INSTRUMENTS);
   const list = all.filter((I) => (!cat || I.category === cat) && (!qy || `${I.short} ${I.title} ${I.domain}`.toLowerCase().includes(qy)));
   const cats = [...new Set(all.map((I) => I.category))];
-  send(res, page(req, { title: 'Instrumentos', active: 'pacientes', body: html`<header class="ph"><div><p class="eyebrow">Avaliação e acompanhamento</p><h1>Instrumentos</h1>
+  send(res, page(req, { title: 'Instrumentos', active: 'instrumentos', body: html`<header class="ph"><div><p class="eyebrow">Avaliação e acompanhamento</p><h1>Instrumentos</h1>
       <p class="muted">${all.length} instrumentos de uso livre, com versão brasileira. Aplique pela ficha do paciente (aba Escalas): na sessão, por link, WhatsApp ou portal.</p></div></header>
     <form class="filters" method="get"><input type="search" name="q" value="${req.query.q || ''}" placeholder="Buscar por nome ou tema" aria-label="Buscar">
       <select name="cat" data-autosubmit><option value="">Todas as áreas</option>${cats.map((c) => html`<option value="${c}" ${c === cat ? raw('selected') : ''}>${CATEGORY[c] || c}</option>`)}</select></form>
@@ -206,7 +206,7 @@ catalog.get('/', (req, res) => {
 });
 catalog.get('/:key', (req, res, next) => {
   const I = S.INSTRUMENTS[req.params.key]; if (!I) return next();
-  send(res, page(req, { title: I.short, active: 'pacientes', body: html`<header class="ph"><div><p class="eyebrow"><a class="link" href="/instrumentos">Instrumentos</a> · ${CATEGORY[I.category] || ''}</p><h1>${I.title}</h1><p class="muted">${I.domain}</p></div></header>
+  send(res, page(req, { title: I.short, active: 'instrumentos', body: html`<header class="ph"><div><p class="eyebrow"><a class="link" href="/instrumentos">Instrumentos</a> · ${CATEGORY[I.category] || ''}</p><h1>${I.title}</h1><p class="muted">${I.domain}</p></div></header>
     <section class="card"><h2>Resumo</h2><ul class="plain">
       <li><b>Itens:</b> ${I.itemDefs.length} · <b>Tempo:</b> cerca de ${I.minutes} min · <b>Público:</b> ${ageTxt(I) || '—'} · <b>Quem responde:</b> ${RESPONDENT[I.respondent]}</li>
       <li><b>Pontuação:</b> ${I.scales.map((sc) => `${sc.label} (${sc.rule === 'mean' ? 'média' : sc.rule === 'count' ? `nº de itens ≥ ${sc.atLeast}` : 'soma'}${sc.mult > 1 ? ` × ${sc.mult}` : ''}, 0–${sc.max})`).join('; ')}</li>
