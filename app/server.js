@@ -67,7 +67,7 @@ import * as RL from './lib/ratelimit.js';
 import * as Nfse from './lib/nfse.js';
 import { settings as nfseSettings, notes as nfseNotes, mySettings as nfseMine } from './routes/nfse.js';
 import { settings as teleSettings, account as teleAccount, staff as teleStaff, patient as telePatient } from './routes/tele.js';
-import { staff as scaleStaff, publicScale } from './routes/scales.js';
+import { staff as scaleStaff, publicScale, catalog as instrCatalog } from './routes/scales.js';
 import { birthdays as engageBirthdays, survey as engageSurvey, publicSurvey, followup as surveyFollowup } from './routes/engage.js';
 import { settings as notifySettings, publicLink as notifyLink } from './routes/notify.js';
 import { webhook as gatewayWebhook, webhookMercadoPago, actions as gatewayActions, settings as gatewaySettings } from './routes/gateway.js';
@@ -301,7 +301,7 @@ app.get('/v/:code', (req, res, next) => verifyPage(req, res).catch(next)); // ve
 app.use('/paciente', portalRoutes); // portal do paciente (login próprio, pelo WhatsApp)
 app.use('/brincar', playKid); // Brinquedoteca com Meet/Zoom: página de jogos da criança (link da sessão)
 app.use('/tc', telePatient); // teleconsulta própria: sala do paciente (link da sessão)
-app.use('/e', publicScale); // escalas (PHQ-9, GAD-7): link do paciente
+app.use('/e', publicScale); // instrumentos (PHQ-9, GAD-7, DASS-21…): link do paciente
 app.use('/s', publicSurvey); // pesquisa de satisfação (link do paciente)
 app.use('/l', notifyLink); // lembrete por e-mail/SMS: confirmar ou remarcar
 app.use('/agendar', publicBooking); // agendamento online pelo paciente
@@ -381,6 +381,7 @@ app.use('/documentos', requirePerm('prontuario'), psyDocRoutes);
 app.use('/assinar', requirePerm('prontuario'), signFileRoutes); // assinatura digital de recibos e do prontuário
 app.get('/assinatura/retorno', requirePerm('prontuario'), (req, res, next) => cloudReturn(req, res).catch(next)); // volta da certificadora (certificado em nuvem)
 app.use('/escalas', requirePerm('prontuario'), scaleStaff);
+app.use('/instrumentos', requirePerm('prontuario'), instrCatalog);
 app.use('/sessao-ia', requirePerm('prontuario'), sessionAiRoutes);
 app.use('/mensagem-paciente', requirePerm('prontuario'), patMsgRoutes);
 app.use('/portal-paciente', requirePerm('cadastro'), portalStaff);

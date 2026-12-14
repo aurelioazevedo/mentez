@@ -1715,7 +1715,9 @@ td.bi-hc.na { background: transparent; }
 .sc-item { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; margin: 0; background: var(--surface); }
 .sc-item legend { padding: 0 4px; font-size: 15px; line-height: 1.45; display: flex; gap: 8px; }
 .sc-n { flex: 0 0 24px; height: 24px; border-radius: 50%; background: var(--creme); color: var(--marrom-deep); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
-.sc-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.sc-opts { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 6px; margin-top: 10px; }
+.sc-opts.many { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.sc-sec { font-size: 15px; margin: 14px 0 2px; color: var(--marrom-deep); }
 .sc-opts label { position: relative; cursor: pointer; }
 .sc-opts input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .sc-opts span { display: grid; place-items: center; text-align: center; min-height: 44px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 13px; line-height: 1.25; }
@@ -1750,6 +1752,15 @@ td.bi-hc.na { background: transparent; }
 .sc-x span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 @media (max-width: 640px) { .sc-plot { margin-right: 0; } .sc-band { right: 0; } .sc-band span { font-size: 10px; right: 4px; } .sc-x { margin-right: 0; } }
 .sc-hist summary { cursor: pointer; color: var(--terracota); margin-top: 12px; }
+.sc-multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.sc-multi .sc-plot { height: 150px; }
+.sc-plot.nob { margin-right: 0; } .sc-plot.nob + .sc-x { margin-right: 0; }
+.sc-chart figcaption { margin-bottom: 4px; }
+.ins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ins-card { display: block; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--surface); color: inherit; text-decoration: none; }
+.ins-card:hover { border-color: var(--terracota); }
+.ins-card h3 { margin: 0 0 4px; font-size: 16px; } .ins-card p { margin: 4px 0 0; }
+.ins-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .ins-meta span { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--neutral-bg); }
 .sc-app { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
 .sc-ans { padding-left: 20px; margin: 6px 0; font-size: 13.5px; }
 .sc-ans li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
