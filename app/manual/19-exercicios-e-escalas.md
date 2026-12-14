@@ -25,7 +25,7 @@ palavras: exercício, tarefa de casa, registro de pensamentos, folha, biblioteca
 5. Para reaplicar sozinho (a cada 2, 4, 8 ou 12 semanas), use **Reaplicar automaticamente** no cartão do instrumento.
 
 ## Catálogo de instrumentos
-O catálogo fica em [Instrumentos](/instrumentos) (também pelo link **Ver o catálogo de instrumentos** na aba Escalas). Cada instrumento mostra itens, tempo, público, quem responde, como é pontuado, fonte, licença e validação brasileira.
+O catálogo fica no menu **Instrumentos** ([abrir](/instrumentos)), e também pelo link **Ver o catálogo de instrumentos** na aba Escalas da ficha. Cada instrumento mostra itens, tempo, público, quem responde, como é pontuado, fonte, licença e validação brasileira.
 
 Disponíveis hoje (todos de uso livre, versão brasileira):
 - **PHQ-9**: sintomas depressivos (0–27, cinco faixas). O item 9 gera alerta.

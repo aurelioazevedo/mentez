@@ -4,7 +4,7 @@ resumo: Como se localizar no sistema: menu lateral, busca, notificações, modo 
 icone: home
 ordem: 1
 publico: equipe
-atualizado: 2026-12-10
+atualizado: 2026-12-14
 palavras: próxima sessão, iniciar sessão, em atendimento, menu, painel, dashboard, busca, notificação, sino, modo escuro, instalar aplicativo, celular, seu dia, resumo
 ---
 # Início, menu e navegação
@@ -16,7 +16,9 @@ palavras: próxima sessão, iniciar sessão, em atendimento, menu, painel, dashb
 - **CRM**: contatos novos até a primeira sessão.
 - **Marketing**: reativação, aniversários, cartão digital, link na bio, site e Bem-Estar Mental.
 - **Pacientes**: lista e ficha completa de cada paciente.
-- **Exercícios** e **Escalas**: materiais e questionários para os pacientes (se ligados).
+- **Exercícios**: materiais para os pacientes (se ligado).
+- **Jogos**: jogos, ferramentas terapêuticas e baralhos para a sessão.
+- **Instrumentos**: catálogo de escalas e questionários de avaliação (PHQ-9, GAD-7, DASS-21, PCL-5…). A aplicação é feita na aba **Escalas** da ficha do paciente.
 - **Financeiro**, **Relatórios**, **Locação** (se ligada) e **Usuários**.
 - **Recolher menu** deixa só os ícones. No celular, o menu abre pelo botão no topo.
 
