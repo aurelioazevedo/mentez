@@ -1,0 +1,48 @@
+{
+  "key": "phq9",
+  "short": "PHQ-9",
+  "title": "Questionário sobre a saúde do paciente (PHQ-9)",
+  "domain": "Sintomas depressivos",
+  "category": "humor",
+  "ages": [12,99],
+  "respondent": "paciente",
+  "minutes": 2,
+  "intro": "Durante as últimas 2 semanas, com que frequência você foi incomodado(a) por qualquer um dos problemas abaixo?",
+  "options": [
+    ["Nenhuma vez",0],
+    ["Vários dias",1],
+    ["Mais da metade dos dias",2],
+    ["Quase todos os dias",3]
+  ],
+  "items": [
+    "Pouco interesse ou pouco prazer em fazer as coisas",
+    "Se sentir “para baixo”, deprimido(a) ou sem perspectiva",
+    "Dificuldade para pegar no sono ou permanecer dormindo, ou dormir mais do que de costume",
+    "Se sentir cansado(a) ou com pouca energia",
+    "Falta de apetite ou comendo demais",
+    "Se sentir mal consigo mesmo(a) — ou achar que você é um fracasso ou que decepcionou sua família ou você mesmo(a)",
+    "Dificuldade para se concentrar nas coisas, como ler o jornal ou ver televisão",
+    "Lentidão para se movimentar ou falar, a ponto das outras pessoas perceberem? Ou o oposto — estar tão agitado(a) ou irrequieto(a) que você fica andando de um lado para o outro muito mais do que de costume",
+    "Pensar em se ferir de alguma maneira ou que seria melhor estar morto(a)"
+  ],
+  "func": true,
+  "max": 27,
+  "mcid": 5,
+  "bands": [
+    [0,4,"Mínimos"],
+    [5,9,"Leves"],
+    [10,14,"Moderados"],
+    [15,19,"Moderadamente graves"],
+    [20,27,"Graves"]
+  ],
+  "alerts": [
+    {"item":9,"min":1,"title":"item 9 do PHQ-9 positivo","msg":"Indicou pensamentos de se ferir ou de que seria melhor estar morto(a). Avalie o risco o quanto antes."}
+  ],
+  "source": "Spitzer, Williams, Kroenke e colaboradores (Pfizer) — uso livre. Versão em português do Brasil.",
+  "license": "Uso livre (Pfizer): reprodução, tradução e distribuição sem necessidade de permissão.",
+  "validation": "Santos IS et al. (2013), Cad Saúde Pública 29(8):1533-43.",
+  "publicado": true,
+  "order": 1,
+  "remissionBelow": 5,
+  "responseFrom": 10
+}

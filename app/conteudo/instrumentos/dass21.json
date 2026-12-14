@@ -1,0 +1,52 @@
+{
+  "key": "dass21",
+  "short": "DASS-21",
+  "title": "Escalas de Depressão, Ansiedade e Estresse (DASS-21)",
+  "domain": "Depressão, ansiedade e estresse",
+  "category": "humor",
+  "ages": [14,99],
+  "respondent": "paciente",
+  "minutes": 5,
+  "intro": "Por favor, leia cuidadosamente cada uma das afirmações abaixo e marque a opção que indique o quanto ela se aplicou a você durante a última semana.",
+  "options": [
+    ["Não se aplicou de maneira alguma",0],
+    ["Aplicou-se em algum grau, ou por pouco de tempo",1],
+    ["Aplicou-se em um grau considerável, ou por uma boa parte do tempo",2],
+    ["Aplicou-se muito, ou na maioria do tempo",3]
+  ],
+  "items": [
+    "Achei difícil me acalmar",
+    "Senti minha boca seca",
+    "Não consegui vivenciar nenhum sentimento positivo",
+    "Tive dificuldade em respirar em alguns momentos (ex. respiração ofegante, falta de ar, sem ter feito nenhum esforço físico)",
+    "Achei difícil ter iniciativa para fazer as coisas",
+    "Tive a tendência de reagir de forma exagerada às situações",
+    "Senti tremores (ex. nas mãos)",
+    "Senti que estava sempre nervoso",
+    "Preocupei-me com situações em que eu pudesse entrar em pânico e parecesse ridículo (a)",
+    "Senti que não tinha nada a desejar",
+    "Senti-me agitado",
+    "Achei difícil relaxar",
+    "Senti-me depressivo (a) e sem ânimo",
+    "Fui intolerante com as coisas que me impediam de continuar o que eu estava fazendo",
+    "Senti que ia entrar em pânico",
+    "Não consegui me entusiasmar com nada",
+    "Senti que não tinha valor como pessoa",
+    "Senti que estava um pouco emotivo/sensível demais",
+    "Sabia que meu coração estava alterado mesmo não tendo feito nenhum esforço físico (ex. aumento da frequência cardíaca, disritmia cardíaca)",
+    "Senti medo sem motivo",
+    "Senti que a vida não tinha sentido"
+  ],
+  "scales": [
+    {"key":"dep","label":"Depressão","items":[3,5,10,13,16,17,21],"rule":"sum","mult":2,"abbr":"D"},
+    {"key":"ans","label":"Ansiedade","items":[2,4,7,9,15,19,20],"rule":"sum","mult":2,"abbr":"A"},
+    {"key":"est","label":"Estresse","items":[1,6,8,11,12,14,18],"rule":"sum","mult":2,"abbr":"E"}
+  ],
+  "primary": "dep",
+  "note": "Pontuação de cada escala = soma dos 7 itens × 2 (equivalente à DASS de 42 itens). Os rótulos de gravidade (normal a extremamente grave) constam só no manual da DASS (Lovibond & Lovibond, 1995) e não são exibidos aqui. A DASS é uma medida dimensional: compare as pontuações ao longo do tempo.",
+  "source": "Lovibond, S.H. & Lovibond, P.F. (1995). Manual for the Depression Anxiety Stress Scales. Versão brasileira: Vignola, R.C.B. & Tucci, A.M. (UNIFESP), distribuída em psy.unsw.edu.au/dass.",
+  "license": "Domínio público (DASS FAQ 3: a permissão não é necessária). Aplicação on-line permitida para pacientes cadastrados, com o resultado só para o profissional (FAQ 9 e 21).",
+  "validation": "Vignola RCB, Tucci AM (2014). Adaptation and validation of the DASS to Brazilian Portuguese. J Affect Disord 155:104-9.",
+  "publicado": true,
+  "order": 3
+}

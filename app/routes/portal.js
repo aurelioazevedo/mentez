@@ -200,7 +200,7 @@ async function pendingOf(req) {
   const [terms, ex, scl, pre] = await Promise.all([c.showTerms ? P.terms(p.id) : [], c.showExercises ? P.exercises(p.id) : [], Scales.pendingForPortal(p.id), Intake.pendingFor(p.id)]);
   return [
     ...pre.map((l) => ({ href: `${BASE}/pre/${l.id}`, icon: '🗒️', title: 'Formulário da 1ª consulta', sub: `${l.title} · cerca de 5 minutos` })),
-    ...scl.map((x) => ({ href: `${BASE}/questionarios/${x.id}`, icon: '📋', title: Scales.INSTRUMENTS[x.instrument]?.short ? `${Scales.INSTRUMENTS[x.instrument].short} · questionário` : 'Questionário de acompanhamento', sub: `cerca de 2 minutos · até ${brDate(x.expires_at)}`, badge: 'Para responder' })),
+    ...scl.map((x) => ({ href: `${BASE}/questionarios/${x.id}`, icon: '📋', title: Scales.INSTRUMENTS[x.instrument]?.short ? `${Scales.INSTRUMENTS[x.instrument].short} · questionário` : 'Questionário de acompanhamento', sub: `cerca de ${Scales.INSTRUMENTS[x.instrument]?.minutes || 2} minutos · até ${brDate(x.expires_at)}`, badge: 'Para responder' })),
     ...terms.filter((t) => t.status === 'pendente' && String(t.expires_at) > nowLocal()).map((t) => ({ href: `${BASE}/termos/${t.id}`, icon: '📄', title: 'Termo para ler e aceitar', sub: JSON.parse(t.docs).map((d) => d.title).join(', '), badge: 'Pendente' })),
     ...ex.filter((e) => ['enviado', 'aberto'].includes(e.status) && String(e.expires_at) > nowLocal()).map((e) => ({ href: `${BASE}/exercicios/${e.id}`, icon: '📝', title: byKey(e.exercise_key)?.title || 'Exercício', sub: `enviado em ${brDate(e.created_at)} · até ${brDate(e.expires_at)}`, badge: e.status === 'aberto' ? 'Começado' : 'Novo' })),
   ];
