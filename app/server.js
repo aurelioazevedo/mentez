@@ -143,6 +143,7 @@ app.get('/robots.txt', async (req, res, next) => {
   if (Tenancy.multi() && (Dir.isHost(req.hostname) || (await Sites.resolveHost(req.hostname).catch(() => undefined)) !== undefined)) return next(); // site da clínica e Bem-Estar Mental: robots próprio
   res.type('text/plain').send('User-agent: *\nDisallow: /\n');
 });
+app.get('/static/jogos.js', (req, res) => import('./lib/playbundle.js').then((B) => B.serve(req, res)).catch(() => res.status(500).end())); // jogos num arquivo só (lib/playbundle.js)
 app.get('/static/baralhos.js', (req, res) => import('./lib/decks.js').then((D) => { res.type('application/javascript').set('Cache-Control', req.query.v === D.version() ? 'public, max-age=31536000, immutable' : 'no-cache').send(D.script()); }).catch(() => res.status(500).end())); // cartas dos baralhos (conteudo/baralhos)
 // ?baixar=1 em qualquer arquivo: força “baixar” (Content-Disposition: attachment). No aplicativo instalado do Android
 // é o único jeito de o arquivo ir para Downloads com o nome certo (o link do próprio arquivo abre um leitor sem salvar).

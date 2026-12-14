@@ -1,6 +1,6 @@
 // Demonstração pública dos Jogos (app.mentez.com.br/experimente/jogos), exibida dentro do site mentez.com.br.
 // Só dois jogos (Termômetro das Emoções e Baralho das Emoções), no modo de uma tela só, sem login e sem salvar nada.
-import * as Decks from '../lib/decks.js';
+import * as PlayBundle from '../lib/playbundle.js';
 import * as T from '../lib/tenancy.js';
 import * as Play from '../lib/play.js';
 import { bare, html, raw, VERSION } from '../lib/html.js';
@@ -23,9 +23,9 @@ export function mount(handle) {
     res.removeHeader('X-Frame-Options');
     res.set({ 'Content-Security-Policy': csp, 'Cache-Control': 'public, max-age=300' });
     send(res, bare('Experimente os Jogos', html`<main class="bq-demo">
-      <section class="bq-page" data-bq-page data-mode="estudo"></section>
+      <section class="bq-page" data-bq-page data-mode="estudo"><p class="bq-loading">Carregando os jogos…</p></section>
       <script type="application/json" id="bq-cfg">${json({ catalog, proName: 'Terapeuta', canLog: false, open })}</script>
-      <script src="/static/baralhos.js?v=${Decks.version()}" defer></script><script src="/static/brinquedoteca-jogos.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos2.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos3.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca-jogos4.js?v=${VERSION}" defer></script><script src="/static/brinquedoteca.js?v=${VERSION}" defer></script>
+      <script src="${PlayBundle.url()}" defer></script>
     </main>`, 'bare bq-kid-body bq-demo-body', req, { suffix: 'Mentez' }));
   });
 }
