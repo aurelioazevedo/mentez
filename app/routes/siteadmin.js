@@ -307,13 +307,19 @@ ed.post('/apagar', async (req, res) => {
 });
 
 // ---------- Versões publicadas ----------
+const SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const EYE = SVG('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+const UNDO = SVG('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>');
+const CLOCK = SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>');
+const EYE_LIVE = SVG('<path d="M5 12.5 10 17l9-10"/>');
 ed.get('/versoes', async (req, res) => {
   const list = await Sites.versions(req.sp);
   send(res, await shell(req, 'versoes', 'Versões', html`<section class="card"><h2>Versões publicadas</h2>
     <p class="muted small">Cada vez que você publica, a versão fica guardada (as 15 últimas). Dá para ver como estava e trazer de volta para o rascunho; depois é só publicar de novo.</p>
-    ${list.length ? html`<ul class="list">${list.map((v, i) => html`<li class="site-dom"><span><b>${brDateTime(v.created_at)}</b>${i === 0 ? html` <span class="badge b-realizada">atual</span>` : ''}<br><small class="muted">${v.user_name ? `por ${v.user_name}` : ''}</small></span>
-      <span class="actions"><a class="btn ghost btn-sm" href="${req.sb}/versoes/${v.id}" target="_blank" rel="noopener">Ver</a>
-      <form method="post" action="${req.sb}/versoes/${v.id}/restaurar" data-confirm="Trazer esta versão para o rascunho? O rascunho atual é substituído (o que está no ar não muda até você publicar)."><button class="btn ghost btn-sm">Restaurar no rascunho</button></form></span></li>`)}</ul>` : html`<p class="muted">Nenhuma versão ainda: elas aparecem aqui depois da primeira publicação.</p>`}</section>`));
+    ${list.length ? html`<ul class="ver-list">${list.map((v, i) => html`<li class="ver-row${i === 0 ? ' is-cur' : ''}">
+      <div class="ver-meta"><span class="ver-ic" aria-hidden="true">${raw(i === 0 ? EYE_LIVE : CLOCK)}</span><div><b>${brDateTime(v.created_at)}</b>${i === 0 ? html`<span class="ver-tag">No ar</span>` : ''}<small class="muted">${v.user_name ? `Publicado por ${v.user_name}` : 'Publicado'}</small></div></div>
+      <div class="ver-acts"><a class="ver-btn" href="${req.sb}/versoes/${v.id}" target="_blank" rel="noopener">${raw(EYE)}<span>Ver</span></a>
+      ${html`<form method="post" action="${req.sb}/versoes/${v.id}/restaurar" data-confirm="Trazer esta versão para o rascunho? O rascunho atual é substituído (o que está no ar não muda até você publicar)."><button class="ver-btn">${raw(UNDO)}<span>Restaurar no rascunho</span></button></form>`}</div></li>`)}</ul>` : html`<p class="muted">Nenhuma versão ainda: elas aparecem aqui depois da primeira publicação.</p>`}</section>`));
 });
 ed.get('/versoes/:id', async (req, res) => {
   const site = await Sites.version(Number(req.params.id), req.sp); if (!site) return res.status(404).send('Versão não encontrada.');
