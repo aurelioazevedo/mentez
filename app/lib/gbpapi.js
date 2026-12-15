@@ -20,7 +20,10 @@ const READ = 'name,title,phoneNumbers,websiteUri,profile,categories,storefrontAd
 export async function config() { try { return JSON.parse((await getSetting('gbp_api')) || '{}'); } catch { return {}; } }
 async function saveConfig(patch) { const c = { ...(await config()), ...patch }; await setSetting('gbp_api', JSON.stringify(c)); return c; }
 export const connected = (c) => !!(c?.refresh_enc && !c.error);
-export const available = async () => !!(await G.config());
+// Integração direta (conectar, publicar, responder avaliações, desempenho): por enquanto só no ambiente de testes,
+// enquanto o Google não aprova o acesso. Em produção fica só o “copiar e colar” (MENTEZ_GBP_API=1 liga).
+export const enabled = () => process.env.MENTEZ_GBP_API === '1' || process.env.MENTEZ_ENV === 'dev';
+export const available = async () => enabled() && !!(await G.config());
 
 export async function authUrl(req, uid) {
   const g = await G.config(); if (!g) return null;

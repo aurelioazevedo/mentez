@@ -20,7 +20,7 @@ r.get('/', async (req, res) => {
   const sv = await G.saved(); const inp = sv?.inputs || {};
   const when = sv ? new Date(sv.at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const filled = f.rows.filter((x) => x.value).length;
-  const gc = await GBA.config(); const gOn = GBA.connected(gc) && !!gc.location; const posted = new Set(gc.posted || []);
+  const gc = await GBA.config(); const gOn = GBA.enabled() && GBA.connected(gc) && !!gc.location; const posted = new Set(gc.posted || []);
   send(res, page(req, { title: 'Marketing · Perfil no Google', active: 'marketing', body: html`<header class="ph"><div><p class="eyebrow">Marketing</p><h1>Perfil no Google</h1>
       <p class="muted">O cartão do consultório no Google Maps e na pesquisa (Perfil da Empresa, antigo Google Meu Negócio). É gratuito e costuma trazer muitos contatos.</p></div>
       <div class="ph-actions"><a class="btn" href="https://business.google.com/create" target="_blank" rel="noopener">Abrir o Perfil da Empresa</a></div></header>
@@ -135,6 +135,8 @@ async function googleSection(req, f, sv) {
   </section>`;
 }
 const gback = (res, msg, kind = 'ok') => res.flash(msg, kind).redirect('/marketing/perfil-google#google');
+// integração direta desligada (produção): as rotas do Google respondem com o aviso
+r.use('/google', (req, res, next) => (GBA.enabled() ? next() : req.method === 'GET' || !req.is('json') ? gback(res, 'A publicação direta no Google ainda não está disponível. Copie os textos e cole no Perfil da Empresa.', 'warn') : res.status(400).json({ ok: false, error: 'A publicação direta no Google ainda não está disponível.' })));
 const gguard = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { gback(res, e.message, 'err'); } };
 r.get('/google/conectar', gguard(async (req, res) => {
   const u = await GBA.authUrl(req, req.user.id);

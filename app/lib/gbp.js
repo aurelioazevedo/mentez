@@ -166,6 +166,7 @@ export async function postBlog(slug) {
   return r;
 }
 export async function autoTick() {
+  if (!GBA.enabled()) return;
   const c = await GBA.config();
   if (!GBA.connected(c) || !c.location || !c.autoBlog) return;
   // módulo fora do plano da clínica (Painel → Planos): não publica
