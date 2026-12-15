@@ -29,10 +29,11 @@ export function gate(req, res, next) {
 // Depois do login: recursos que o plano não inclui
 export async function features(req, res, next) {
   const t = T.current(); if (!t) return next();
-  const hit = Billing.FEATURE_PATHS.find(([r]) => r.test(req.path));
-  if (!hit) return next();
   const feats = await Billing.featuresOf(t);
-  if (Billing.has(feats, hit[1])) return next();
+  // caminhos fora do plano: page() esconde os links deles nos menus de abas (ex.: Marketing → Google Ads)
+  req.hidePaths = Billing.FEATURE_PATHS.filter(([, k]) => !Billing.has(feats, k)).map(([r]) => r);
+  const hit = Billing.FEATURE_PATHS.find(([r]) => r.test(req.path));
+  if (!hit || Billing.has(feats, hit[1])) return next();
   const plans = (await Billing.plans()).filter((p) => p.public && Billing.has(p.features, hit[1]));
   res.status(402);
   send(res, page(req, { title: 'Recurso de outro plano', active: '', body: html`<section class="card center-card"><h1>${Billing.FEATURES[hit[1]] || 'Convênios'}</h1>

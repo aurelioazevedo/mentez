@@ -154,6 +154,8 @@ export const avatar = (u, cls = '') => (u?.photo_v
 // Áreas que cada tela acompanha ao vivo (o Início acompanha tudo).
 const LIVE = { marketing: 'agenda,pacientes', home: '*', recepcao: 'agenda,financeiro', agenda: 'agenda,pacientes', crm: 'crm', pacientes: 'pacientes,agenda,financeiro,exercicios,crm', exercicios: 'exercicios,pacientes', financeiro: 'financeiro,pacientes', relatorios: 'agenda,financeiro,pacientes', usuarios: 'usuarios', config: 'config,crm', conta: 'usuarios' };
 export function page(req, { title, active = '', body, flash = '', live = null }) {
+  // abas que levam a recursos fora do plano da clínica não aparecem
+  if (req.hidePaths?.length && body instanceof Raw) body = new Raw(String(body).replace(/<nav class="tabs"[^>]*>[\s\S]*?<\/nav>/g, (nav) => nav.replace(/<a href="([^"#?]+)[^"]*"[^>]*>[\s\S]*?<\/a>/g, (a, href) => (req.hidePaths.some((r) => r.test(href)) ? '' : a))));
   const f = flash || req.flash;
   const u = req.user;
   const nav = NAV.filter(([, , , perms, feat]) => (!feat || FEATURES[feat]) && (!perms || perms.some((p) => can(u, p))));

@@ -4,7 +4,7 @@ resumo: Reativação de pacientes, aniversários, pesquisa de satisfação, cart
 icone: megaphone
 ordem: 13
 publico: equipe
-atualizado: 2026-12-07
+atualizado: 2026-12-15
 palavras: marketing, google ads, anúncio, reativação, pacientes inativos, aniversário, parabéns, pesquisa de satisfação, nps, cartão digital, link na bio, instagram, qr code, indique e ganhe, indicação
 ---
 # Marketing e relacionamento
@@ -30,6 +30,8 @@ Todas as mensagens seguem as normas de publicidade da psicologia (sem promessas 
 [Configurações → Indique e ganhe](/configuracoes/indicacao): compartilhe seu link com colegas; quando assinam, você ganha desconto. O desconto é progressivo, pelo número de clínicas indicadas que contam para ele (ex.: 1 assinante = 10%, 2 = 20%…), e é aplicado sozinho na mensalidade. Conforme a regra em vigor, cada clínica indicada conta **enquanto for assinante** ou **por um número de meses a partir do 1º pagamento dela**; nesse caso, a lista de clínicas indicadas mostra até quando cada uma conta. Há um teto: o desconto não passa do limite definido pela Mentez, e a mensalidade nunca fica abaixo de R$ 5,00. Quem chega pelo seu link ganha dias a mais de teste grátis. Para quem não é clínica e quer ganhar comissão em dinheiro divulgando a Mentez, veja **Programa de afiliados da Mentez**.
 
 ## Google Ads
+As abas **Site**, **Google Ads** e **Perfil no Google** só aparecem no menu de Marketing quando o plano da clínica inclui o recurso.
+
 Para anunciar na pesquisa do Google e medir os contatos que vieram do anúncio, veja o artigo **Google Ads e Perfil da Empresa** (Marketing → Google Ads).
 
 ## Perfil no Google (Google Meu Negócio)
