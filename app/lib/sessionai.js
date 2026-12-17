@@ -12,6 +12,10 @@ import * as Agent from './agent.js';
 import * as PsyDocs from './psydocs.js';
 import * as Live from './live.js';
 import * as RT from './richtext.js';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
 export const MAX_BYTES = 24 * 1024 * 1024; // limite de arquivo dos provedores de transcrição (25 MB)
 export const MAX_CHUNK = 3 * 1024 * 1024;
@@ -156,19 +160,61 @@ Regras:
 async function step(id, s) { await q('UPDATE session_rec SET step = ? WHERE id = ?', [s, id]); }
 async function fail(id, msg) { await q("UPDATE session_rec SET status = 'erro', step = NULL, error = ? WHERE id = ?", [String(msg).slice(0, 300), id]); Live.emit('sessao-ia'); }
 
-// Transcreve o áudio guardado de uma gravação (as partes, em ordem)
-async function transcribeRec(rec, k) {
+// Transcreve o áudio guardado de uma gravação (as partes, em ordem).
+// Sessões longas são divididas em trechos de 10 min (ffmpeg): os provedores limitam o tamanho de cada envio e, no
+// plano gratuito do Groq, os segundos de áudio por hora (1.800 s). Quando o limite por hora é atingido, o sistema
+// espera o tempo que o provedor indica e continua sozinho, mostrando a espera na tela.
+const PIECE_S = 600;
+let ffOk = null;
+const hasFfmpeg = () => (ffOk ??= new Promise((ok) => { try { const p = spawn('ffmpeg', ['-version'], { stdio: 'ignore' }); p.on('error', () => ok(false)); p.on('close', (c) => ok(c === 0)); } catch { ok(false); } }));
+async function splitAudio(buf, ext) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mz-rec-'));
+  try {
+    await fs.chmod(dir, 0o700);
+    const src = path.join(dir, `in.${ext}`); await fs.writeFile(src, buf, { mode: 0o600 });
+    // mono, 16 kHz (o que o Whisper usa), Opus 32 kbps: trechos pequenos e sem perda para a fala
+    const code = await new Promise((ok) => { const p = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'libopus', '-b:a', '32k', '-f', 'segment', '-segment_time', String(PIECE_S), '-reset_timestamps', '1', path.join(dir, 'p%03d.ogg')], { stdio: 'ignore' }); p.on('error', () => ok(-1)); p.on('close', ok); });
+    if (code !== 0) return null;
+    const names = (await fs.readdir(dir)).filter((f) => /^p\d+\.ogg$/.test(f)).sort();
+    const out = []; for (const f of names) out.push(await fs.readFile(path.join(dir, f)));
+    return out.length ? out : null;
+  } catch { return null; } finally { await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
+}
+const MAX_WAIT_MS = 90 * 60e3; // espera total máxima pelo limite por hora do provedor
+async function sttPaced(k, piece, onWait) {
+  let waited = 0;
+  for (;;) {
+    try { return { text: String(await AP.transcribe(k.provider, k.key, k.baseUrl, piece) || '').trim() }; } catch (e) {
+      const msg = String(e.message || '');
+      if (!(e.status === 429 || RATE.test(msg)) || waited >= MAX_WAIT_MS) return { error: msg };
+      const m = msg.match(/try again in\s+(?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i);
+      let ms = m ? ((Number(m[1] || 0) * 60 + Number(m[2] || 0)) * 60 + Number(m[3])) * 1000 + 3000 : 60e3;
+      ms = Math.min(ms, MAX_WAIT_MS - waited);
+      for (let left = ms; left > 0; left -= 30e3) { await onWait(Math.ceil(left / 60e3)); await new Promise((ok) => setTimeout(ok, Math.min(30e3, left))); }
+      waited += ms;
+    }
+  }
+}
+async function transcribeRec(rec, k, onStep = async () => {}) {
   const parts = await q('SELECT data FROM session_rec_chunks WHERE rec_id = ? ORDER BY seq', [rec.id]);
   if (!parts.length) return { error: 'Nenhum áudio foi recebido. Verifique o microfone e grave de novo.' };
   let buf;
   try { buf = Buffer.concat(parts.map((x) => decryptBuf(x.data))); } catch { return { error: 'Não foi possível ler o áudio gravado.' }; }
   const mime = rec.mime || 'audio/webm';
   const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : /ogg/.test(mime) ? 'ogg' : 'webm';
-  try {
-    return { text: String(await AP.transcribe(k.provider, k.key, k.baseUrl, { buf, mime: mime.split(';')[0], filename: `sessao.${ext}`, model: k.model, prompt: 'Sessão de psicoterapia em português do Brasil.' }) || '').trim() };
-  } catch (e) {
-    return { error: `Transcrição: ${e.message}${k.owner === 'profissional' ? ' (sua chave)' : ''}` };
+  const base = 'Sessão de psicoterapia em português do Brasil.';
+  const pieces = (await hasFfmpeg()) ? await splitAudio(buf, ext) : null;
+  const list = pieces ? pieces.map((b) => ({ buf: b, mime: 'audio/ogg', filename: 'trecho.ogg' })) : [{ buf, mime: mime.split(';')[0], filename: `sessao.${ext}` }];
+  const texts = [];
+  for (let i = 0; i < list.length; i++) {
+    if (list.length > 1) await onStep(`transcrevendo:${i + 1}/${list.length}`);
+    // o fim do trecho anterior ajuda o Whisper a manter a continuidade da fala
+    const prev = texts.length ? texts[texts.length - 1].slice(-300) : '';
+    const r = await sttPaced(k, { ...list[i], model: k.model, prompt: prev ? `${base} ${prev}` : base }, (min) => onStep(`aguardando:${min}:${i + 1}/${list.length}`));
+    if (r.error) return { error: `Transcrição: ${r.error}${k.owner === 'profissional' ? ' (sua chave)' : ''}${/seconds of audio per hour|ASPH/i.test(r.error) ? ' — o plano gratuito do Groq permite 30 min de áudio por hora; com o plano pago (Dev Tier) esse limite sobe muito.' : ''}` };
+    if (r.text) texts.push(r.text);
   }
+  return { text: texts.join('\n') };
 }
 // Limites do provedor: texto grande demais (tokens por minuto ou contexto) e pedidos rápidos demais (429)
 const RATE = /\b429\b|rate limit/i; // “espere alguns segundos” (o aviso também fala em tokens por minuto)
@@ -225,7 +271,7 @@ async function run(id) {
     const release = () => (sibs.length ? q(`UPDATE session_rec SET status = 'gravando', step = NULL, error = NULL WHERE id IN (${sibs.map(() => '?').join(',')}) AND step = 'juntada'`, sibs.map((x) => x.id)) : null);
     const texts = [];
     for (const part of [...sibs, { id, mime: rec.mime, bytes: rec.bytes, main: true }]) {
-      const out = await transcribeRec(part, k);
+      const out = await transcribeRec(part, k, (st) => q('UPDATE session_rec SET step = ?, updated_at = NOW() WHERE id = ?', [st.slice(0, 40), id]));
       if (out.error) { if (!part.main && /Nenhum áudio/.test(out.error)) continue; await release(); return fail(id, out.error); }
       if (out.text) texts.push(out.text);
     }
