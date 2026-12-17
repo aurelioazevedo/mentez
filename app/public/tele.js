@@ -45,6 +45,9 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
     }
     pseudoFull(true);
   }
+  // Enquanto a outra pessoa não está na chamada, a própria câmera ocupa a sala (dá para se ver em tela cheia) e o aviso vira um cartão
+  const solo = () => root.classList.toggle('tele-solo', !wait.hidden && !root.classList.contains('tele-ended'));
+  new MutationObserver(solo).observe(wait, { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(solo).observe(root, { attributes: true, attributeFilter: ['class'] }); solo();
   document.addEventListener('fullscreenchange', paintFull); document.addEventListener('webkitfullscreenchange', paintFull);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('tele-max')) pseudoFull(false); });
   const inApp = /Instagram|FBAN|FBAV|Line\/|; wv\)|WhatsApp/i.test(UA); // navegador de dentro de outro app
@@ -171,6 +174,10 @@ const teleAsk = (m, o = {}) => (window.MZConfirm ? window.MZConfirm(m, { simple:
   const BGS = { consultorio: '/static/img/tele-fundos/consultorio.webp', escritorio: '/static/img/tele-fundos/escritorio.webp', paisagem: '/static/img/tele-fundos/paisagem.webp' };
   let fxSt = { skin: false, makeup: false, pro: false, bg: 'none' };
   try { fxSt = { ...fxSt, ...JSON.parse(localStorage.getItem(FX_KEY) || '{}') }; } catch { /* sem armazenamento */ }
+  // a clínica pode desligar filtros e/ou fundo (Configurações → Teleconsulta): o que estiver desligado não é aplicado
+  const fxAllow = cfg.fx || { filters: true, bg: true };
+  if (!fxAllow.filters) { fxSt.skin = false; fxSt.makeup = false; fxSt.pro = false; }
+  if (!fxAllow.bg) fxSt.bg = 'none';
   let fx = null; let fxRaw = null; let fxBusy = null;
   // imagens enviadas: da profissional ficam no servidor (cfg.bgs); do paciente, só neste aparelho
   let myBgs = cfg.bgs ? cfg.bgs.list.slice() : (() => { try { return JSON.parse(localStorage.getItem(FX_IMGS) || '[]').map((u, i) => ({ id: `l${i}`, url: u })); } catch { return []; } })();

@@ -4,8 +4,8 @@ resumo: Sala de vídeo própria com sala de espera, Google Meet ou Zoom; como o 
 icone: video
 ordem: 7
 publico: equipe
-atualizado: 2026-12-12
-palavras: efeitos, desfoque leve, recorte, contorno, borda, filtros, filtro, pele, pele suave, maquiagem, câmera profissional, fundo, fundo virtual, desfocar fundo, desfoque, imagem de fundo, plano de fundo, background, consultório, escritório, paisagem, webp, anotações, anotar, bloco de notas, links, materiais, economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
+atualizado: 2026-12-17
+palavras: desligar filtros, desativar efeitos, sem filtros, minha imagem, me ver, antes do paciente, efeitos, desfoque leve, recorte, contorno, borda, filtros, filtro, pele, pele suave, maquiagem, câmera profissional, fundo, fundo virtual, desfocar fundo, desfoque, imagem de fundo, plano de fundo, background, consultório, escritório, paisagem, webp, anotações, anotar, bloco de notas, links, materiais, economizar dados, consumo de dados, internet, 4g, plano de dados, qualidade do vídeo, vídeo vertical, vídeo em pé, meu vídeo, vídeo pequeno, domínio da clínica, domínio próprio, endereço do link, tela cheia, fullscreen, trocar câmera, câmera traseira, compartilhar tela, fechar chat, vídeo pequeno, preencher a tela, câmera bloqueada, microfone bloqueado, permissão câmera, câmera em uso, teleconsulta, online, on-line, vídeo, chamada, sala de espera, google meet, zoom, link da sessão, atendimento online
 ---
 # Teleconsulta
 
@@ -31,6 +31,8 @@ No topo da sala ficam, numa barra só: o **horário atual**, o **cronômetro** d
 ## Tela cheia
 O botão **Tela cheia**, na barra de baixo, amplia a sala inteira — vídeos, jogo e botões continuam à mão — para você e para o paciente. Ligado, ele vira **Sair da tela cheia** (a tecla Esc também sai). No iPhone, onde o navegador não permite tela cheia de verdade, a sala ocupa toda a área da página.
 
+Antes de o paciente entrar, a sua câmera ocupa a sala inteira e o aviso ("Entre na sala…", "Aguardando o paciente…") fica num cartão embaixo. O cartão também tem **Tela cheia**, então dá para se ver em tela cheia, ajustar luz e enquadramento e conferir os efeitos antes de começar. Quando o paciente entra, o vídeo dele vai para o centro e o seu volta para o quadro pequeno.
+
 ## Botões da sala (profissional e paciente)
 - **Trocar câmera**: alterna entre a câmera da frente e a de trás no celular, ou entre webcams no computador. Só aparece quando o aparelho tem mais de uma câmera.
 - **Tela**: compartilha a tela. Vale para você e para o paciente, no computador; os navegadores de celular (iPhone e Android) não permitem compartilhar a tela. A tela compartilhada aparece sempre inteira para a outra pessoa.
@@ -48,6 +50,7 @@ Na sala própria da Mentez, o botão **Efeitos** (na barra) — ou **Filtros e f
 - **Fundo**: **Nenhum**, **Desfocar** (fundo bem desfocado), **Desfoque leve** (só suaviza o fundo), **Consultório**, **Escritório**, **Paisagem** ou uma imagem sua em **Enviar imagem**. A imagem é reduzida e convertida em WebP antes de ser usada (fica com poucos KB). A da profissional fica guardada na conta dela (até 6 imagens; o **×** remove); a do paciente fica só no aparelho dele (até 3).
 - O efeito vale para o que a outra pessoa vê e para o seu vídeo pequeno. O aparelho lembra a escolha para as próximas sessões. Tudo é processado no próprio aparelho: a imagem da câmera não vai para nenhum servidor.
 - O recorte da pessoa (fundo e Câmera profissional) é refeito a cada quadro e segue o contorno do cabelo e do rosto; o desfoque usa só o fundo, então a pessoa não deixa "sombra" em volta. Ele leva alguns segundos para carregar na primeira vez. Em aparelhos mais simples o vídeo pode ficar menos fluido — o painel avisa; se acontecer, desligue algum filtro. Funciona no Chrome, Edge, Firefox e Safari atualizados.
+- **Desligar os efeitos na clínica**: em [Configurações → Teleconsulta](/configuracoes/teleconsulta), em **Efeitos de vídeo na sala própria**, desmarque **Filtros de imagem** (pele suave, maquiagem e câmera profissional) e/ou **Fundo** (desfocar ou trocar a imagem) e salve. O que estiver desligado some da sala da profissional e da do paciente, e quem já usava deixa de aplicar. Com os dois desligados, o botão **Efeitos** não aparece.
 
 ## Jogos com crianças
 Na sala própria da Mentez, o botão **Jogos** abre os jogos: o jogo aparece na tela da criança e na sua, e você decide se a criança pode mexer. Com Google Meet ou Zoom, use **🎲 Jogos** na sessão da agenda: a criança recebe um link só de jogos para abrir ao lado da chamada. Veja [Jogos](/ajuda/jogos).
