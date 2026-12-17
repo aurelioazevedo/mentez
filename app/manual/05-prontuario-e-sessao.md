@@ -4,8 +4,8 @@ resumo: Iniciar a sessão pelo Início, escrever a evolução, fechar a sessão 
 icone: file-text
 ordem: 5
 publico: equipe
-atualizado: 2026-12-10
-palavras: mensagem para o paciente, combinados, o que foi combinado, enviar combinados, tarefa de casa, link do exercício, anotações da sessão, links, materiais, prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
+atualizado: 2026-12-17
+palavras: limite de áudio por hora, ASPH, 413, request too large, sessão longa, transcrição demorando, mensagem para o paciente, combinados, o que foi combinado, enviar combinados, tarefa de casa, link do exercício, anotações da sessão, links, materiais, prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
 
@@ -101,3 +101,4 @@ Grava a sessão (com autorização do paciente), transcreve e escreve um **rascu
 4. Revise e corrija antes de salvar. Nome e CPF do paciente são trocados antes do envio para a IA.
 - **Se a gravação não foi encerrada** (a aba ou a sala da teleconsulta foi fechada sem **Encerrar**, o aparelho desligou, a internet caiu): depois de 8 minutos sem receber áudio, o sistema encerra a gravação sozinho e gera o rascunho. Ele aparece no painel **Gravação e transcrição** da sessão alguns minutos depois. Não é preciso gravar de novo.
 - **Se a sala recarregou e a gravação recomeçou**, os pedaços da mesma sessão são transcritos em ordem e viram um rascunho só (no texto aparece “[a gravação foi retomada]” entre eles).
+- **Sessões longas** são transcritas em partes de 10 minutos (a tela mostra “parte 2 de 6”). No plano gratuito do Groq, o limite é de 30 minutos de áudio por hora: quando ele é atingido, o sistema espera o tempo que o Groq indica e continua sozinho — a tela mostra quantos minutos faltam, e você pode sair dela. Uma sessão de 50 minutos pode levar uns 20 a 30 minutos a mais para ficar pronta. Para não esperar, a clínica pode ativar o plano pago do Groq (Dev Tier, cobrado pelo uso) na conta da chave usada em [Configurações → IA na sessão](/configuracoes/sessao-ia).

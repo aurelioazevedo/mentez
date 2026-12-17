@@ -1120,6 +1120,10 @@ function initSessionAI() {
   const addText = (t) => { const cur = getText().trim(); setText(`${cur}${cur ? '\n\n' : ''}${t}`); };
   const toForm = () => { form?.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('novo-registro')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const STEPS = { transcrevendo: 'Transcrevendo o áudio…', redigindo: 'Escrevendo o rascunho da evolução…' };
+  // trechos de sessões longas (transcrevendo:2/6) e espera pelo limite por hora do provedor (aguardando:12:3/6)
+  const stepText = (st) => { const m = String(st || '').match(/^(transcrevendo|aguardando):(?:(\d+):)?(\d+)\/(\d+)$/);
+    if (!m) return STEPS[st] || 'Processando…';
+    return m[1] === 'transcrevendo' ? `Transcrevendo o áudio (parte ${m[3]} de ${m[4]})…` : `Limite de áudio por hora do provedor atingido: a parte ${m[3]} de ${m[4]} continua sozinha em cerca de ${m[2]} min. Pode sair desta tela.`; };
   let recId = null; let rec = null; let streams = []; let actx = null; let seq = 0; const queue = []; let sending = false;
   let started = 0; let elapsed = 0; let timer = null; let paused = false; let lock = null; let raf = 0; let stopping = false; let orphan = false;
 
@@ -1250,7 +1254,7 @@ function initSessionAI() {
       try { d = await (await fetch(`/sessao-ia/${id}/estado`, { credentials: 'same-origin', cache: 'no-store' })).json(); }
       catch (e) { $s('[data-sai-step]').textContent = 'Sem conexão — tentando de novo…'; await sleep(4000); continue; }
       if (!d.ok) { show('idle'); say(d.error || ''); return; }
-      if (d.status === 'processando') { $s('[data-sai-step]').textContent = STEPS[d.step] || 'Processando…'; await sleep(2500); continue; }
+      if (d.status === 'processando') { $s('[data-sai-step]').textContent = stepText(d.step); await sleep(2500); continue; }
       if (d.status === 'erro') { showErr(d.error || 'Não foi possível gerar o rascunho.'); return; }
       if (d.status === 'gravando') { showErr(`Uma gravação deste paciente foi interrompida antes de encerrar (${(d.bytes / 1048576).toFixed(1)} MB recebidos).`, true); return; }
       if (d.status === 'pronto') {
