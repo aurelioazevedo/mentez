@@ -46,6 +46,11 @@ settings.get('/', async (req, res) => {
           <small class="muted">45 min de vídeo gastam cerca de 0,5 a 1,7 GB por aparelho em HD, ou 250 a 350 MB com a economia ligada. Na sala, o botão <b>Economizar</b> liga ou desliga.</small></label>
         <label class="fld"><span>Sala própria abre</span><select name="openBefore">${[5, 10, 15, 30].map((m) => html`<option value="${m}" ${sel(c.openBefore, m)}>${m} minutos antes</option>`)}</select></label>
       </div>
+      <fieldset class="card soft stack tele-fxcfg"><legend><b>Efeitos de vídeo na sala própria</b></legend>
+        <p class="muted small">Desligue o que a clínica não quer usar: o botão some da sala da profissional e da do paciente.</p>
+        <label class="fld check"><input type="checkbox" name="fxFilters" value="1" ${chk(c.fxFilters)}><span><b>Filtros de imagem</b> — pele suave, maquiagem discreta e câmera profissional.</span></label>
+        <label class="fld check"><input type="checkbox" name="fxBg" value="1" ${chk(c.fxBg)}><span><b>Fundo</b> — desfocar o fundo ou trocar por uma imagem.</span></label>
+      </fieldset>
       <fieldset class="card soft stack"><legend><b>Zoom</b></legend>
         <div class="rt-units"><label class="maint-g"><input type="radio" name="zoomMode" value="link" ${chk(c.zoomMode !== 'api')}><span><b>Sala pessoal</b><small>cada profissional informa o link da sua sala do Zoom</small></span></label>
           <label class="maint-g"><input type="radio" name="zoomMode" value="api" ${chk(c.zoomMode === 'api')}><span><b>Reunião por sessão</b><small>o sistema cria uma reunião com sala de espera para cada sessão (conta Zoom paga)</small></span></label></div>
@@ -164,9 +169,10 @@ const IC = {
 
 // Emojis de emoções para o chat (com nome, para leitores de tela)
 const EMOJIS = [['😊', 'Feliz'], ['🙂', 'Tranquilo(a)'], ['😌', 'Aliviado(a)'], ['😄', 'Animado(a)'], ['😂', 'Rindo'], ['🥰', 'Carinho'], ['😢', 'Triste'], ['😭', 'Chorando'], ['😔', 'Desanimado(a)'], ['😟', 'Preocupado(a)'], ['😰', 'Ansioso(a)'], ['😨', 'Com medo'], ['😠', 'Bravo(a)'], ['😤', 'Frustrado(a)'], ['😳', 'Envergonhado(a)'], ['😴', 'Cansado(a)'], ['🤔', 'Pensativo(a)'], ['😮', 'Surpreso(a)'], ['❤️', 'Coração'], ['🤗', 'Abraço'], ['🙏', 'Obrigado(a)'], ['👍', 'Ok'], ['👋', 'Olá / tchau'], ['💪', 'Força']];
-function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null, saver = 'off', notes = null, bgs = null }) {
+function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, backHref, patientLink, closed, ai = null, timer = null, after = null, pro = null, play = null, end = null, saver = 'off', notes = null, bgs = null, fx = { filters: true, bg: true } }) {
   const peer = role === 'pro' ? String(who || '').trim().split(/\s+/)[0] : role === 'pac' ? (pro || 'Psicóloga') : '';
-  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer, saver, notes: notes ? { url: notes.url, text: notes.text, links: notes.links } : null, bgs };
+  const cfg = { role, sigUrl, ice, relay, patientLink, ai, timer, after, play, end, peer, saver, notes: notes ? { url: notes.url, text: notes.text, links: notes.links } : null, bgs, fx };
+  const fxAny = fx.filters || fx.bg;
   return bare(title, html`<main class="tele tele-${role}" data-tele data-role="${role}">
     <script type="application/json" id="tele-cfg">${raw(JSON.stringify(cfg).replace(/</g, '\\u003c'))}</script>
     <header class="tele-top"><span class="tele-brand">${appLogo('tele-logo')}</span><div class="tele-who"><b>${who}</b><small>${role === 'pac' ? (pro ? `com ${pro}` : 'Teleconsulta') : when}</small></div><span class="tele-recbadge" data-recbadge hidden><i></i>${role === 'pro' ? 'Transcrevendo' : 'Sessão sendo transcrita'}</span>${role === 'pro' && timer ? html`<div class="tele-clock" data-clock aria-label="Relógio e tempo de sessão"><span class="tc-seg tc-nowwrap" title="Horário atual">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>')}<span class="tc-now" data-clock-now>--:--</span></span>
@@ -177,7 +183,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
     <section class="tele-stage">
       <video class="tele-remote" data-remote playsinline autoplay></video>
       <div class="tele-wait" data-wait><div><p class="tele-wait-t" data-wait-t>${closed || (role === 'pac' ? 'Antes de entrar, confira se a sua câmera e o microfone estão funcionando.' : 'Entre na sala. Assim que o paciente chegar, a chamada começa.')}</p>
-        ${closed ? '' : html`<div class="tele-meter" aria-hidden="true"><i data-meter></i></div><button class="btn big" data-join>${role === 'pac' ? 'Entrar na sala de espera' : 'Entrar na sala'}</button><button type="button" class="tele-fxlink" data-fx-toggle>${IC.fx}Filtros e fundo</button>`}
+        ${closed ? '' : html`<div class="tele-meter" aria-hidden="true"><i data-meter></i></div><button class="btn big" data-join>${role === 'pac' ? 'Entrar na sala de espera' : 'Entrar na sala'}</button><div class="tele-wait-links">${fxAny ? html`<button type="button" class="tele-fxlink" data-fx-toggle>${IC.fx}${fx.filters && fx.bg ? 'Filtros e fundo' : fx.filters ? 'Filtros' : 'Fundo'}</button>` : ''}<button type="button" class="tele-fxlink" data-full title="Tela cheia">${IC.full}<span>Tela cheia</span></button></div>`}
         <p class="tele-hint muted small">${role === 'pac' ? 'Use fones de ouvido e um lugar reservado. A sessão não é gravada.' : 'A chamada vai direto entre os aparelhos e não é gravada.'}</p></div></div>
       ${role === 'pro' ? html`<div class="tele-admit" data-admit hidden role="alertdialog" aria-live="assertive"><span class="tele-admit-ic" aria-hidden="true">${IC.bell}</span>
         <div><b data-admit-name>Paciente</b><small>está na sala de espera aguardando autorização</small></div>
@@ -198,15 +204,15 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
             <form class="tele-link-f" data-notes-link><input name="url" inputmode="url" autocomplete="off" placeholder="Colar o link (https://…)" aria-label="Link"><input name="title" maxlength="120" autocomplete="off" placeholder="Nome (opcional)" aria-label="Nome do link"><button class="btn sm">Adicionar</button></form></div>
           <small class="tele-notes-st" data-notes-st aria-live="polite"></small></section>` : ''}</aside>
       ${play ? html`<section class="tele-play" data-play hidden aria-label="Jogos"></section>` : ''}
-      ${closed ? '' : html`<div class="tele-fx" data-fxp hidden role="dialog" aria-labelledby="tele-fx-t">
+      ${closed || !fxAny ? '' : html`<div class="tele-fx" data-fxp hidden role="dialog" aria-labelledby="tele-fx-t">
         <div class="tele-fx-h"><b id="tele-fx-t">Efeitos de vídeo</b><button type="button" data-fx-close title="Fechar" aria-label="Fechar os efeitos">${raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>')}</button></div>
-        <p class="tele-fx-s">Filtros</p>
+        ${fx.filters ? html`<p class="tele-fx-s">Filtros</p>
         <div class="tele-fx-f" role="group" aria-label="Filtros">
           <button type="button" data-fxf="skin" aria-pressed="false"><i class="fxi fxi-skin" aria-hidden="true"></i>Pele suave</button>
           <button type="button" data-fxf="makeup" aria-pressed="false"><i class="fxi fxi-make" aria-hidden="true"></i>Maquiagem discreta</button>
           <button type="button" data-fxf="pro" aria-pressed="false"><i class="fxi fxi-pro" aria-hidden="true"></i>Câmera profissional</button>
-        </div>
-        <p class="tele-fx-s">Fundo</p>
+        </div>` : ''}
+        ${fx.bg ? html`<p class="tele-fx-s">Fundo</p>
         <div class="tele-fx-bgs" data-fx-bgs role="group" aria-label="Fundo">
           <button type="button" data-fxbg="none" aria-pressed="true"><span class="bgt bgt-none" aria-hidden="true"></span>Nenhum</button>
           <button type="button" data-fxbg="blur" aria-pressed="false"><span class="bgt bgt-blur" aria-hidden="true"></span>Desfocar</button>
@@ -216,7 +222,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
           <button type="button" data-fxbg="paisagem" aria-pressed="false"><img class="bgt" src="/static/img/tele-fundos/paisagem-p.webp" alt="" loading="lazy">Paisagem</button>
           <span class="tele-fx-mine" data-fx-mine></span>
           <label class="tele-fx-up" title="A imagem é reduzida e convertida em WebP antes de ser usada"><input type="file" accept="image/*" data-fx-file><span class="bgt bgt-up" aria-hidden="true">+</span>Enviar imagem</label>
-        </div>
+        </div>` : ''}
         <small class="tele-fx-st" data-fx-st aria-live="polite">${role === 'pro' ? 'As imagens que você enviar ficam guardadas só para você.' : 'A imagem que você enviar fica só neste aparelho.'}</small>
       </div>`}
     </section>
@@ -224,7 +230,7 @@ function roomPage(req, { role, title, who, when, sigUrl, ice, relay = false, bac
       <button type="button" data-mic aria-pressed="true" title="Microfone">${IC.mic}${IC.micOff}<span>Microfone</span></button>
       <button type="button" data-cam aria-pressed="true" title="Câmera">${IC.cam}${IC.camOff}<span>Câmera</span></button>
       <button type="button" data-flip hidden title="Trocar de câmera">${IC.flip}<span>Trocar câmera</span></button>
-      <button type="button" data-fx-toggle title="Efeitos: filtros de imagem e fundo">${IC.fx}<span>Efeitos</span></button>
+      ${fxAny ? html`<button type="button" data-fx-toggle title="Efeitos: filtros de imagem e fundo">${IC.fx}<span>Efeitos</span></button>` : ''}
       <button type="button" data-screen hidden title="Compartilhar a tela">${IC.screen}<span>Tela</span></button>
       ${ai ? html`<button type="button" data-ai class="${ai.state === 'ok' ? '' : 'na'}" title="Transcrever com IA: o rascunho da evolução vai para o prontuário">${IC.ai}<span data-ai-label>Transcrever</span></button>` : ''}
       ${play && role === 'pro' ? html`<button type="button" data-play-toggle title="Jogos com a criança">${IC.play}<span>Jogos</span></button>` : ''}
@@ -310,7 +316,7 @@ staff.get('/:id', async (req, res, next) => {
   const ai = await aiFor(req, a);
   const play = await Play.isOn() ? { catalog: Play.catalog(), logUrl: '/jogos/registro', patient: a.patient_id, appt: a.id, kid: firstName(a), proName: String(req.user.name || '').trim().split(/\s+/)[0] } : null;
   const notes = can(req.user, 'prontuario') ? { url: `/teleconsulta/${a.id}/notas`, ...(await Notes.get(a.id, req.user.id)) } : null;
-  send(res, roomPage(req, { notes, ai, play, bgs: { up: '/teleconsulta/fundos', list: await bgList(req.user.id) }, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
+  send(res, roomPage(req, { fx: T.fxOf(c), notes, ai, play, bgs: { up: '/teleconsulta/fundos', list: await bgList(req.user.id) }, role: 'pro', title: `Teleconsulta · ${firstName(a)}`, who: a.social_name || a.name, when: whenOf(a), sigUrl: `/teleconsulta/${a.id}/sinal`, ice: await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: `/agenda/${a.id}`, patientLink: T.patientUrl(a.id, c), closed: a.status === 'cancelada' ? 'Esta sessão foi cancelada.' : null, timer: { appt: a.id, start: String(a.starts_at).slice(0, 19).replace(' ', 'T'), min: Number(a.duration_min) || 50 }, after: `/pacientes/${a.patient_id}/sessao?a=${a.id}&fim=1` }));
 });
 // Anotações da profissional durante a sessão (só quem escreveu vê)
 staff.get('/:id/notas', async (req, res, next) => {
@@ -334,9 +340,9 @@ staff.post('/:id/sinal', express.json({ limit: '120kb' }), async (req, res, next
 
 // Paciente (link da sessão, sem login)
 export const patient = router();
-patient.get('/teste', (req, res) => {
+patient.get('/teste', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  send(res, roomPage(req, { role: 'test', title: 'Teste de câmera e microfone', who: 'Teste de câmera e microfone', when: 'Nada é gravado nem enviado', sigUrl: '', ice: [], backHref: null }));
+  send(res, roomPage(req, { fx: T.fxOf(await T.config()), role: 'test', title: 'Teste de câmera e microfone', who: 'Teste de câmera e microfone', when: 'Nada é gravado nem enviado', sigUrl: '', ice: [], backHref: null }));
 });
 async function patientAppt(req) {
   const id = T.idOfToken(req.params.tok);
@@ -359,7 +365,7 @@ patient.get('/:tok', async (req, res) => {
     end = { pro, next: n ? whenOf(n).replace(/ · \d+ min$/, '').replace(/^./, (x) => x.toUpperCase()) : null, portal: pc.enabled ? '/paciente' : null };
   }
   // paciente: sem horários da sessão nem cronômetro na tela (só o nome do profissional)
-  send(res, roomPage(req, { role: 'pac', title: 'Teleconsulta', who: `Olá, ${firstName(a)}!`, when: '', sigUrl: `/tc/${req.params.tok}/sinal`, ice: closed ? [] : await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: null, closed, pro, end, play: !closed && await Play.isOn() ? { catalog: Play.catalog().map(({ id, emoji, title }) => ({ id, emoji, title })) } : null }));
+  send(res, roomPage(req, { fx: T.fxOf(c), role: 'pac', title: 'Teleconsulta', who: `Olá, ${firstName(a)}!`, when: '', sigUrl: `/tc/${req.params.tok}/sinal`, ice: closed ? [] : await T.iceServers(c), relay: T.relayReady(c), saver: c.dataSaver, backHref: null, closed, pro, end, play: !closed && await Play.isOn() ? { catalog: Play.catalog().map(({ id, emoji, title }) => ({ id, emoji, title })) } : null }));
 });
 async function patientOpen(req) {
   const a = await patientAppt(req);

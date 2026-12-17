@@ -10,7 +10,7 @@ import * as Live from './live.js';
 
 export const PROVIDERS = { propria: 'Teleconsulta própria (no navegador)', meet: 'Google Meet', zoom: 'Zoom', manual: 'Outro link (informado na sessão)' };
 export const SHORT = { propria: 'Sala própria', meet: 'Google Meet', zoom: 'Zoom', manual: 'Link manual' };
-const DEFAULTS = { ownAllowed: false, meetAllowed: true, zoomAllowed: false, clinicDefault: 'meet', zoomMode: 'link', zoomAccountId: '', zoomClientId: '', openBefore: 15, linkDomain: '', dataSaver: 'off', turnUrl: '', turnUser: '', cfTurnKeyId: '' };
+const DEFAULTS = { ownAllowed: false, meetAllowed: true, zoomAllowed: false, clinicDefault: 'meet', zoomMode: 'link', zoomAccountId: '', zoomClientId: '', openBefore: 15, linkDomain: '', dataSaver: 'off', turnUrl: '', turnUser: '', cfTurnKeyId: '', fxFilters: true, fxBg: true };
 
 export async function config() {
   let c = {};
@@ -31,6 +31,8 @@ async function clinicDomains() {
   try { return await Tenancy.pq("SELECT domain, is_primary FROM tenant_domains WHERE tenant_id = ? AND purpose = 'app' AND verified_at IS NOT NULL AND https_at IS NOT NULL ORDER BY is_primary DESC, domain", [t.id]); } catch { return []; }
 }
 const mentezBase = () => { const t = Tenancy.current(); return t?.slug ? `https://${t.slug}.${Tenancy.baseDomain()}` : base(); };
+// Efeitos de vídeo permitidos na sala própria (Configurações → Teleconsulta)
+export const fxOf = (c) => ({ filters: c.fxFilters !== false, bg: c.fxBg !== false });
 export const allowed = (c) => Object.keys(PROVIDERS).filter((k) => k === 'manual' || (k === 'propria' && c.ownAllowed) || (k === 'meet' && c.meetAllowed) || (k === 'zoom' && c.zoomAllowed));
 export const zoomApiReady = (c) => c.zoomAllowed && c.zoomMode === 'api' && c.zoomAccountId && c.zoomClientId && c.zoomSecret;
 export function checkInput(b) {
@@ -46,6 +48,7 @@ export async function saveConfig(b, cur) {
     openBefore: [5, 10, 15, 30].includes(Number(b.openBefore)) ? Number(b.openBefore) : 15,
     turnUrl: String(b.turnUrl || '').trim().slice(0, 200), turnUser: String(b.turnUser || '').trim().slice(0, 120), turn_pass_enc: keep(b.turnPass, cur.turnPass),
     dataSaver: ['off', 'mobile', 'all'].includes(b.dataSaver) ? b.dataSaver : 'off',
+    fxFilters: !!b.fxFilters, fxBg: !!b.fxBg,
     linkDomain: b.linkDomain === 'mentez' || (cur.domains || []).some((d) => d.domain === b.linkDomain) ? b.linkDomain : '',
     cfTurnKeyId: String(b.cfTurnKeyId || '').trim().slice(0, 80), cf_turn_token_enc: b.cfTurnRemove ? null : keep(b.cfTurnToken, cur.cfTurnToken),
   };
