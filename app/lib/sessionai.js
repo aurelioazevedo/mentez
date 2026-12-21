@@ -119,7 +119,7 @@ export async function addChunk(rec, seq, buf) {
 export async function finish(rec, durationS) {
   if (rec.status !== 'gravando') return;
   await q("UPDATE session_rec SET status = 'processando', step = 'transcrevendo', duration_s = ?, error = NULL WHERE id = ?", [Math.max(0, Math.min(6 * 3600, Number(durationS) || 0)), rec.id]);
-  setImmediate(() => run(rec.id).catch((e) => console.error('IA na sessão', e.message)));
+  launch(rec.id);
 }
 export async function fromText(patient, user, text, { apptId = null, notes = false } = {}) {
   const r = await q("INSERT INTO session_rec (patient_id, user_id, appointment_id, source, status, step, transcript_enc, mime) VALUES (?,?,?, 'texto', 'processando', 'redigindo', ?, ?)",
@@ -130,13 +130,13 @@ export async function fromText(patient, user, text, { apptId = null, notes = fal
 export async function retry(rec) {
   if (rec.status !== 'erro') return { ok: false, error: 'Nada para tentar de novo.' };
   if (!rec.transcript_enc && !(await chunkCount(rec.id))) return { ok: false, error: 'O áudio desta gravação já foi apagado. Grave de novo ou cole a transcrição.' };
-  await q("UPDATE session_rec SET status = 'processando', step = ?, error = NULL WHERE id = ?", [rec.transcript_enc ? 'redigindo' : 'transcrevendo', rec.id]);
-  setImmediate(() => run(rec.id).catch((e) => console.error('IA na sessão', e.message)));
+  await q("UPDATE session_rec SET status = 'processando', step = ?, error = NULL, resumes = 0 WHERE id = ?", [rec.transcript_enc ? 'redigindo' : 'transcrevendo', rec.id]);
+  launch(rec.id);
   return { ok: true };
 }
 export async function discard(rec) {
   await q('DELETE FROM session_rec_chunks WHERE rec_id = ?', [rec.id]);
-  await q("UPDATE session_rec SET status = 'descartado', transcript_enc = NULL, draft_enc = NULL, alerts_enc = NULL WHERE id = ?", [rec.id]);
+  await q("UPDATE session_rec SET status = 'descartado', transcript_enc = NULL, draft_enc = NULL, alerts_enc = NULL, partial_enc = NULL WHERE id = ?", [rec.id]);
 }
 export async function markSaved(recId, userId, patientId, recordId) {
   const rec = await one("SELECT id FROM session_rec WHERE id = ? AND user_id = ? AND patient_id = ? AND status = 'pronto'", [recId, userId, patientId]);
@@ -195,7 +195,7 @@ async function sttPaced(k, piece, onWait) {
     }
   }
 }
-async function transcribeRec(rec, k, onStep = async () => {}) {
+async function transcribeRec(rec, k, onStep = async () => {}, done = [], onPiece = async () => {}) {
   const parts = await q('SELECT data FROM session_rec_chunks WHERE rec_id = ? ORDER BY seq', [rec.id]);
   if (!parts.length) return { error: 'Nenhum áudio foi recebido. Verifique o microfone e grave de novo.' };
   let buf;
@@ -205,16 +205,17 @@ async function transcribeRec(rec, k, onStep = async () => {}) {
   const base = 'Sessão de psicoterapia em português do Brasil.';
   const pieces = (await hasFfmpeg()) ? await splitAudio(buf, ext) : null;
   const list = pieces ? pieces.map((b) => ({ buf: b, mime: 'audio/ogg', filename: 'trecho.ogg' })) : [{ buf, mime: mime.split(';')[0], filename: `sessao.${ext}` }];
-  const texts = [];
-  for (let i = 0; i < list.length; i++) {
+  const texts = pieces ? done.slice(0, list.length) : []; // trechos já transcritos antes de uma interrupção
+  for (let i = texts.length; i < list.length; i++) {
     if (list.length > 1) await onStep(`transcrevendo:${i + 1}/${list.length}`);
     // o fim do trecho anterior ajuda o Whisper a manter a continuidade da fala
     const prev = texts.length ? texts[texts.length - 1].slice(-300) : '';
     const r = await sttPaced(k, { ...list[i], model: k.model, prompt: prev ? `${base} ${prev}` : base }, (min) => onStep(`aguardando:${min}:${i + 1}/${list.length}`));
     if (r.error) return { error: `Transcrição: ${r.error}${k.owner === 'profissional' ? ' (sua chave)' : ''}${/seconds of audio per hour|ASPH/i.test(r.error) ? ' — o plano gratuito do Groq permite 30 min de áudio por hora; com o plano pago (Dev Tier) esse limite sobe muito.' : ''}` };
-    if (r.text) texts.push(r.text);
+    texts.push(r.text || '');
+    if (pieces && i < list.length - 1) await onPiece(texts.slice());
   }
-  return { text: texts.join('\n') };
+  return { text: texts.filter(Boolean).join('\n') };
 }
 // Limites do provedor: texto grande demais (tokens por minuto ou contexto) e pedidos rápidos demais (429)
 const RATE = /\b429\b|rate limit/i; // “espere alguns segundos” (o aviso também fala em tokens por minuto)
@@ -251,6 +252,12 @@ async function condense(k, userId, text, size) {
   }
   return { text: out.join('\n\n') };
 }
+// Processamentos em andamento neste servidor: o que está “processando” sem estar aqui foi interrompido (reinício)
+const ACTIVE = new Set();
+function launch(id) {
+  if (ACTIVE.has(id)) return; ACTIVE.add(id);
+  setImmediate(() => run(id).catch((e) => console.error('IA na sessão', e.message)).finally(() => ACTIVE.delete(id)));
+}
 async function run(id) {
   const rec = await one('SELECT * FROM session_rec WHERE id = ?', [id]);
   if (!rec || rec.status !== 'processando') return;
@@ -266,13 +273,20 @@ async function run(id) {
     // a sala recarregou e a gravação recomeçou: os pedaços anteriores da mesma sessão (que ficaram sem encerrar)
     // são transcritos antes, em ordem, e tudo vira um rascunho só
     const sibs = rec.source === 'gravacao' && rec.appointment_id
-      ? await q("SELECT id, mime, bytes FROM session_rec WHERE user_id = ? AND appointment_id = ? AND id < ? AND source = 'gravacao' AND status = 'gravando' AND bytes > 0 ORDER BY id", [rec.user_id, rec.appointment_id, id]) : [];
+      ? await q("SELECT id, mime, bytes FROM session_rec WHERE user_id = ? AND appointment_id = ? AND id < ? AND source = 'gravacao' AND (status = 'gravando' OR (status = 'processando' AND step = 'juntada' AND error = ?)) AND bytes > 0 ORDER BY id", [rec.user_id, rec.appointment_id, id, `Juntada à gravação ${id}`]) : [];
+    // progresso salvo (servidor reiniciado ou “Tentar de novo”): continua do trecho em que parou
+    let prog = { done: {}, cur: null };
+    try { if (rec.partial_enc) prog = { done: {}, cur: null, ...JSON.parse(decrypt(rec.partial_enc)) }; } catch { /* recomeça */ }
+    const saveProg = () => q('UPDATE session_rec SET partial_enc = ?, updated_at = NOW() WHERE id = ?', [encrypt(JSON.stringify(prog)), id]);
     if (sibs.length) await q(`UPDATE session_rec SET status = 'processando', step = 'juntada', error = ? WHERE id IN (${sibs.map(() => '?').join(',')}) AND status = 'gravando'`, [`Juntada à gravação ${id}`, ...sibs.map((x) => x.id)]);
     const release = () => (sibs.length ? q(`UPDATE session_rec SET status = 'gravando', step = NULL, error = NULL WHERE id IN (${sibs.map(() => '?').join(',')}) AND step = 'juntada'`, sibs.map((x) => x.id)) : null);
     const texts = [];
     for (const part of [...sibs, { id, mime: rec.mime, bytes: rec.bytes, main: true }]) {
-      const out = await transcribeRec(part, k, (st) => q('UPDATE session_rec SET step = ?, updated_at = NOW() WHERE id = ?', [st.slice(0, 40), id]));
+      if (prog.done[part.id] !== undefined) { if (prog.done[part.id]) texts.push(prog.done[part.id]); continue; }
+      const out = await transcribeRec(part, k, (st) => q('UPDATE session_rec SET step = ?, updated_at = NOW() WHERE id = ?', [st.slice(0, 40), id]),
+        prog.cur?.id === part.id ? prog.cur.texts : [], (t) => { prog.cur = { id: part.id, texts: t }; return saveProg(); });
       if (out.error) { if (!part.main && /Nenhum áudio/.test(out.error)) continue; await release(); return fail(id, out.error); }
+      prog.done[part.id] = out.text || ''; prog.cur = null; if (sibs.length) await saveProg();
       if (out.text) texts.push(out.text);
     }
     transcript = texts.join('\n\n[a gravação foi retomada]\n\n');
@@ -284,7 +298,7 @@ async function run(id) {
     for (const x of [...sibs, { id }]) await q('DELETE FROM session_rec_chunks WHERE rec_id = ?', [x.id]); // o áudio é apagado logo após a transcrição
     if (sibs.length) await q(`UPDATE session_rec SET status = 'descartado', step = 'juntada' WHERE id IN (${sibs.map(() => '?').join(',')})`, sibs.map((x) => x.id));
     if (!transcript) return fail(id, 'A transcrição voltou vazia (áudio sem fala ou muito baixo).');
-    await q('UPDATE session_rec SET transcript_enc = ?, duration_s = ? WHERE id = ?', [encrypt(transcript), dur, id]);
+    await q('UPDATE session_rec SET transcript_enc = ?, duration_s = ?, partial_enc = NULL WHERE id = ?', [encrypt(transcript), dur, id]);
   }
   await step(id, 'redigindo');
   const doc = await PsyDocs.aiConfig();
@@ -358,7 +372,14 @@ export async function summarize(rec) {
 // Limpeza: processamento interrompido vira erro; gravação parada é encerrada e transcrita; áudio com erro some em 48 h; rascunhos não salvos em 7 dias.
 export async function tick() {
   await q("UPDATE session_rec SET status = 'gravando', step = NULL, error = NULL WHERE status = 'processando' AND step = 'juntada' AND updated_at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)");
-  await q("UPDATE session_rec SET status = 'erro', step = NULL, error = 'O processamento foi interrompido. Tente de novo.' WHERE status = 'processando' AND COALESCE(step, '') <> 'juntada' AND updated_at < DATE_SUB(NOW(), INTERVAL 20 MINUTE)");
+  // processamento interrompido (servidor reiniciado, ex.: atualização do sistema): continua sozinho de onde parou, até 3 vezes
+  const stuck = await q("SELECT id, resumes FROM session_rec WHERE status = 'processando' AND COALESCE(step, '') <> 'juntada' AND updated_at < DATE_SUB(NOW(), INTERVAL 2 MINUTE)");
+  for (const r of stuck) {
+    if (ACTIVE.has(r.id)) continue;
+    if (Number(r.resumes) >= 3) { await q("UPDATE session_rec SET status = 'erro', step = NULL, error = 'O processamento foi interrompido. Tente de novo.' WHERE id = ? AND status = 'processando'", [r.id]); continue; }
+    await q('UPDATE session_rec SET resumes = resumes + 1, updated_at = NOW() WHERE id = ?', [r.id]);
+    console.log(`IA na sessão: processamento ${r.id} interrompido, retomado`); launch(r.id);
+  }
   // gravação que parou de receber áudio (sala ou aba fechada sem encerrar, queda): encerra e transcreve sozinha.
   // Se há uma gravação mais nova da mesma sessão ainda em andamento (ou com erro para tentar de novo), ela junta esta.
   const idle = await q(`SELECT r.* FROM session_rec r WHERE r.status = 'gravando' AND r.bytes > 0 AND r.updated_at < DATE_SUB(NOW(), INTERVAL ${IDLE_MIN} MINUTE)
