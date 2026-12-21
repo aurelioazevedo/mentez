@@ -1638,6 +1638,8 @@ const COLUMNS = [
   ['records', 'diagnosis_enc', 'TEXT NULL'],
   // Sessão: começar a gravar sozinho ao iniciar (preferência de cada profissional)
   ['users', 'auto_rec', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  ['session_rec', 'partial_enc', 'MEDIUMTEXT NULL'], // transcrição em andamento: trechos já prontos (retoma de onde parou)
+  ['session_rec', 'resumes', 'TINYINT NOT NULL DEFAULT 0'],
   ['appointments', 'ticket_type', 'CHAR(1) NULL'],
   ['appointments', 'called_at', 'DATETIME NULL'],
   ['appointments', 'call_count', 'INT NOT NULL DEFAULT 0'],
