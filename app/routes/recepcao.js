@@ -152,6 +152,9 @@ r.get('/', async (req, res) => {
 // Fila de atendimento (para o profissional ver quem já chegou) e faixa “Em atendimento” na ficha do paciente
 // =====================================================================
 const minsSince = (dt) => (dt ? Math.max(0, Math.floor((Date.parse(nowLocal().replace(' ', 'T')) - Date.parse(String(dt).replace(' ', 'T'))) / 60000)) : 0);
+// Sessão ainda “agendada/confirmada”, mas já no horário (ex.: teleconsulta aberta direto, sem passar por “Iniciar”):
+// pode ser finalizada e fechada normalmente a partir de 60 min antes do horário marcado.
+const begun = (a) => ['agendada', 'confirmada'].includes(a.status) && minsUntil(a.starts_at) <= 60;
 const minsUntil = (dt) => Math.round((Date.parse(String(dt).replace(' ', 'T')) - Date.parse(nowLocal().replace(' ', 'T'))) / 60000);
 // Situação de chegada de cada sessão, em palavras
 function arrival(a) {
@@ -387,7 +390,7 @@ r.post('/:id/finalizar', async (req, res, next) => {
   const wantsJson = (req.get('accept') || '').includes('json');
   const a = await loadAppt(req, int(req.params.id));
   if (!a) return wantsJson ? res.status(404).json({ ok: false, error: 'Sessão não encontrada.' }) : next();
-  if (!['aguardando', 'em_atendimento'].includes(a.status)) return wantsJson ? res.json({ ok: true, already: a.status === 'realizada', ...(await payJson(req, a)) }) : res.redirect(back(req));
+  if (!['aguardando', 'em_atendimento'].includes(a.status) && !begun(a)) return wantsJson ? res.json({ ok: true, already: a.status === 'realizada', ...(await payJson(req, a)) }) : res.redirect(back(req));
   await Flow.setStatus(a.id, 'realizada', req.user.id);
   if (wantsJson) { await audit(req, 'recepcao-finalizar', `appointment:${a.id} sessao`); return res.json({ ok: true, ...(await payJson(req, a)) }); }
   const x = await payOf(a.id);
@@ -477,7 +480,7 @@ r.get('/:id/fechamento', async (req, res, next) => {
 r.post('/:id/fechar', express.json(), async (req, res) => {
   const a = await loadAppt(req, int(req.params.id));
   if (!a) return res.status(404).json({ ok: false, error: 'Sessão não encontrada.' });
-  if (!['aguardando', 'em_atendimento', 'realizada', 'falta'].includes(a.status)) return res.status(400).json({ ok: false, error: 'Esta sessão não está em atendimento nem finalizada.' });
+  if (!['aguardando', 'em_atendimento', 'realizada', 'falta'].includes(a.status) && !begun(a)) return res.status(400).json({ ok: false, error: 'Esta sessão não está em atendimento nem finalizada.' });
   const b = req.body || {}; const lines = []; const warn = [];
   const { p, waOk, mailOk } = await closeCtx(req, a);
   const como = b.como === 'falta' ? 'falta' : 'realizada';

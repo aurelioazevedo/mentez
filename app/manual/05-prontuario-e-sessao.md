@@ -4,7 +4,7 @@ resumo: Iniciar a sessão pelo Início, escrever a evolução, fechar a sessão 
 icone: file-text
 ordem: 5
 publico: equipe
-atualizado: 2026-12-17
+atualizado: 2026-12-21
 palavras: limite de áudio por hora, ASPH, 413, request too large, sessão longa, transcrição demorando, mensagem para o paciente, combinados, o que foi combinado, enviar combinados, tarefa de casa, link do exercício, anotações da sessão, links, materiais, prontuário assinado, imprimir prontuário, assinatura digital, pergunte ao prontuário, abordagem, tcc, act, psicodinâmica, sistêmica, humanista, evolução do processo, objetivos terapêuticos, temas recorrentes, linha do tempo, preparar sessão, panorama, evolução, prontuário, registro da sessão, anotação, rascunho, sigilo, cid, finalizar sessão, fechamento da sessão, próxima sessão, faltou, enviar recibo, iniciar sessão, gravar e transcrever, em atendimento, ia na sessão, transcrição, gravação, resumo
 ---
 # Registro da sessão e prontuário
@@ -22,7 +22,7 @@ Durante o atendimento, o cartão mostra **Em atendimento há X min**, com **Volt
 1. Abra a sessão no **Início**, na **Agenda** ou na ficha do paciente → **Sessão / registro**.
 2. Escreva a evolução no editor. O texto é salvo sozinho como rascunho enquanto você digita.
 3. Se quiser, informe o CID.
-4. Clique em **■ Finalizar sessão** (ou **Encerrar** na teleconsulta): a gravação, se houver, vai para a transcrição e abre o **Fechamento da sessão**.
+4. Clique em **■ Finalizar sessão** (ou **Encerrar** na teleconsulta): a gravação, se houver, vai para a transcrição e abre o **Fechamento da sessão**. Vale também para a sessão aberta direto pela teleconsulta, sem passar por **Iniciar** na recepção: a partir de 1 hora antes do horário marcado ela pode ser finalizada e fechada (inclusive para agendar a próxima).
 
 ## Anotações feitas na teleconsulta
 Se você anotou na sala (botão **Anotações**), a tela da sessão mostra o cartão **📝 Anotações da sessão**, com o texto e os links. Só você vê.
